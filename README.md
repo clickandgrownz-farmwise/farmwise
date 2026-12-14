@@ -1,2 +1,0 @@
-# farmwise
-Farmwise Dashboard

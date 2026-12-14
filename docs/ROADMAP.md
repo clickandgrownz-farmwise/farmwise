@@ -1,0 +1,36 @@
+# FarmWise roadmap
+
+Order is a suggestion; Chintan decides. "Now" items block selling to a second farm.
+
+## Now (before any second farm)
+1. **Per-farm multi-tenancy and security rules.** Move data to `farms/{farmId}/...`, add `farmId` to each user, write Firestore rules so a user can only read/write their own farm and roles are enforced on the server (admin, manager, driver). Add a once-off migration for the existing test farm. Test with the Firebase emulator.
+2. **Signup flow.** Create account, create farm, choose country and time zone (a country with several zones asks which), set currency, tax name and rate, date format, weather location. Free to start.
+3. **Remove the farm-specific leftovers.** Spray reminder days, bays 1-4, starter crops, task and email templates; make them per-farm settings.
+4. **Demo data seed.** A script or a button for admins that loads made-up buyers, products, invoices, logs and one example recipe.
+5. **Fix or hide broken pieces.** `uploadDocument()` undefined `path`; remove the browser-side AI importers (or rebuild behind a backend); lock down the "bulk mark delivered" (unsigned) action.
+
+## UI/UX redesign (priority)
+Chintan wants a premium, polished look and said the design work will happen in Claude Code. Questions to ask him first: a reference app he likes, keep or change the forest/cream/gold palette, redesign everything vs bug pass first. Mobile-first for the spray calculator and packing slips (used in the field). Keep one file unless he agrees otherwise.
+
+## Next
+- Void-and-redo for signed delivery slips (admin only, logged).
+- Offline sign-off with a clearly marked "time unverified" option (currently signing is refused offline).
+- Email: provider-agnostic sending through a small backend (e.g. Firebase Cloud Functions plus a transactional email service); Gmail OAuth only as an option. Needs the Blaze plan with a budget cap.
+- Next-review reminders for SOPs (email or in-app).
+- Invoice PDF import: more layouts, optional OCR for scans (backend), CSV invoice import that can create buyers.
+- Weather and spray-window rules based on the farm location.
+
+## Later
+- Billing with Stripe (price TBD, premium tier), plan limits, trial.
+- Custom domain app.clickandgrow.nz; move hosting to Firebase Hosting; private repo.
+- Marketing/landing page, privacy policy and terms, SOC 2 readiness, backups/export, audit trail.
+- Compliance features (spray records, visitor register, traceability: germination to transplant to harvest to packing slip to invoice).
+- Delete the previous farm's old repo and Firebase project only after FarmWise is confirmed working and Chintan agrees (the Firebase project is recoverable for about 30 days after deletion).
+
+## Decisions log
+- 2026-12: Product name FarmWise (tentative, changeable via BRAND). Owned by Click & Grow.
+- 2026-12: Pricing left open on purpose.
+- 2026-12: One Spray page; recipes normalised per litre; top-up calculator; rounding step setting; versioned recipes with snapshots in logs.
+- 2026-12: Invoice import is PDF first (CSV secondary); unknown buyers are created from the invoice after a prompt; no buyer import.
+- 2026-12: Delivery time comes from the server clock and is stamped automatically; signed slips locked; no driver signature.
+- 2026-12: Previous farm's data and sample recipes/SOPs are not carried over.

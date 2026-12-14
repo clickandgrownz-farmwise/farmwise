@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>FarmWise -- Dashboard</title>
+<title>FarmWise</title>
 <meta name="description" content="FarmWise - farm operations, compliance and invoicing in one place">
 <meta name="theme-color" content="#1a3a2a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -693,6 +693,152 @@ canvas{max-height:260px;}
   .weather-card .w-condition { font-size: 1.1rem !important; }
   .modal { padding: 14px 12px 18px !important; }
 }
+
+/* ===================================================================
+   FarmWise v2 look (admin style). Overrides the older theme above.
+   Palette: forest #1a3a2a, gold #c9a84c, neutral greys.
+   =================================================================== */
+:root{
+  --cream:#f1f2f0;--cream-dark:#e1e4e0;--text:#1f2420;--text-mid:#3b4540;--text-light:#616a63;
+  --red:#b42318;--green-pay:#1f7a47;--partial:#b54708;
+  --shadow:0 1px 0 rgba(20,39,29,.05);--shadow-lg:0 12px 32px rgba(20,39,29,.16);
+  --radius:9px;--radius-lg:12px;
+  --fw-border:#e1e4e0;--fw-line:#eef0ed;--fw-side:#ebedea;--fw-top:#14271d;--fw-ok-bg:#ddf3e4;--fw-ok:#0c5132;
+  --fw-warn-bg:#fcf0c3;--fw-warn:#5e4200;--fw-bad-bg:#fee4e2;--fw-bad:#b42318;--fw-info-bg:#e3eef9;--fw-info:#1d5a96;
+}
+body{background:var(--cream);font-size:14px;line-height:1.45;color:var(--text);}
+.page-header h1,.login-card h1,.sidebar-logo-text h2,.mobile-header h2{font-family:'Inter',sans-serif!important;}
+.page-header h1{font-size:1.3rem;font-weight:700;color:var(--text);}
+.page-header p{color:var(--text-light);}
+
+/* top bar */
+.fw-topbar{position:fixed;top:0;left:0;right:0;height:56px;background:var(--fw-top);color:#fff;display:flex;align-items:center;gap:14px;padding:0 16px;z-index:101;}
+.fw-brand{display:flex;align-items:center;gap:10px;width:212px;flex:none;font-weight:700;font-size:15px;min-width:0}
+.fw-brand-mark{width:28px;height:28px;border-radius:7px;background:var(--gold);color:var(--fw-top);display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.fw-brand-mark img{width:100%;height:100%;object-fit:contain;background:#fff}
+.fw-brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fw-search{position:relative;flex:1;max-width:560px;margin:0 auto}
+.fw-search label{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:9px;background:#2a3d33;color:#b8c6bd;margin:0;text-transform:none;letter-spacing:0;font-size:14px}
+.fw-search input{flex:1;border:0;background:transparent;color:#fff;padding:0;font-size:14px;min-width:0}
+.fw-search input:focus{outline:none}
+.fw-search label:focus-within{box-shadow:0 0 0 2px var(--gold)}
+.fw-search-results{position:absolute;top:42px;left:0;right:0;background:#fff;color:var(--text);border-radius:10px;box-shadow:var(--shadow-lg);border:1px solid var(--fw-border);max-height:360px;overflow-y:auto;display:none;z-index:120}
+.fw-search-results.open{display:block}
+.fw-sr-item{display:flex;justify-content:space-between;gap:10px;width:100%;padding:9px 12px;border:0;background:none;text-align:left;font:inherit;cursor:pointer;color:var(--text)}
+.fw-sr-item:hover,.fw-sr-item:focus{background:var(--cream);outline:none}
+.fw-sr-kind{font-size:12px;color:var(--text-light)}
+.fw-sr-empty{padding:12px;color:var(--text-light);font-size:13px}
+.fw-user{display:flex;align-items:center;gap:8px;font-size:13px;flex:none}
+.fw-avatar{width:30px;height:30px;border-radius:8px;background:var(--gold);color:var(--fw-top);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
+.fw-menu-btn{display:none;width:40px;height:40px;border:0;border-radius:9px;background:transparent;color:#fff;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.mobile-header{display:none!important}
+
+/* sidebar */
+.sidebar{top:56px;background:var(--fw-side);color:var(--text);border-right:1px solid #dde0dc;}
+.sidebar-logo{display:none}
+.sidebar-nav{padding:10px 10px 16px;}
+.fw-nav-group{display:flex;flex-direction:column;gap:1px;margin-bottom:12px}
+.fw-nav-title{padding:4px 10px;font-size:12px;font-weight:600;color:var(--text-light)}
+.sidebar .nav-item,.sidebar .nav-item-standalone{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px!important;border-radius:8px;border:0!important;color:var(--text-mid);font-size:13.5px!important;font-weight:500;background:transparent;cursor:pointer;text-decoration:none}
+.sidebar .nav-item:hover{background:rgba(20,39,29,.06);color:var(--text)}
+.sidebar .nav-item.active{background:#fff;color:#14271d;font-weight:650;box-shadow:0 1px 2px rgba(20,39,29,.12)}
+.sidebar .nav-item svg{width:18px;height:18px;flex:none}
+.sidebar .nav-item:focus-visible{outline:2px solid #2c6ecb;outline-offset:1px}
+.fw-nav-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fw-nav-count{font-size:12px;font-weight:600;padding:0 7px;border-radius:9px;background:#fce9a8;color:#5e4200;line-height:18px}
+.sidebar-footer{border-top:1px solid #dde0dc;padding:12px 10px}
+.btn-logout{background:#fff;border:1px solid #cdd2cd;color:var(--text);}
+.btn-logout:hover{background:var(--cream);color:var(--text)}
+.main-content{margin-left:240px;padding:76px clamp(16px,2.5vw,32px) 40px;min-width:0;flex:1;}
+
+/* shared components */
+.card,.stat-card,.chart-card,.table-wrap{border:1px solid var(--fw-border);box-shadow:var(--shadow)!important;border-radius:var(--radius-lg);}
+.stat-card{border-left:1px solid var(--fw-border);}
+.stat-card.gold,.stat-card.red,.stat-card.green,.stat-card.orange{border-left:1px solid var(--fw-border);}
+.stat-label,.chart-card h3,th,label,.section-title,.nav-group-label{text-transform:none!important;letter-spacing:0!important;}
+.stat-label{font-size:13px;font-weight:500;color:var(--text-light);}
+.stat-value{font-size:22px;color:var(--text);}
+.chart-card h3{font-size:14.5px;color:var(--text);}
+.section-title{font-size:14.5px!important;color:var(--text);}
+thead{background:#f7f8f6;color:var(--text-light);}
+th{font-size:13px;font-weight:600;}
+td{border-bottom-color:var(--fw-line)!important;}
+label{font-size:13px;color:var(--text-mid);}
+input,select,textarea{border:1px solid #cdd2cd;border-radius:9px;}
+input:focus,select:focus,textarea:focus{border-color:#1a3a2a;box-shadow:0 0 0 2px rgba(26,58,42,.15);}
+.btn{border-radius:9px;font-weight:600;}
+.btn-ghost{background:#fff;border:1px solid #cdd2cd;color:var(--text);}
+.btn-ghost:hover{background:var(--cream);}
+.btn-outline{background:#fff;border:1px solid #cdd2cd;color:var(--text);}
+.btn-outline:hover{background:var(--cream);color:var(--text);}
+.btn-primary:hover{background:#0e2219;}
+.btn:focus-visible{outline:2px solid #2c6ecb;outline-offset:2px}
+.modal{border-radius:14px;}
+
+/* home */
+.fw-home{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.fw-home-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.fw-home-head h1{font-size:20px;font-weight:700;color:var(--text);margin:0}
+.fw-home-head p{color:var(--text-light);margin:0}
+.fw-actions{display:flex;gap:8px;flex-wrap:wrap;position:relative}
+.fw-card{background:#fff;border:1px solid var(--fw-border);border-radius:12px;box-shadow:var(--shadow);min-width:0}
+.fw-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--fw-line)}
+.fw-card-head h2{font-size:15px;font-weight:650;margin:0;color:var(--text)}
+.fw-link{font-size:13px;font-weight:600;color:var(--forest);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;font-family:inherit}
+.fw-muted{color:var(--text-light);font-size:13px}
+.fw-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));background:#fff;border:1px solid var(--fw-border);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.fw-kpi{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border:0;border-left:1px solid var(--fw-line);background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;margin-left:-1px}
+.fw-kpi:hover{background:#fafbfa}
+.fw-kpi-label{color:var(--text-light);font-weight:500}
+.fw-kpi-value{font-size:22px;font-weight:700;line-height:1.25}
+.fw-kpi-sub{font-size:13px;color:var(--text-light)}
+.fw-home-grid{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.fw-col-main{flex:2 1 520px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.fw-col-side{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.fw-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--fw-line)}
+.fw-row:last-child{border-bottom:0}
+.fw-ico{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none}
+.fw-ico svg{width:17px;height:17px}
+.fw-row-text{flex:1;min-width:0;display:flex;flex-direction:column}
+.fw-row-title{font-weight:600}
+.fw-badge{display:inline-block;padding:2px 8px;border-radius:8px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.fw-ok{background:var(--fw-ok-bg);color:var(--fw-ok)}.fw-warn{background:var(--fw-warn-bg);color:var(--fw-warn)}
+.fw-bad{background:var(--fw-bad-bg);color:var(--fw-bad)}.fw-info{background:var(--fw-info-bg);color:var(--fw-info)}.fw-none{background:#ebedea;color:#3b4540}
+.fw-table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:600px}
+.fw-table th{background:#f7f8f6;color:var(--text-light);padding:9px 10px;text-align:left;font-weight:600}
+.fw-table td{padding:11px 10px;border-top:1px solid var(--fw-line);border-bottom:0!important}
+.fw-table th:first-child,.fw-table td:first-child{padding-left:16px}
+.fw-table th:last-child,.fw-table td:last-child{padding-right:16px}
+.fw-scroll{overflow-x:auto}
+.fw-funnel{display:flex;flex-direction:column;gap:8px;padding:14px 16px}
+.fw-fun-row{display:flex;align-items:center;gap:10px}
+.fw-fun-label{width:110px;font-size:13px;flex:none}
+.fw-fun-track{flex:1;display:flex;justify-content:center}
+.fw-fun-bar{height:24px;border-radius:4px;background:#1f6b45;color:#fff;font-size:12.5px;font-weight:600;display:flex;align-items:center;justify-content:center;min-width:44px}
+.fw-fun-row:nth-child(even) .fw-fun-bar{background:#2f7d52}
+.fw-task{display:flex;align-items:center;gap:10px;padding:8px 16px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:var(--text);margin:0}
+.fw-task input{width:16px;height:16px;accent-color:var(--forest);flex:none}
+.fw-task.done span{text-decoration:line-through;color:var(--text-light)}
+.fw-feed{display:flex;gap:10px;padding:6px 16px}
+.fw-dot{width:8px;height:8px;border-radius:50%;background:#b7c2ba;margin-top:6px;flex:none}
+.fw-empty{padding:16px;color:var(--text-light)}
+.fw-weather .weather-card{border-radius:12px 12px 0 0;margin:0}
+.fw-weather #weather-widget{display:block}
+.fw-menu{position:absolute;right:0;top:40px;background:#fff;border:1px solid var(--fw-border);border-radius:10px;box-shadow:var(--shadow-lg);padding:6px;display:none;z-index:50;min-width:180px}
+.fw-menu.open{display:block}
+.fw-menu button{display:block;width:100%;text-align:left;padding:8px 10px;border:0;background:none;border-radius:7px;font:inherit;cursor:pointer;color:var(--text)}
+.fw-menu button:hover{background:var(--cream)}
+
+@media(max-width:768px){
+  .fw-menu-btn{display:flex}
+  .fw-brand{width:auto}
+  .fw-user span:last-child{display:none}
+  .sidebar{top:56px}
+  .main-content{padding:72px 12px 32px!important;margin-left:0!important}
+  .fw-kpis{grid-template-columns:1fr 1fr}
+}
+@media(max-width:480px){.fw-brand-name{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <style>
 /* ===== SPRAY / IMPORT MODULES ===== */
@@ -774,6 +920,15 @@ canvas{max-height:260px;}
 
 <!-- APP -->
 <div id="app">
+  <header class="fw-topbar">
+    <button type="button" class="fw-menu-btn" aria-label="Open menu" onclick="toggleSidebar()"><svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <div class="fw-brand"><span class="fw-brand-mark" id="fw-top-logo"></span><span class="fw-brand-name" id="fw-top-brand">FarmWise</span></div>
+    <div class="fw-search">
+      <label><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14a7 7 0 0 0 0 14M21 21l-5-5"/></svg><input type="search" id="fw-search-input" placeholder="Search invoices, buyers, products, batches" aria-label="Search" autocomplete="off" oninput="fwSearch(this.value)"></label>
+      <div class="fw-search-results" id="fw-search-results"></div>
+    </div>
+    <div class="fw-user"><span class="fw-avatar" id="fw-top-avatar"></span><span id="fw-top-company"></span></div>
+  </header>
   <div class="sidebar" id="sidebar">
     <div class="sidebar-logo">
       <img id="sidebar-logo-img" class="sidebar-logo-img" src="" alt="" style="display:none;">
@@ -794,121 +949,37 @@ canvas{max-height:260px;}
   <div class="main-content">
     <!-- DASHBOARD -->
     <div class="page active" id="page-dashboard">
-      <div class="page-header-row page-header">
-        <div><h1>Dashboard</h1><p id="dash-company-name">FarmWise</p></div>
-        <div style="display:flex;gap:6px;background:var(--cream);padding:4px;border-radius:10px;">
-          <button id="dash-tab-accounts" class="btn btn-primary btn-sm" onclick="switchDashTab('accounts')" style="border-radius:7px;position:relative;">Accounts<span id="badge-accounts" style="display:none;position:absolute;top:-6px;right:-6px;background:var(--red);color:white;border-radius:50%;width:18px;height:18px;font-size:0.65rem;font-weight:700;align-items:center;justify-content:center;"></span></button>
-          <button id="dash-tab-ops" class="btn btn-ghost btn-sm" onclick="switchDashTab('ops')" style="border-radius:7px;color:var(--text-mid);position:relative;">Operations<span id="badge-ops" style="display:none;position:absolute;top:-6px;right:-6px;background:var(--gold);color:var(--forest);border-radius:50%;width:18px;height:18px;font-size:0.65rem;font-weight:700;align-items:center;justify-content:center;"></span></button>
-          <button id="dash-tab-tasks" class="btn btn-ghost btn-sm" onclick="switchDashTab('tasks')" style="border-radius:7px;color:var(--text-mid);position:relative;">Tasks<span id="badge-tasks" style="display:none;position:absolute;top:-6px;right:-6px;background:var(--forest);color:white;border-radius:50%;width:18px;height:18px;font-size:0.65rem;font-weight:700;align-items:center;justify-content:center;"></span></button>
-        </div>
-        <div class="gap-8">
-          <button class="btn btn-ghost btn-sm" onclick="exportCSV()" title="Export all invoices as CSV">CSV</button>
-          <button class="btn btn-ghost btn-sm" onclick="exportExcel()" title="Export all data as Excel workbook">Excel</button>
-          <button class="btn btn-outline btn-sm" onclick="exportPDF()" title="Export full report as PDF">PDF Report</button>
-        </div>
-      </div>
-      <!-- OPS TAB -->
-      <div id="dash-ops-panel" style="display:none;">
-        <!-- WEATHER WIDGET -->
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <div style="font-size:0.82rem;color:var(--text-light);">Live conditions for <strong id="weather-loc-label">your location</strong></div>
-          <button class="btn btn-ghost btn-sm" onclick="weatherLastFetched=0;renderWeatherWidget()">Refresh Weather</button>
-        </div>
-        <div id="weather-widget" style="background:white;border-radius:14px;padding:16px 20px;margin-bottom:16px;box-shadow:var(--shadow);display:none;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
-            <div style="display:flex;align-items:center;gap:16px;">
-              <div id="weather-icon" style="font-size:2.5rem;line-height:1;"></div>
-              <div>
-                <div id="weather-temp" style="font-size:2rem;font-weight:700;color:var(--forest);line-height:1;"></div>
-                <div id="weather-desc" style="font-size:0.83rem;color:var(--text-mid);text-transform:capitalize;margin-top:2px;"></div>
-                <div id="weather-location-display" style="font-size:0.75rem;color:var(--text-light);margin-top:2px;"></div>
-              </div>
-              <div style="border-left:1px solid var(--cream-dark);padding-left:16px;">
-                <div id="weather-humidity" style="font-size:0.83rem;color:var(--text-mid);"></div>
-                <div id="weather-feels" style="font-size:0.83rem;color:var(--text-light);"></div>
-              </div>
+      <div class="fw-home">
+        <div class="fw-home-head">
+          <div><h1 id="dash-greeting">Good morning</h1><p id="dash-company-name">FarmWise</p></div>
+          <div class="fw-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="dash-export-btn" aria-haspopup="true" aria-expanded="false" onclick="fwToggleMenu('dash-export-menu',this)">Export</button>
+            <div class="fw-menu" id="dash-export-menu" role="menu">
+              <button type="button" role="menuitem" onclick="fwCloseMenus();exportCSV()">Invoices as CSV</button>
+              <button type="button" role="menuitem" onclick="fwCloseMenus();exportExcel()">All data as Excel</button>
+              <button type="button" role="menuitem" onclick="fwCloseMenus();exportPDF()">Report as PDF</button>
             </div>
-            <!-- SPRAY RECOMMENDATION -->
-            <div id="spray-recommendation" style="border-radius:10px;padding:12px 16px;min-width:220px;">
-              <div id="spray-rec-icon" style="font-size:1.5rem;margin-bottom:4px;"></div>
-              <div id="spray-rec-title" style="font-weight:700;font-size:0.875rem;"></div>
-              <div id="spray-rec-detail" style="font-size:0.78rem;margin-top:4px;line-height:1.5;"></div>
-            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="dash-new-invoice" onclick="showPage('invoices');setTimeout(function(){openInvoiceModal();},50)">New invoice</button>
           </div>
-          <!-- FORECAST -->
-          <div id="weather-forecast" style="display:flex;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--cream-dark);overflow-x:auto;"></div>
-          <div style="font-size:0.72rem;color:var(--text-light);margin-top:8px;text-align:right;" id="weather-updated"></div>
         </div>
-        <div id="weather-error" style="display:none;background:var(--cream);border-radius:var(--radius);padding:12px 16px;font-size:0.83rem;color:var(--text-mid);margin-bottom:16px;">
-          Weather unavailable. Add your OpenWeatherMap API key in Settings.
-          <a href="#" onclick="showPage('settings');switchDashTab('accounts');return false;" style="color:var(--forest);margin-left:6px;">Go to Settings</a>
-        </div>
-        <div class="stat-grid" id="dash-ops-stats" style="margin-bottom:16px;"></div>
-        <div class="charts-grid" style="margin-bottom:16px;">
-          <div class="chart-card"><h3>Germination Status</h3><canvas id="ops-chart-germ"></canvas></div>
-          <div class="chart-card"><h3>Transplant Countdown</h3><canvas id="ops-chart-tp"></canvas></div>
-        </div>
-        <div id="dash-transplant-widget" style="margin-bottom:16px;"></div>
-        <div id="dash-spray-widget"></div>
-      </div>
-      <!-- TASKS TAB -->
-      <div id="dash-tasks-panel" style="display:none;">
-        <!-- WEATHER FULL on tasks tab -->
-        <div id="weather-widget-tasks" style="display:none;background:white;border-radius:14px;padding:16px 20px;margin-bottom:16px;box-shadow:var(--shadow);">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
-            <div style="display:flex;align-items:center;gap:16px;">
-              <div id="wft-icon" style="font-size:2.5rem;line-height:1;"></div>
-              <div>
-                <div id="wft-temp" style="font-size:2rem;font-weight:700;color:var(--forest);line-height:1;"></div>
-                <div id="wft-desc" style="font-size:0.83rem;color:var(--text-mid);text-transform:capitalize;margin-top:2px;"></div>
-                <div style="font-size:0.75rem;color:var(--text-light);margin-top:2px;">Set your location in Settings</div>
-              </div>
-              <div style="border-left:1px solid var(--cream-dark);padding-left:16px;">
-                <div id="wft-humidity" style="font-size:0.83rem;color:var(--text-mid);"></div>
-                <div id="wft-feels" style="font-size:0.83rem;color:var(--text-light);"></div>
-              </div>
-            </div>
-            <div id="wft-rec" style="border-radius:10px;padding:12px 16px;min-width:220px;"></div>
+        <div class="fw-kpis" id="dash-kpis"></div>
+        <div class="fw-home-grid">
+          <div class="fw-col-main">
+            <section class="fw-card" id="dash-attention"></section>
+            <section class="fw-card" id="dash-batches"></section>
+            <section class="fw-card" id="dash-seed"></section>
+            <section class="fw-card" id="dash-sales"></section>
           </div>
-          <div id="wft-forecast" style="display:flex;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--cream-dark);overflow-x:auto;"></div>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
-          <strong>Today's Tasks &amp; Reminders</strong>
-          <button class="btn btn-primary btn-sm" onclick="openTaskModal()">+ Add Task</button>
-        </div>
-        <div id="dash-tasks-today" style="margin-bottom:20px;"></div>
-        <div style="font-weight:600;font-size:0.875rem;margin-bottom:10px;color:var(--text-mid);">Upcoming This Week</div>
-        <div id="dash-tasks-upcoming"></div>
-      </div>
-      <!-- ACCOUNTS TAB -->
-      <div id="dash-accounts-panel" style="display:block;">
-      <div class="stat-grid" id="dash-stats" style="margin-bottom:16px;"></div>
-      <!-- WEATHER FULL on accounts tab -->
-      <div id="weather-widget-accounts" style="display:none;background:white;border-radius:14px;padding:16px 20px;margin-bottom:16px;box-shadow:var(--shadow);">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
-          <div style="display:flex;align-items:center;gap:16px;">
-            <div id="wfa-icon" style="font-size:2.5rem;line-height:1;"></div>
-            <div>
-              <div id="wfa-temp" style="font-size:2rem;font-weight:700;color:var(--forest);line-height:1;"></div>
-              <div id="wfa-desc" style="font-size:0.83rem;color:var(--text-mid);text-transform:capitalize;margin-top:2px;"></div>
-              <div style="font-size:0.75rem;color:var(--text-light);margin-top:2px;">Set your location in Settings</div>
-            </div>
-            <div style="border-left:1px solid var(--cream-dark);padding-left:16px;">
-              <div id="wfa-humidity" style="font-size:0.83rem;color:var(--text-mid);"></div>
-              <div id="wfa-feels" style="font-size:0.83rem;color:var(--text-light);"></div>
-            </div>
+          <div class="fw-col-side">
+            <section class="fw-card fw-weather" id="dash-weather-card">
+              <div id="weather-widget" style="display:none;"></div>
+              <div id="weather-error" class="fw-empty" style="display:none;">Weather is not set up yet. <button type="button" class="fw-link" onclick="showPage('settings')">Add your location in Settings</button></div>
+            </section>
+            <section class="fw-card" id="dash-tasks"></section>
+            <section class="fw-card" id="dash-activity"></section>
           </div>
-          <div id="wfa-rec" style="border-radius:10px;padding:12px 16px;min-width:220px;"></div>
         </div>
-        <div id="wfa-forecast" style="display:flex;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--cream-dark);overflow-x:auto;"></div>
       </div>
-      <div class="charts-grid" id="dash-charts">
-        <div class="chart-card"><h3>Outstanding by Buyer</h3><canvas id="chart-pie"></canvas></div>
-        <div class="chart-card"><h3>Revenue -- Last 6 Months</h3><canvas id="chart-revenue"></canvas></div>
-        <div class="chart-card"><h3>Invoice Status Breakdown</h3><canvas id="chart-status"></canvas></div>
-        <div class="chart-card"><h3>Top Buyers by Revenue</h3><canvas id="chart-buyers"></canvas></div>
-      </div>
-      </div><!-- end dash-accounts-panel -->
     </div>
 
     <!-- BUYERS -->
@@ -1621,6 +1692,13 @@ canvas{max-height:260px;}
         </div>
         <div style="background:#f0f7f3;border:1px solid #4a8c5c;border-radius:8px;padding:10px 12px;font-size:0.8rem;color:#1a3a2a;margin-top:4px;">
           <strong>Free hosting option:</strong> Go to <strong>imgbb.com</strong> -- Upload your logo -- Copy the "Direct link" -- Paste it above and click Apply URL.
+        </div>
+        <div class="divider"></div>
+        <div class="section-title">Next audit</div>
+        <p style="font-size:0.83rem;color:var(--text-light);margin-bottom:14px;">Shown on Home as a countdown, so everyone knows when the next audit is.</p>
+        <div class="form-row">
+          <div class="form-group"><label>Audit or certification</label><input type="text" id="set-audit-scheme" placeholder="e.g. NZ GAP"></div>
+          <div class="form-group"><label>Audit date</label><input type="date" id="set-audit-date"></div>
         </div>
         <div class="divider"></div>
         <div class="section-title">Weather Integration</div>
@@ -3332,6 +3410,8 @@ async function loadSettings(){
       const wkEl=document.getElementById('set-weather-key');
       if(wlEl) wlEl.value=settings.weatherLocation||'';
       if(wkEl) wkEl.value=settings.weatherKey||'';
+      var asEl=document.getElementById('set-audit-scheme'); if(asEl) asEl.value=settings.auditScheme||'';
+      var adEl=document.getElementById('set-audit-date'); if(adEl) adEl.value=settings.auditDate||'';
       const seasonSel=document.getElementById('set-season');
       if(seasonSel&&settings.season) seasonSel.value=settings.season;
       updateSeasonBanner();
@@ -6403,7 +6483,9 @@ async function saveSettings() {
     logoUrl:settings.logoUrl||'',
     weatherLocation:document.getElementById('set-weather-location')?.value?.trim()||'',
     weatherKey:document.getElementById('set-weather-key')?.value?.trim()||'',
-    timeZone:(document.getElementById('set-timezone')||{}).value||settings.timeZone||''
+    timeZone:(document.getElementById('set-timezone')||{}).value||settings.timeZone||'',
+    auditScheme:((document.getElementById('set-audit-scheme')||{}).value||'').trim(),
+    auditDate:(document.getElementById('set-audit-date')||{}).value||''
   };
   await db.collection('settings').doc('company').set(settings);
   applyLogo(settings.logoUrl);
@@ -6499,7 +6581,7 @@ async function loadAll(){
     loadGmailTokenFromFirestore().catch(function(){});
     loadMyProfile().catch(function(){});
     // Load harvest log in background
-    loadHarvestLog().catch(function(){});
+    loadHarvestLog().then(function(){ if(currentPage==='dashboard') renderDashboard(); }).catch(function(){});
     runOneTimeDedup().catch(function(){});
     startWeatherRefresh();
     initNotifications();
@@ -13618,5 +13700,304 @@ loadSettings=async function(){ await _origLoadSettings.apply(this,arguments); fi
 fillTzSelect();
 
 </script>
+<script>
+// ===================================================================
+// FarmWise v2: app frame (top bar, sidebar) and the new Home page.
+// Defined after the main script, so these replace the older
+// renderSidebar / renderDashboard / dashboard tab functions.
+// ===================================================================
+var FW_ICONS = {
+  home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z', inv:'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6',
+  truck:'M3 6h11v10H3zM14 9h4l3 3v4h-7M5 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+  users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
+  box:'M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8', list:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  clock:'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M12 7v5l3 2', chart:'M3 3v18h18M7 15l4-4 3 3 5-6',
+  wallet:'M3 7h18v12H3zM3 7l2-3h12l2 3M16 13h2', pct:'M19 5 5 19M7 9a2 2 0 1 0 0-4a2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4a2 2 0 0 0 0 4',
+  sprout:'M12 21v-8M12 13c0-4-3-6-7-6 0 4 3 6 7 6M12 11c0-4 3-6 7-6 0 4-3 6-7 6', move:'M12 3v12M8 11l4 4 4-4M5 21h14',
+  drop:'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11', flask:'M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2L14 9V3',
+  bug:'M8 8a4 4 0 0 1 8 0v2H8zM6 10h12v4a6 6 0 0 1-12 0zM12 10v10M2 13h4M18 13h4', basket:'M3 10h18l-2 10H5zM8 10l4-6 4 6',
+  book:'M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z', msg:'M21 12a8 8 0 0 1-12 7l-6 2 2-5a8 8 0 1 1 16-4',
+  folder:'M3 6h6l2 2h10v11H3z', task:'M4 4h16v16H4zM8 12l3 3 5-6', badge:'M5 3h14v18H5zM12 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6M8 17a4 4 0 0 1 8 0',
+  gear:'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4', person:'M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8M4 21c0-4 3.6-7 8-7s8 3 8 7',
+  flag:'M5 21V4h11l-1.5 4L16 12H5'
+};
+function fwIcon(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (FW_ICONS[k] || '') + '"></path></svg>'; }
+function fwH(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function fwMoney(n) { return '$' + Math.round(n || 0).toLocaleString('en-NZ'); }
+function fwLocalToday() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function fwDaysBetween(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000); }
+function fwShortDate(s) { if (!s) return ''; var d = new Date(String(s).slice(0,10) + 'T00:00:00'); if (isNaN(d)) return ''; return d.getDate() + ' ' + d.toLocaleString('en-NZ', { month:'short' }); }
+
+var FW_NAV = [
+  { title:'', items:[ ['dashboard','Home','home'], ['tasks','Tasks','task'] ] },
+  { title:'Sales', items:[ ['invoices','Invoices','inv'], ['packingslips','Packing slips','truck'], ['buyers','Buyers','users'], ['products','Products','box'], ['statements','Statements','list'], ['aging','Aging report','clock'] ] },
+  { title:'Money', items:[ ['sales','Sales report','chart'], ['expenses','Expenses','wallet'], ['rebates','Rebates','pct'] ] },
+  { title:'Growing', items:[ ['germination','Germination','sprout'], ['transplant','Transplant','move'], ['spray','Spray','drop'], ['nutrientlog','Nutrients','flask'], ['ipmlog','Pest control (IPM)','bug'], ['harvestlog','Harvest','basket'], ['sops','SOPs','book'] ] },
+  { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['visitor-register','Visitor register','badge'] ] },
+  { title:'Admin', items:[ ['users-manage','Users','users'], ['settings','Settings','gear'], ['my-profile','My profile','person'] ] }
+];
+
+// ----- counts shown in the sidebar and on Home
+function fwCounts() {
+  var today = fwLocalToday();
+  var c = { overdue:[], slips:[], ready:[], tasks:[], sops:[] };
+  (invoices || []).forEach(function(i){
+    if (i.status === 'draft') return;
+    if (i.status !== 'paid' && i.dueDate && i.dueDate < today) c.overdue.push(i);
+    if (i.deliveryStatus !== 'delivered' && i.date && i.date <= today) c.slips.push(i);
+  });
+  (typeof germBatches !== 'undefined' ? germBatches : []).forEach(function(b){
+    (b.lines || []).forEach(function(l){
+      if (l.status !== 'transplanted' && l.expectedTransplant && l.expectedTransplant <= today) c.ready.push({ batch:b, line:l });
+    });
+  });
+  (typeof tasks !== 'undefined' ? tasks : []).forEach(function(t){ if (isDueToday(t) && t.lastDone !== todayStr()) c.tasks.push(t); });
+  (typeof sops !== 'undefined' ? sops : []).forEach(function(s){ if (s.nextReview && s.nextReview < today) c.sops.push(s); });
+  return c;
+}
+
+// ----- sidebar
+function renderSidebar() {
+  var nav = document.getElementById('main-nav');
+  if (!nav) return;
+  var c = fwCounts();
+  var count = { tasks:c.tasks.length, invoices:c.overdue.length, packingslips:c.slips.length, germination:c.ready.length, sops:c.sops.length };
+  nav.innerHTML = FW_NAV.map(function(g){
+    var items = g.items.filter(function(it){ return canSeePage(it[0]); });
+    if (!items.length) return '';
+    return '<div class="fw-nav-group">' + (g.title ? '<span class="fw-nav-title">' + g.title + '</span>' : '')
+      + items.map(function(it){
+        var page = it[0], label = it[1];
+        if (page === 'packingslips' && settings && settings.labelPacking) label = settings.labelPacking;
+        var on = currentPage === page || (page === 'spray' && (currentPage === 'spraylog' || currentPage === 'sprayregister'));
+        var n = count[page] || 0;
+        return '<a href="#" class="nav-item' + (on ? ' active' : '') + '"' + (on ? ' aria-current="page"' : '')
+          + ' onclick="fwNav(\'' + page + '\');return false;">' + fwIcon(it[2])
+          + '<span class="fw-nav-label">' + fwH(label) + '</span>' + (n ? '<span class="fw-nav-count">' + n + '</span>' : '') + '</a>';
+      }).join('') + '</div>';
+  }).join('');
+  fwRenderTopbarUser();
+}
+function fwNav(page) { showPage(page); if (window.innerWidth <= 768) closeSidebar(); }
+function toggleNavGroup() {}
+
+// ----- top bar
+function fwRenderTopbarUser() {
+  var nameEl = document.getElementById('fw-top-company');
+  var avEl = document.getElementById('fw-top-avatar');
+  var co = (settings && settings.company) || BRAND.product;
+  if (nameEl) nameEl.textContent = co;
+  var bn = document.getElementById('fw-top-brand'); if (bn) bn.textContent = BRAND.product;
+  var who = (currentUserProfile && currentUserProfile.name) || (firebase.auth().currentUser && firebase.auth().currentUser.email) || co;
+  var parts = String(who).replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean);
+  if (avEl) avEl.textContent = ((parts[0] || '?').charAt(0) + (parts[1] ? parts[1].charAt(0) : '')).toUpperCase();
+  var logo = document.getElementById('fw-top-logo');
+  if (logo) logo.innerHTML = (settings && settings.logoUrl) ? '<img src="' + fwH(settings.logoUrl) + '" alt="">' : fwIcon('sprout');
+}
+function fwSearch(q) {
+  var box = document.getElementById('fw-search-results');
+  if (!box) return;
+  q = String(q || '').trim().toLowerCase();
+  if (q.length < 2) { box.classList.remove('open'); box.innerHTML = ''; return; }
+  var res = [];
+  if (canSeePage('invoices')) (invoices || []).forEach(function(i){
+    var bn = getBuyerName(i.buyerId);
+    if (String(i.number || '').toLowerCase().indexOf(q) > -1 || bn.toLowerCase().indexOf(q) > -1)
+      res.push({ kind:'Invoice', label:(i.number || 'Draft') + ', ' + bn, go:"fwCloseSearch();viewInvoice('" + i.id + "')" });
+  });
+  if (canSeePage('buyers')) (buyers || []).forEach(function(b){
+    if ((b.name || '').toLowerCase().indexOf(q) > -1 || (b.code || '').toLowerCase() === q)
+      res.push({ kind:'Buyer', label:b.name, go:"fwCloseSearch();fwGoSearch('buyers','buyer-search'," + fwH(JSON.stringify(b.name)) + ")" });
+  });
+  if (canSeePage('products')) (products || []).forEach(function(p){
+    if ((p.name || '').toLowerCase().indexOf(q) > -1) res.push({ kind:'Product', label:p.name, go:"fwCloseSearch();showPage('products')" });
+  });
+  if (canSeePage('germination') && typeof germBatches !== 'undefined') germBatches.forEach(function(b){
+    if (String(b.batchNumber || '').toLowerCase().indexOf(q) > -1) res.push({ kind:'Batch', label:b.batchNumber, go:"fwCloseSearch();showPage('germination')" });
+  });
+  res = res.slice(0, 12);
+  box.innerHTML = res.length ? res.map(function(r){ return '<button type="button" class="fw-sr-item" onclick="' + r.go + '"><span>' + fwH(r.label) + '</span><span class="fw-sr-kind">' + r.kind + '</span></button>'; }).join('')
+    : '<div class="fw-sr-empty">Nothing found for "' + fwH(q) + '"</div>';
+  box.classList.add('open');
+}
+function fwGoSearch(page, inputId, value) { showPage(page); setTimeout(function(){ var el = document.getElementById(inputId); if (el) { el.value = value; el.dispatchEvent(new Event('input')); } }, 60); }
+function fwCloseSearch() { var b = document.getElementById('fw-search-results'); if (b) b.classList.remove('open'); var i = document.getElementById('fw-search-input'); if (i) i.value = ''; }
+function fwToggleMenu(id, btn) { var m = document.getElementById(id); if (!m) return; var open = !m.classList.contains('open'); fwCloseMenus(); if (open) { m.classList.add('open'); if (btn) btn.setAttribute('aria-expanded','true'); } }
+function fwCloseMenus() { document.querySelectorAll('.fw-menu.open').forEach(function(m){ m.classList.remove('open'); }); document.querySelectorAll('[aria-expanded="true"]').forEach(function(b){ b.setAttribute('aria-expanded','false'); }); }
+document.addEventListener('click', function(e){
+  if (!e.target.closest || !e.target.closest('.fw-actions')) fwCloseMenus();
+  if (!e.target.closest || !e.target.closest('.fw-search')) { var b = document.getElementById('fw-search-results'); if (b) b.classList.remove('open'); }
+});
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { fwCloseMenus(); fwCloseSearch(); } });
+
+// ----- Home page
+function switchDashTab() { renderDashboard(); }
+function applyDashTabVisibility() {}
+function updateDashBadges() {}
+function renderDashOpsTab() {}
+function renderDashTasksTab() { fwRenderTasks(); renderSidebar(); }
+
+function renderDashboard() {
+  var el = document.getElementById('page-dashboard');
+  if (!el) return;
+  var today = fwLocalToday();
+  var c = fwCounts();
+  var fin = canSeePage('invoices');
+  var ops = canSeePage('germination');
+  var slipsOk = canSeePage('packingslips');
+  var h = new Date().getHours();
+  var first = String((currentUserProfile && currentUserProfile.name) || '').split(' ')[0];
+  document.getElementById('dash-greeting').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (first ? ', ' + first : '');
+  document.getElementById('dash-company-name').textContent = new Date().toLocaleDateString('en-NZ', { weekday:'long', day:'numeric', month:'long' }) + '. Here is what needs you today.';
+  var nb = document.getElementById('dash-new-invoice'); if (nb) nb.style.display = fin ? '' : 'none';
+  var eb = document.getElementById('dash-export-btn'); if (eb) eb.style.display = fin ? '' : 'none';
+
+  // key numbers
+  var k = [];
+  if (settings.auditDate) {
+    var dleft = fwDaysBetween(today, settings.auditDate);
+    k.push({ label:'Next audit', value: dleft >= 0 ? dleft + ' days' : 'Passed', sub:(settings.auditScheme || 'Audit') + ' on ' + fwShortDate(settings.auditDate), color:'#1f6b45', go:"showPage('settings')" });
+  } else if (canSeePage('settings')) {
+    k.push({ label:'Next audit', value:'Not set', sub:'Add the date in Settings', go:"showPage('settings')" });
+  }
+  if (fin) {
+    var open = invoices.filter(function(i){ return i.status !== 'paid' && i.status !== 'draft'; });
+    var owed = open.reduce(function(s,i){ return s + (i.total || 0) - (i.status === 'partial' ? (i.amountPaid || 0) : 0); }, 0);
+    var od = c.overdue.reduce(function(s,i){ return s + (i.total || 0) - (i.status === 'partial' ? (i.amountPaid || 0) : 0); }, 0);
+    var month = today.slice(0,7);
+    var mSales = invoices.filter(function(i){ return i.status !== 'draft' && (i.date || '').slice(0,7) === month; }).reduce(function(s,i){ return s + (i.total || 0); }, 0);
+    k.push({ label:'Owed to you', value:fwMoney(owed), sub:open.length + ' open invoice' + (open.length === 1 ? '' : 's'), go:"showPage('invoices')" });
+    k.push({ label:'Overdue', value:fwMoney(od), sub:c.overdue.length + ' invoice' + (c.overdue.length === 1 ? '' : 's'), color: od > 0 ? '#b42318' : '', go:"showPage('aging')" });
+    k.push({ label:'Sales this month', value:fwMoney(mSales), sub:'Including GST', go:"showPage('sales')" });
+  }
+  if (slipsOk) {
+    var delToday = invoices.filter(function(i){ return i.deliveryStatus === 'delivered' && String(i.deliveredAtServer && i.deliveredAtServer.toDate ? fwLocalDate(i.deliveredAtServer.toDate()) : '') === today; }).length;
+    k.push({ label:'Deliveries', value:String(c.slips.length), sub:c.slips.length ? 'waiting for a signature' : (delToday + ' signed today'), go:"showPage('packingslips')" });
+  }
+  if (!fin && ops) k.push({ label:'Ready to transplant', value:String(c.ready.length), sub:'batch lines', go:"showPage('germination')" });
+  if (!fin) k.push({ label:'Tasks today', value:String(c.tasks.length), sub:'still to do', go:"showPage('tasks')" });
+  document.getElementById('dash-kpis').innerHTML = k.map(function(x){
+    return '<button type="button" class="fw-kpi" onclick="' + x.go + '"><span class="fw-kpi-label">' + x.label + '</span><span class="fw-kpi-value"' + (x.color ? ' style="color:' + x.color + '"' : '') + '>' + fwH(x.value) + '</span><span class="fw-kpi-sub">' + fwH(x.sub) + '</span></button>';
+  }).join('');
+
+  // needs attention
+  var att = [];
+  if (fin && c.overdue.length) {
+    var names = []; c.overdue.forEach(function(i){ var n = getBuyerName(i.buyerId); if (n && names.indexOf(n) < 0) names.push(n); });
+    att.push({ ic:'inv', cls:'fw-bad', t:c.overdue.length + ' invoice' + (c.overdue.length === 1 ? ' is' : 's are') + ' overdue', s:fwMoney(c.overdue.reduce(function(s,i){ return s + (i.total||0) - (i.status==='partial' ? (i.amountPaid||0) : 0); },0)) + ' from ' + names.slice(0,2).join(' and ') + (names.length > 2 ? ' and others' : ''), a:'View', go:"showPage('aging')" });
+  }
+  if (ops && c.ready.length) {
+    var r0 = c.ready[0], crop0 = fwCropName(r0.line.cropId);
+    att.push({ ic:'sprout', cls:'fw-warn', t:c.ready.length + ' batch line' + (c.ready.length === 1 ? ' is' : 's are') + ' ready to transplant', s:'Batch ' + (r0.batch.batchNumber || '') + (crop0 ? ', ' + crop0 : '') + (c.ready.length > 1 ? ' and ' + (c.ready.length - 1) + ' more' : ''), a:'Record transplant', go:'navigateTransplant()' });
+  }
+  if (slipsOk && c.slips.length) {
+    var s0 = c.slips[0];
+    att.push({ ic:'truck', cls:'fw-info', t:c.slips.length + ' packing slip' + (c.slips.length === 1 ? '' : 's') + ' waiting for a signature', s:getBuyerName(s0.buyerId) + (s0.number ? ', ' + s0.number : '') + (c.slips.length > 1 ? ' and ' + (c.slips.length - 1) + ' more' : ''), a:'Open slips', go:"showPage('packingslips')" });
+  }
+  if (canSeePage('sops') && c.sops.length) {
+    att.push({ ic:'book', cls:'fw-none', t:c.sops.length + ' SOP review' + (c.sops.length === 1 ? ' is' : 's are') + ' overdue', s:(c.sops[0].title || c.sops[0].name || 'SOP') + (c.sops.length > 1 ? ' and ' + (c.sops.length - 1) + ' more' : ''), a:'Review', go:"showPage('sops')" });
+  }
+  document.getElementById('dash-attention').innerHTML = '<div class="fw-card-head"><h2>Needs attention</h2><span class="fw-muted">' + (att.length ? att.length + ' item' + (att.length === 1 ? '' : 's') : '') + '</span></div>'
+    + (att.length ? att.map(function(a){
+      return '<div class="fw-row"><span class="fw-ico ' + a.cls + '">' + fwIcon(a.ic) + '</span><div class="fw-row-text"><span class="fw-row-title">' + fwH(a.t) + '</span><span class="fw-muted">' + fwH(a.s) + '</span></div><button type="button" class="btn btn-ghost btn-sm" onclick="' + a.go + '">' + a.a + '</button></div>';
+    }).join('') : '<div class="fw-empty">Nothing needs you right now.</div>');
+
+  // batches in progress
+  var bEl = document.getElementById('dash-batches');
+  if (ops && typeof germBatches !== 'undefined') {
+    var rows = [];
+    germBatches.forEach(function(b){ (b.lines || []).forEach(function(l){ if (l.status !== 'transplanted') rows.push({ b:b, l:l }); }); });
+    rows.sort(function(x,y){ return String(x.l.expectedTransplant || '').localeCompare(String(y.l.expectedTransplant || '')); });
+    bEl.style.display = '';
+    bEl.innerHTML = '<div class="fw-card-head"><h2>Batches in progress</h2><button type="button" class="fw-link" onclick="showPage(\'germination\')">View germination log</button></div>'
+      + (rows.length ? '<div class="fw-scroll"><table class="fw-table"><thead><tr><th>Batch</th><th>Crop</th><th>Stage</th><th>Sown</th><th style="text-align:right">Quantity</th><th>Transplant</th></tr></thead><tbody>'
+        + rows.slice(0, 6).map(function(r){
+          var ready = r.l.expectedTransplant && r.l.expectedTransplant <= today;
+          var due = r.l.expectedTransplant ? (r.l.expectedTransplant <= today ? 'Due now' : fwShortDate(r.l.expectedTransplant)) : '';
+          return '<tr><td style="font-weight:600">' + fwH(r.b.batchNumber || '') + '</td><td>' + fwH(fwCropName(r.l.cropId)) + '</td><td><span class="fw-badge ' + (ready ? 'fw-warn">Ready to transplant' : 'fw-info">Germinating') + '</span></td><td class="fw-muted">' + fwShortDate(r.b.dateSown) + '</td><td style="text-align:right">' + (r.l.totalSown || 0).toLocaleString('en-NZ') + '</td><td' + (ready ? ' style="color:#b42318;font-weight:600"' : '') + '>' + due + '</td></tr>';
+        }).join('') + '</tbody></table></div>' + (rows.length > 6 ? '<div class="fw-empty" style="padding:10px 16px">' + (rows.length - 6) + ' more in the germination log</div>' : '')
+        : '<div class="fw-empty">No batches in germination. <button type="button" class="fw-link" onclick="showPage(\'germination\')">Start a batch</button></div>');
+  } else bEl.style.display = 'none';
+
+  // seed to sale, this month
+  var sEl = document.getElementById('dash-seed');
+  if (ops) {
+    var m = today.slice(0,7), sown = 0, trans = 0, harv = 0, sold = 0;
+    (germBatches || []).forEach(function(b){
+      (b.lines || []).forEach(function(l){
+        if ((b.dateSown || '').slice(0,7) === m) sown += l.totalSown || 0;
+        if ((l.transplantDate || '').slice(0,7) === m) trans += l.qtyTransplanted || 0;
+      });
+    });
+    (typeof harvestRecords !== 'undefined' ? harvestRecords : []).forEach(function(r){ if ((r.date || '').slice(0,7) === m) harv += r.units || 0; });
+    if (fin) invoices.forEach(function(i){ if (i.status !== 'draft' && (i.date || '').slice(0,7) === m) (i.lines || []).forEach(function(l){ sold += Number(l.qty) || 0; }); });
+    var steps = [['Sown', sown], ['Transplanted', trans], ['Harvested', harv]]; if (fin) steps.push(['Sold', sold]);
+    var max = Math.max.apply(null, steps.map(function(s){ return s[1]; }).concat([1]));
+    sEl.style.display = '';
+    sEl.innerHTML = '<div class="fw-card-head"><h2>Seed to sale, this month</h2><span class="fw-muted">Plants and units</span></div><div class="fw-funnel">'
+      + steps.map(function(s){ return '<div class="fw-fun-row"><span class="fw-fun-label">' + s[0] + '</span><div class="fw-fun-track"><div class="fw-fun-bar" style="width:' + Math.max(8, Math.round(s[1] / max * 100)) + '%">' + s[1].toLocaleString('en-NZ') + '</div></div></div>'; }).join('')
+      + '</div>';
+  } else sEl.style.display = 'none';
+
+  // sales, last 30 days
+  var salesEl = document.getElementById('dash-sales');
+  if (fin) {
+    var days = [], tot = 0, prev = 0;
+    for (var d = 29; d >= 0; d--) { var dt = new Date(); dt.setDate(dt.getDate() - d); days.push(fwLocalDate(dt)); }
+    var p0 = new Date(); p0.setDate(p0.getDate() - 59); var pStart = fwLocalDate(p0);
+    var byDay = {};
+    invoices.forEach(function(i){ if (i.status === 'draft' || !i.date) return; if (i.date >= days[0] && i.date <= today) { byDay[i.date] = (byDay[i.date] || 0) + (i.total || 0); tot += i.total || 0; } else if (i.date >= pStart && i.date < days[0]) prev += i.total || 0; });
+    var vals = days.map(function(x){ return byDay[x] || 0; });
+    var vmax = Math.max.apply(null, vals.concat([1]));
+    var pts = vals.map(function(v, idx){ return (idx * 600 / 29).toFixed(1) + ' ' + (145 - v / vmax * 135).toFixed(1); });
+    var change = prev > 0 ? Math.round((tot - prev) / prev * 100) : null;
+    salesEl.style.display = '';
+    salesEl.innerHTML = '<div class="fw-card-head"><h2>Sales, last 30 days</h2><button type="button" class="fw-link" onclick="showPage(\'sales\')">View sales report</button></div><div style="padding:12px 16px 14px">'
+      + '<div><span style="font-size:22px;font-weight:700">' + fwMoney(tot) + '</span> ' + (change === null ? '' : '<span style="font-size:13px;font-weight:600;color:' + (change >= 0 ? '#1f7a47' : '#b42318') + '">' + (change >= 0 ? 'Up ' : 'Down ') + Math.abs(change) + '% on the 30 days before</span>') + '</div>'
+      + '<svg viewBox="0 0 600 150" preserveAspectRatio="none" width="100%" height="140" role="img" aria-label="Daily sales for the last 30 days" style="display:block;margin-top:8px"><path d="M0 50H600M0 100H600" stroke="#eef0ed" vector-effect="non-scaling-stroke"></path><path d="M' + pts.join('L') + 'L600 150L0 150Z" fill="#e4efe7"></path><path d="M' + pts.join('L') + '" fill="none" stroke="#1f6b45" stroke-width="2" vector-effect="non-scaling-stroke"></path></svg>'
+      + '<div style="display:flex;justify-content:space-between" class="fw-muted"><span>' + fwShortDate(days[0]) + '</span><span>' + fwShortDate(days[15]) + '</span><span>Today</span></div></div>';
+  } else salesEl.style.display = 'none';
+
+  fwRenderTasks();
+  fwRenderActivity(fin, ops);
+  renderSidebar();
+  if (settings.weatherKey) renderWeatherWidget().catch(function(){});
+  else { var we = document.getElementById('weather-error'); if (we) we.style.display = 'block'; }
+}
+function fwLocalDate(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function fwCropName(id) {
+  var p = (products || []).find(function(x){ return x.id === id; }) || ((typeof crops !== 'undefined' ? crops : []).find(function(x){ return x.id === id; }));
+  return p ? p.name : '';
+}
+function fwRenderTasks() {
+  var el = document.getElementById('dash-tasks');
+  if (!el) return;
+  var list = (typeof tasks !== 'undefined' ? tasks : []).filter(function(t){ return isDueToday(t); });
+  var done = list.filter(function(t){ return t.lastDone === todayStr(); }).length;
+  el.innerHTML = '<div class="fw-card-head"><h2>Today\'s tasks</h2><span class="fw-muted">' + (list.length ? done + ' of ' + list.length + ' done' : '') + '</span></div>'
+    + (list.length ? '<div style="padding:6px 0">' + list.map(function(t){
+      var d = t.lastDone === todayStr();
+      return '<label class="fw-task' + (d ? ' done' : '') + '"><input type="checkbox"' + (d ? ' checked disabled' : '') + ' onchange="if(this.checked){this.disabled=true;markTaskDone(\'' + t.id + '\');}"><span>' + fwH(t.name) + '</span></label>';
+    }).join('') + '</div>' : '<div class="fw-empty">No tasks due today.</div>')
+    + (canSeePage('tasks') ? '<div style="padding:4px 16px 14px"><button type="button" class="fw-link" onclick="showPage(\'tasks\')">Open task manager</button></div>' : '');
+}
+function fwRenderActivity(fin, ops) {
+  var el = document.getElementById('dash-activity');
+  if (!el) return;
+  var ev = [];
+  if (ops && typeof sprayLogs !== 'undefined') sprayLogs.slice(0, 5).forEach(function(s){ ev.push({ d:s.date, t:'Spray logged: ' + (s.product || s.recipeName || 'spray') + (s.location ? ', ' + s.location : '') }); });
+  if (ops && typeof harvestRecords !== 'undefined') harvestRecords.slice(0, 5).forEach(function(r){ ev.push({ d:r.date, t:'Harvest logged' + (r.units ? ': ' + r.units + ' units' : '') }); });
+  if (ops && typeof germBatches !== 'undefined') germBatches.slice(0, 5).forEach(function(b){ ev.push({ d:b.dateSown, t:'Batch ' + (b.batchNumber || '') + ' sown' }); });
+  if (fin) invoices.slice().sort(function(a,b){ return String(b.paidAt || '').localeCompare(String(a.paidAt || '')); }).slice(0, 5).forEach(function(i){ if (i.status === 'paid' && i.paidAt) ev.push({ d:String(i.paidAt).slice(0,10), t:'Invoice ' + (i.number || '') + ' paid, ' + fwMoney(i.amountReceived || i.total) }); });
+  ev = ev.filter(function(e){ return e.d; }).sort(function(a,b){ return String(b.d).localeCompare(String(a.d)); }).slice(0, 6);
+  var today = fwLocalToday();
+  el.innerHTML = '<div class="fw-card-head"><h2>Recent activity</h2></div>'
+    + (ev.length ? '<div style="padding:8px 0">' + ev.map(function(e){
+      var dd = String(e.d).slice(0,10), diff = fwDaysBetween(dd, today);
+      return '<div class="fw-feed"><span class="fw-dot"></span><div style="display:flex;flex-direction:column"><span>' + fwH(e.t) + '</span><span class="fw-muted">' + (diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : fwShortDate(dd)) + '</span></div></div>';
+    }).join('') + '</div>' : '<div class="fw-empty">Nothing recorded yet.</div>');
+}
+</script>
+
 </body>
 </html>

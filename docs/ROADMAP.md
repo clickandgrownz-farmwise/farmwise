@@ -12,6 +12,15 @@ Order is a suggestion; Chintan decides. "Now" items block selling to a second fa
 ## UI/UX redesign (priority)
 Chintan wants a premium, polished look and said the design work will happen in Claude Code. Questions to ask him first: a reference app he likes, keep or change the forest/cream/gold palette, redesign everything vs bug pass first. Mobile-first for the spray calculator and packing slips (used in the field). Keep one file unless he agrees otherwise.
 
+## Agreed with Chintan, 14 Dec 2026
+Selling point: relief at audit time (NZ GAP and similar) plus control of the whole farm, all in one place.
+- Accounting link (Xero or MYOB) so invoices flow into the farm's books.
+- Full export of a farm's data (no lock-in).
+- Farm layout: site map with blocks, beds, packhouse, chemical store, water and boundaries; records link to areas.
+- Audit centre: checklist per scheme, evidence linked to records, gaps flagged; one-click audit pack export. Home shows a quiet "next audit" countdown only.
+- Optional: drag-to-rearrange Home blocks per user; phone "field mode".
+- Design direction: admin-style layout (top bar, grouped sidebar, neutral greys, forest and gold accents). Mock-ups for every page are in the FarmWise design canvas.
+
 ## Next
 - Void-and-redo for signed delivery slips (admin only, logged).
 - Offline sign-off with a clearly marked "time unverified" option (currently signing is refused offline).

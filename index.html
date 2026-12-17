@@ -1827,6 +1827,17 @@ td .gap-8{align-items:center;}
         <button class="btn btn-primary" onclick="saveSettings()">Save settings</button>
       </div>
 
+      <!-- DEMO DATA -->
+      <div class="card" style="max-width:620px;margin-top:24px;">
+        <div class="section-title" style="margin-top:0;">Demo data</div>
+        <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:12px;">Fill every section with a made-up farm so you can try FarmWise or show it to someone: buyers, crops, invoices and packing slips, germination to harvest, spray recipes and logs, SOPs, tasks and visitors. A few records are left incomplete on purpose, so you can see how gaps look before an audit. Your own records are not touched, and removing the demo deletes only the demo records. Admins only.</p>
+        <div id="demo-status" style="font-size:var(--fs-sm);font-weight:500;margin-bottom:10px;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="demo-load-btn" class="btn btn-outline btn-sm" onclick="fwLoadDemoData()">Load demo data</button>
+          <button type="button" id="demo-remove-btn" class="btn btn-outline btn-sm" onclick="fwRemoveDemoData()">Remove demo data</button>
+        </div>
+      </div>
+
       <!-- USER MANAGEMENT -->
       <!-- EMAIL TEMPLATES -->
       <div class="card" style="max-width:720px;margin-top:24px;">
@@ -3493,6 +3504,7 @@ async function loadSettings(){
       if(wlEl) wlEl.value=settings.weatherLocation||'';
       if(wkEl) wkEl.value=settings.weatherKey||'';
       fwLocLoadFromSettings();
+      if(typeof fwDemoStatus==='function') fwDemoStatus();
       var asEl=document.getElementById('set-audit-scheme'); if(asEl) asEl.value=settings.auditScheme||'';
       var adEl=document.getElementById('set-audit-date'); if(adEl) adEl.value=settings.auditDate||'';
       const seasonSel=document.getElementById('set-season');
@@ -6662,6 +6674,7 @@ async function addNewUser() {
 async function loadAll(){
   try {
     await loadSettings();
+    if(typeof fwDemoStatus==='function') fwDemoStatus();
     await loadEmailTemplates();
     await Promise.all([loadBuyers(),loadProducts(),loadInvoices(),loadDocs(),loadCommLogs(),loadExpenses(),loadOpsData(),loadRebatesList(),loadTasks()]);
     renderDashboard();renderBuyers();renderProducts();renderInvoices();renderDocs();populateSelects();
@@ -8980,12 +8993,32 @@ async function fwGeocodeName(name) {
   if (!name) return null;
   if (_fwGeoCache[name]) return _fwGeoCache[name];
   var lang = String(navigator.language || 'en').slice(0, 2);
-  var res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=' + lang + '&name=' + encodeURIComponent(name.split(',')[0].trim()));
+  var parts = name.split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+  var res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=10&format=json&language=' + lang + '&name=' + encodeURIComponent(parts[0] || name));
   var j = res.ok ? await res.json() : null;
-  var r = j && j.results && j.results[0];
+  var r = fwPickPlace(j && j.results, parts.slice(1));
   if (!r) return null;
-  _fwGeoCache[name] = { lat: r.latitude, lng: r.longitude, country: r.country_code || '' };
+  _fwGeoCache[name] = { lat: r.latitude, lng: r.longitude, country: r.country_code || '', guessed: true,
+    label: [r.name, r.admin1, r.country].filter(Boolean).join(', ') };
   return _fwGeoCache[name];
+}
+// A typed town name can match many places ("Lincoln" is in NZ, the UK and the US).
+// Use the rest of what was typed (region, country) and the farm's country to pick the right one.
+function fwPickPlace(results, hints) {
+  if (!results || !results.length) return null;
+  var cc = String(settings.weatherCountry || settings.addressCountry || '').toUpperCase();
+  if (!cc) { var m = String(navigator.language || '').match(/-([A-Za-z]{2})$/); cc = m ? m[1].toUpperCase() : ''; }
+  var best = results[0], bestScore = -1;
+  results.forEach(function (r) {
+    var fields = [r.admin1, r.admin2, r.admin3, r.country, r.country_code].map(function (x) { return String(x || '').toLowerCase(); });
+    var score = 0;
+    (hints || []).forEach(function (h) {
+      if (fields.some(function (f) { return f && (f === h || f.indexOf(h) >= 0 || (h.length > 3 && h.indexOf(f) >= 0)); })) score += 2;
+    });
+    if (cc && String(r.country_code || '').toUpperCase() === cc) score += 1;
+    if (score > bestScore) { best = r; bestScore = score; } // ties keep the bigger town (results come largest first)
+  });
+  return best;
 }
 async function fwResolveCoords() {
   var c = { lat: settings.weatherLat, lng: settings.weatherLng };
@@ -8994,7 +9027,8 @@ async function fwResolveCoords() {
 }
 
 async function fwFetchOpenWeather(key, coords, location) {
-  var where = coords ? 'lat=' + coords.lat + '&lon=' + coords.lng : 'q=' + encodeURIComponent(location);
+  if (!coords) throw new Error('farm location not found on the map');
+  var where = 'lat=' + coords.lat + '&lon=' + coords.lng;
   var base = 'https://api.openweathermap.org/data/2.5/';
   var rs = await Promise.all([
     fetch(base + 'weather?' + where + '&appid=' + encodeURIComponent(key) + '&units=metric'),
@@ -9055,6 +9089,8 @@ async function fetchWeather(force) {
   if (!data) return { error: owError || 'We could not find that place. Pick the farm location from the list in Settings.' };
   data.fetchedAt = new Date();
   data.owError = owError;
+  data.coords = coords || null;
+  data.placeGuess = coords && coords.guessed ? coords.label : '';
   weatherData = data;
   weatherLastFetched = now;
   return weatherData;
@@ -9228,7 +9264,9 @@ function fwLocHints() {
   var a = _fwLoc.address, w = _fwLoc.weather;
   if (ah) ah.textContent = fwHasCoords(a) ? (FW_PRECISION[a.precision] || 'Address found on the map.') : 'Pick your address from the list to fill it in.';
   if (wh) wh.textContent = fwHasCoords(w) ? 'Forecast is set for ' + fwFmtCoord(w) + '.' + (w.precision && w.precision !== 'house' ? ' ' + FW_PRECISION[w.precision] + ' Close enough for weather; for the exact spot, tap "Use where I am now" at the farm.' : '')
-    : 'Pick the farm from the list so the forecast is for the right place.';
+    : ((document.getElementById('set-weather-location') || {}).value || '').trim()
+      ? 'This place was typed, not picked from the list, so the forecast could be for a town with the same name somewhere else. Pick it from the list, or tap "Use where I am now" at the farm.'
+      : 'Pick the farm from the list so the forecast is for the right place.';
 }
 function fwLocLoadFromSettings() {
   _fwLoc.weather = { lat: settings.weatherLat, lng: settings.weatherLng, country: settings.weatherCountry || '', precision: settings.weatherPrecision || '' };
@@ -9278,6 +9316,14 @@ function fwInitAddressSearch() {
 }
 fwInitAddressSearch();
 
+// Forecast times are shown in the farm's time zone, not the time zone of the phone or laptop looking at them.
+function fwHourInFarmTz(d) {
+  try {
+    var h = new Intl.DateTimeFormat('en-GB', { timeZone: farmTz(), hour: '2-digit', hourCycle: 'h23' }).format(d);
+    var n = parseInt(h, 10); if (!isNaN(n)) return n % 24;
+  } catch (e) {}
+  return d.getHours();
+}
 function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike, desc, iconCode, rec, forecast) {
   var container = document.getElementById(containerId);
   if (!container) return;
@@ -9296,8 +9342,7 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
   var forecastHTML = '';
   if (forecast && forecast.list) {
     forecastHTML = forecast.list.slice(0,8).map(function(f) {
-      var fTime = new Date(f.dt * 1000);
-      var fHour = fTime.getHours();
+      var fHour = fwHourInFarmTz(new Date(f.dt * 1000));
       var ampm = fHour >= 12 ? 'pm' : 'am';
       var h12 = fHour % 12 || 12;
       var fRec = getSprayRecommendation(f.main.temp, f.main.humidity);
@@ -9312,7 +9357,9 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
   }
 
   var conditionWord = desc.charAt(0).toUpperCase() + desc.slice(1);
-  var locationText = fwEsc(settings.weatherLocation || '') + (weatherData && weatherData.sourceNote ? ' &middot; ' + weatherData.sourceNote : '');
+  var locationText = fwEsc(settings.weatherLocation || '')
+    + (weatherData && weatherData.placeGuess && weatherData.placeGuess.toLowerCase() !== String(settings.weatherLocation || '').trim().toLowerCase() ? ' (showing ' + fwEsc(weatherData.placeGuess) + ')' : '')
+    + (weatherData && weatherData.sourceNote ? ' &middot; ' + weatherData.sourceNote : '');
 
   container.innerHTML = '<div class="weather-card" style="background:' + theme.gradient + ';">'
     + particles
@@ -9364,6 +9411,7 @@ async function testWeatherAPI() {
   var c = d.current;
   resultEl.style.background = 'var(--fw-ok-bg)'; resultEl.style.color = 'var(--fw-ok)';
   var html = '<strong>Working.</strong> ' + fwTemp(c.main.temp) + ', ' + c.main.humidity + '% humidity, ' + fwEsc((c.weather[0] && c.weather[0].description) || '') + '. Source: ' + (d.source === 'openweather' ? 'OpenWeather' : 'Open-Meteo (free)') + '.';
+  if (d.coords) html += '<br><small>Forecast place: ' + (d.placeGuess ? fwEsc(d.placeGuess) + ' (guessed from the name you typed; pick it from the list to be sure)' : 'the spot picked in Settings') + ', ' + fwFmtCoord(d.coords) + '.</small>';
   if (d.owError) html += '<br><small>OpenWeather key not working yet (' + fwEsc(d.owError) + '), so the free service is being used. New OpenWeather keys can take a few hours to switch on.</small>';
   var tzSel = document.getElementById('set-timezone');
   if (d.timezone && tzSel && tzSel.value !== d.timezone && /^[A-Za-z0-9_\/+-]+$/.test(d.timezone)) html += '<br><small>This place is in the ' + d.timezone.replace(/_/g, ' ') + ' time zone. <button type="button" class="fw-link" onclick="fwUseTz(\'' + d.timezone + '\', this)">Use it</button></small>';
@@ -14447,5 +14495,219 @@ function fwRenderActivity(fin, ops) {
 })();
 </script>
 
+<script>
+// ===== DEMO DATA =====
+// Loads a made-up farm (buyers, crops, invoices, growing records, sprays, SOPs and more) so every page has something to show.
+// Every record is tagged demo:true, and "Remove demo data" deletes only records with that tag. Admins only.
+var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs'];
+
+function fwDemoDay(offset) { var d = new Date(); d.setDate(d.getDate() + offset); return fwLocalDate(d); }
+// A simple drawn line used as the demo signature (an SVG picture, no real person's signature).
+function fwDemoSignature(name) {
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="90"><path d="M10 60 C 40 10, 60 90, 90 40 S 140 20, 160 55 S 220 70, 240 30 L 290 45" stroke="#1c2b3a" stroke-width="2.5" fill="none" stroke-linecap="round"/><text x="10" y="85" font-family="sans-serif" font-size="11" fill="#888">' + name + ' (demo)</text></svg>';
+  return 'data:image/svg+xml;base64,' + btoa(svg);
+}
+
+function fwDemoBuild() {
+  var D = fwDemoDay, ts = firebase.firestore.FieldValue.serverTimestamp(), year = new Date().getFullYear();
+  var gstRate = (settings.gstRate || 15) / 100, pre = invPrefix();
+  var out = [];
+  function add(col, data, id) { var ref = id ? db.collection(col).doc(id) : db.collection(col).doc(); data.demo = true; data.createdAt = data.createdAt || ts; out.push([ref, data]); return ref.id; }
+  function newId(col) { return db.collection(col).doc().id; }
+
+  // Buyers
+  var B = { glg: newId('buyers'), hsm: newId('buyers'), vfw: newId('buyers') };
+  add('buyers', { name:'Greenleaf Grocers', code:'GLG', formerName:'', address:'14 Orchard Lane', city:'Riverton', gst:'123-456-789', phone:'555 0101',
+    invStart:4, contacts:[{ name:'Jane Smith', email:'jane@example.com', role:'Produce buyer' }], rebatePct:0, paymentDay:20, cutoffDay:0, paymentNotes:'Pays on the 20th of the following month.',
+    tmplInvSubject:'', tmplInvBody:'', tmplGenSubject:'', tmplGenBody:'' }, B.glg);
+  add('buyers', { name:'Harbour Street Market', code:'HSM', formerName:'', address:'2 Harbour Street', city:'Port Ellis', gst:'987-654-321', phone:'555 0102',
+    invStart:3, contacts:[{ name:'Sam Lee', email:'sam@example.com', role:'Owner' }], rebatePct:0, paymentDay:0, cutoffDay:0, paymentNotes:'',
+    tmplInvSubject:'', tmplInvBody:'', tmplGenSubject:'', tmplGenBody:'' }, B.hsm);
+  add('buyers', { name:'Valley Fresh Wholesale', code:'VFW', formerName:'', address:'88 Depot Road', city:'Millbrook', gst:'555-222-111', phone:'555 0103',
+    invStart:3, contacts:[{ name:'Alex Morgan', email:'accounts@example.com', role:'Accounts' }], rebatePct:2.5, paymentDay:0, cutoffDay:25, paymentNotes:'Takes a 2.5% promotional rebate off each invoice.',
+    tmplInvSubject:'', tmplInvBody:'', tmplGenSubject:'', tmplGenBody:'' }, B.vfw);
+
+  // Products (all are crops, so they show in germination, transplant and harvest)
+  var P = {};
+  function product(key, name, unit, upc, summer, winter, prices, seed) {
+    var pricing = {}; Object.keys(prices).forEach(function (b) { pricing[B[b]] = { activePricing:'standard', price:prices[b] }; });
+    P[key] = { id:newId('products'), name:name, unit:unit, upc:upc };
+    add('products', { name:name, category:'FRESH PRODUCE', unit:unit, upc:upc, pricing:pricing, isCrop:true, seedBrand:seed, summerDays:summer, winterDays:winter, cropNotes:'Demo crop.' }, P[key].id);
+  }
+  product('butter', 'Butterhead lettuce', 'head', 12, 21, 35, { glg:1.80, hsm:1.95, vfw:1.70 }, 'Example Seeds Co');
+  product('cos', 'Cos lettuce', 'head', 12, 24, 38, { glg:2.10, vfw:1.95 }, 'Example Seeds Co');
+  product('spinach', 'Baby spinach 200 g', 'bag', 10, 18, 30, { glg:3.20, hsm:3.40 }, 'Sample Seed Supply');
+  product('coriander', 'Coriander', 'bunch', 20, 14, 28, { hsm:1.40, vfw:1.25 }, 'Sample Seed Supply');
+
+  // Invoices: paid, paid with rebate, unpaid, overdue, delivered with a signed slip, one waiting for delivery
+  var I = {};
+  function invoice(key, buyer, seq, dayOffset, lines, extra) {
+    var b = { glg:'GLG', hsm:'HSM', vfw:'VFW' }[buyer];
+    var ls = lines.map(function (l) { var p = P[l[0]]; var qty = l[1] * p.upc; return { productId:p.id, description:p.name, crates:l[1], unitsPerCrate:p.upc, qty:qty, price:l[2], lineTotal:Math.round(qty * l[2] * 100) / 100 }; });
+    var subtotal = Math.round(ls.reduce(function (s, l) { return s + l.lineTotal; }, 0) * 100) / 100;
+    var gstAmt = Math.round(subtotal * gstRate * 100) / 100;
+    var data = Object.assign({ buyerId:B[buyer], date:D(dayOffset), number:pre + b + year + '-' + String(seq).padStart(3, '0'), dueDate:D(dayOffset + 20), category:'FRESH PRODUCE', notes:'',
+      lines:ls, subtotal:subtotal, gstAmt:gstAmt, total:Math.round((subtotal + gstAmt) * 100) / 100, status:'unpaid' }, extra || {});
+    I[key] = { id:newId('invoices'), data:data };
+    return I[key];
+  }
+  function delivered(dayOffset, who, role) {
+    var d = new Date(); d.setDate(d.getDate() + dayOffset); d.setHours(9, 40, 0, 0);
+    return { deliveryStatus:'delivered', deliveredAt:fmtInTz(d, farmTz()), deliveredAtServer:ts, deliveryTz:farmTz(), receiverName:who, receiverRole:role, signatureData:fwDemoSignature(who), deliveryNotes:'Left in the chiller as asked.', packingSlipCreated:true };
+  }
+  var i1 = invoice('a', 'glg', 1, -52, [['butter', 10, 1.80], ['spinach', 6, 3.20]], delivered(-52, 'Jane Smith', 'Produce buyer'));
+  Object.assign(i1.data, { status:'paid', amountPaid:i1.data.total, amountReceived:i1.data.total, paidAt:D(-25) });
+  var i2 = invoice('b', 'vfw', 1, -40, [['butter', 20, 1.70], ['cos', 12, 1.95], ['coriander', 8, 1.25]], delivered(-40, 'Chris Patel', 'Receiving'));
+  var rebateAmt = Math.round(i2.data.total * 0.025 * 100) / 100;
+  Object.assign(i2.data, { status:'paid', amountPaid:i2.data.total, amountReceived:Math.round((i2.data.total - rebateAmt) * 100) / 100, rebateAmount:rebateAmt, rebatePct:2.5, rebateNotes:'Promotional rebate (demo).', paidAt:D(-12) });
+  var i3 = invoice('c', 'hsm', 1, -33, [['spinach', 5, 3.40], ['coriander', 6, 1.40]], Object.assign(delivered(-33, 'Sam Lee', 'Owner'), { dueDate:D(-13), notes:'Overdue example.' }));
+  var i4 = invoice('d', 'glg', 2, -9, [['butter', 12, 1.80], ['cos', 8, 2.10]], delivered(-9, 'Jane Smith', 'Produce buyer'));
+  var i5 = invoice('e', 'hsm', 2, -2, [['butter', 6, 1.95], ['spinach', 4, 3.40]], delivered(-2, 'Sam Lee', 'Owner'));
+  var i6 = invoice('f', 'vfw', 2, 0, [['butter', 15, 1.70], ['coriander', 10, 1.25]], { notes:'Out for delivery today; packing slip not signed yet.', packingSlipCreated:true });
+  var i7 = invoice('g', 'glg', 3, -1, [['spinach', 8, 3.20]], { status:'draft', notes:'Draft, not sent yet.' });
+  [i1, i2, i3, i4, i5, i6, i7].forEach(function (x) { add('invoices', x.data, x.id); });
+  add('rebates', { invoiceId:i2.id, invoiceNumber:i2.data.number, buyerId:B.vfw, invoiceTotal:i2.data.total, amountReceived:i2.data.amountReceived, rebateAmount:rebateAmt, rebatePct:2.5, notes:'Promotional rebate (demo).', date:D(-12) });
+  add('commLogs', { buyerId:B.glg, subject:'Invoice ' + i4.data.number, body:'Hi Jane, please find this week\u2019s invoice attached. Thanks!', to:['jane@example.com'], type:'invoice', invoiceNumber:i4.data.number, sentAt:ts, sentBy:'office@example.com' });
+
+  // Expenses
+  [[-45, 'seeds', 'Example Seeds Co', 412.00, 'Lettuce and spinach seed, spring order'], [-30, 'packaging', 'Box & Crate Supplies', 236.50, '200 produce crates and liners'],
+   [-21, 'fuel', 'Local fuel station', 98.40, 'Delivery van'], [-14, 'equipment', 'Farm Hardware Ltd', 154.90, 'Replacement spray nozzles and filters'], [-6, 'labour', 'Casual picker (demo)', 480.00, 'Harvest help, 2 days']]
+  .forEach(function (e) { var gst = Math.round(e[3] * gstRate * 100) / 100; add('expenses', { date:D(e[0]), category:e[1], supplier:e[2], amount:e[3], gstClaimable:e[1] !== 'labour', gstAmt:e[1] !== 'labour' ? gst : 0, total:e[1] !== 'labour' ? Math.round((e[3] + gst) * 100) / 100 : e[3], notes:e[4], receipt:'' }); });
+
+  // Germination -> transplant -> harvest (one linked chain), plus a batch due to transplant and one just sown
+  var g1 = newId('germBatches'), g2 = newId('germBatches'), g3 = newId('germBatches');
+  var g1n = 'GERM-DEMO-001', g2n = 'GERM-DEMO-002', g3n = 'GERM-DEMO-003';
+  add('germBatches', { batchNumber:g1n, dateSown:D(-60), season:'summer', lines:[
+    { cropId:P.butter.id, slabs:4, holesPerSlab:100, totalSown:400, expectedTransplant:D(-39), status:'transplanted', qtyTransplanted:372, successRate:93, transplantDate:D(-38), bay:'Bay 1', beds:'1-4', notes:'' },
+    { cropId:P.spinach.id, slabs:2, holesPerSlab:100, totalSown:200, expectedTransplant:D(-42), status:'transplanted', qtyTransplanted:176, successRate:88, transplantDate:D(-41), bay:'Bay 2', beds:'1-2', notes:'Some damping off on one slab.' }] }, g1);
+  add('germBatches', { batchNumber:g2n, dateSown:D(-25), season:'summer', lines:[
+    { cropId:P.cos.id, slabs:3, holesPerSlab:100, totalSown:300, expectedTransplant:D(-1), status:'germinating' },
+    { cropId:P.coriander.id, slabs:2, holesPerSlab:100, totalSown:200, expectedTransplant:D(-11), status:'germinating' }] }, g2);
+  add('germBatches', { batchNumber:g3n, dateSown:D(-3), season:'summer', lines:[
+    { cropId:P.butter.id, slabs:4, holesPerSlab:100, totalSown:400, expectedTransplant:D(18), status:'germinating' }] }, g3);
+  add('transplantLogs', { batchId:g1, batchNumber:g1n, cropId:P.butter.id, cropName:P.butter.name, dateSown:D(-60), dateTransplanted:D(-38), bays:['Bay 1'], bay:'Bay 1', beds:'1-4', qtyTransplanted:372, qtySown:400, successRate:93, notes:'' });
+  add('transplantLogs', { batchId:g1, batchNumber:g1n, cropId:P.spinach.id, cropName:P.spinach.name, dateSown:D(-60), dateTransplanted:D(-41), bays:['Bay 2'], bay:'Bay 2', beds:'1-2', qtyTransplanted:176, qtySown:200, successRate:88, notes:'Some damping off on one slab.' });
+  add('harvest', { date:D(-9), crop:P.butter.name, batchRef:g1n, buyerId:B.glg, crates:12, unitsPerCrate:12, units:144, plantsConsumed:150, plantsPerUnit:1, grade:'A', harvestedBy:'Jane Smith', invoiceId:i4.id, notes:'6 plants culled for tip burn.' });
+  add('harvest', { date:D(-2), crop:P.butter.name, batchRef:g1n, buyerId:B.hsm, crates:6, unitsPerCrate:12, units:72, plantsConsumed:72, plantsPerUnit:1, grade:'A', harvestedBy:'Jane Smith', invoiceId:i5.id, notes:'' });
+  add('harvest', { date:D(-2), crop:P.spinach.name, batchRef:g1n, buyerId:'', crates:2, unitsPerCrate:10, units:20, plantsConsumed:40, plantsPerUnit:2, grade:'B', harvestedBy:'Sam Lee', invoiceId:'', notes:'B grade, sold at the gate.' });
+
+  // Spray recipes: one example of each kind
+  var R = { copper:newId('sprayRegister'), soap:newId('sprayRegister'), calcium:newId('sprayRegister'), old:newId('sprayRegister') };
+  var demoNote = 'Made-up demo recipe. Always follow the product label and local rules.';
+  var copperSets = [{ name:'Standard', ingredients:[{ name:'Example copper fungicide', form:'liquid', rateType:'perL', rate:2.5 }, { name:'Example wetting agent', form:'liquid', rateType:'percent', rate:0.05 }] }];
+  add('sprayRegister', { name:'Downy mildew protectant', target:'Downy mildew', phi:7, notes:demoNote + ' Version 2 raised the rate after a wet month.', sprayVolPerHa:0, rateSets:copperSets,
+    approvedBy:'Jane Smith', approvedAt:D(-20), version:2,
+    history:[{ version:1, replacedBy:'Jane Smith', replacedAt:new Date(Date.now() - 20 * 864e5).toISOString(), snapshot:{ name:'Downy mildew protectant', target:'Downy mildew', phi:7, notes:demoNote, sprayVolPerHa:0,
+      rateSets:[{ name:'Standard', ingredients:[{ name:'Example copper fungicide', form:'liquid', rateType:'perL', rate:2 }] }], ingredients:[], approvedBy:'Jane Smith', approvedAt:D(-90) } }] }, R.copper);
+  var soapSets = [{ name:'Standard', ingredients:[{ name:'Example insecticidal soap', form:'liquid', rateType:'percent', rate:1 }, { name:'Example sulphur powder', form:'powder', rateType:'perL', rate:3 }] }];
+  add('sprayRegister', { name:'Aphid and mite soft option', target:'Aphids, two-spotted mite', phi:1, notes:demoNote + ' Shows a percent rate (1% = 10 mL/L) and a powder in g/L.', sprayVolPerHa:0, rateSets:soapSets, approvedBy:'Jane Smith', approvedAt:D(-60), version:1, history:[] }, R.soap);
+  var calSets = [{ name:'Seedlings', ingredients:[{ name:'Example calcium foliar feed', form:'liquid', rateType:'perHa', rate:1.5 }] },
+                 { name:'Established crop', ingredients:[{ name:'Example calcium foliar feed', form:'liquid', rateType:'perHa', rate:3 }, { name:'Example seaweed extract', form:'liquid', rateType:'perHa', rate:2 }] }];
+  add('sprayRegister', { name:'Tip burn prevention (calcium)', target:'Tip burn', phi:0, notes:demoNote + ' Rates per hectare at 600 L of spray per hectare; two rate sets by crop stage.', sprayVolPerHa:600, rateSets:calSets, approvedBy:'Jane Smith', approvedAt:D(-45), version:1, history:[] }, R.calcium);
+  add('sprayRegister', { name:'Old format example (needs update)', target:'Leaf spot', rate:'5 mL per litre', phi:3, notes:'Saved in the old format, so it shows "Needs update" until an admin opens and saves it.', ingredients:[{ name:'Example fungicide B', rate:'5 mL/L' }], version:1, history:[] }, R.old);
+
+  function snap(recipeId, name, version, set, volHa) {
+    return { recipeId:recipeId, recipeName:name, recipeVersion:version, rateSetName:set.name, sprayVolPerHa:volHa,
+      ingredients:set.ingredients.map(function (i) { var p = spPerLitre(i, volHa); return { name:i.name, form:i.form, rateType:i.rateType, rate:i.rate, perLitre:Math.round(p.value * 1000) / 1000, unit:p.unit }; }) };
+  }
+  function rateText(s) { return s.ingredients.map(function (i) { return i.name + ' ' + i.perLitre + ' ' + i.unit + '/L'; }).join('; '); }
+  function sprayLog(day, time, recipeName, s, volume, bays, target, phi, weather, operator, notes) {
+    var safe = ''; if (phi > 0) { var sd = new Date(D(day)); sd.setDate(sd.getDate() + phi); safe = sd.toISOString().split('T')[0]; }
+    add('sprayLogs', { date:D(day), time:time, product:recipeName, rate:s ? rateText(s) : '', volume:volume, bays:bays, target:target, phi:phi, safeHarvestDate:safe, weather:weather, operator:operator, notes:notes, recipeSnapshot:s || null });
+  }
+  var sCopper = snap(R.copper, 'Downy mildew protectant', 2, copperSets[0], 0);
+  var sSoap = snap(R.soap, 'Aphid and mite soft option', 1, soapSets[0], 0);
+  var sCal1 = snap(R.calcium, 'Tip burn prevention (calcium)', 1, calSets[0], 600);
+  var sCal2 = snap(R.calcium, 'Tip burn prevention (calcium)', 1, calSets[1], 600);
+  sprayLog(-18, '07:30', 'Downy mildew protectant', sCopper, 200, ['1', '2'], 'Downy mildew', 7, '14\u00B0C, 72% humidity, light breeze', 'Sam Lee', 'Full tank.');
+  sprayLog(-10, '06:45', 'Aphid and mite soft option', sSoap, 120, ['2'], 'Aphids', 1, '16\u00B0C, 65% humidity, calm', 'Sam Lee', 'Spot spray on the north end.');
+  sprayLog(-6, '08:00', 'Tip burn prevention (calcium)', sCal1, 60, ['3'], 'Tip burn', 0, '18\u00B0C, 60% humidity, calm', 'Jane Smith', 'Seedling rate on the new planting.');
+  sprayLog(-4, '07:15', 'Tip burn prevention (calcium)', sCal2, 150, ['1'], 'Tip burn', 0, '15\u00B0C, 70% humidity', 'Jane Smith', 'Top-up: 50 L left in the tank, mixed for 150 L only.');
+  sprayLog(-1, '17:30', 'Downy mildew protectant', sCopper, 100, ['all'], 'Downy mildew', 7, '', '', 'Example of a gap: operator and weather were not recorded.');
+
+  // Nutrient, IPM
+  [[-6, '08:00', 1.6, 1.62, 6.0, 5.9, 'Example A+B hydroponic mix', 1000, 'Sam Lee', ''], [-4, '08:10', 1.6, 1.55, 6.0, 6.1, 'Example A+B hydroponic mix', 1000, 'Sam Lee', ''],
+   [-2, '07:55', 1.6, 2.05, 6.0, 6.6, 'Example A+B hydroponic mix', 1000, 'Jane Smith', 'EC high after the heat; topped up with fresh water.'], [0, '08:05', 1.6, 1.64, 6.0, 6.0, 'Example A+B hydroponic mix', 1000, 'Sam Lee', '']]
+  .forEach(function (n) { add('nutrientLogs', { date:D(n[0]), time:n[1], ecTarget:n[2], ecActual:n[3], phTarget:n[4], phActual:n[5], nutrients:n[6], tankVol:n[7], operator:n[8], notes:n[9] }); });
+  add('ipmLogs', { date:D(-12), bay:'Bay 2', pest:'Aphids', severity:3, followupDate:D(-5), action:'Sprayed soft option (see spray log). Yellow sticky traps added.', operator:'Sam Lee' });
+  add('ipmLogs', { date:D(-5), bay:'Bay 2', pest:'Aphids (follow-up)', severity:1, followupDate:'', action:'Numbers down. No further action.', operator:'Sam Lee' });
+  add('ipmLogs', { date:D(-3), bay:'Bay 1', pest:'Tip burn', severity:2, followupDate:D(-1), action:'Calcium spray started. Check again after two days.', operator:'Jane Smith' });
+
+  // SOPs: up to date, due soon and overdue for review
+  [['Mixing and applying sprays', 'Spray Application', 'v2.1', -120, 245, 'Wear the PPE on the label. Triple-rinse empty containers. Record every spray the same day, including weather and operator.'],
+   ['Harvest hygiene', 'Hygiene', 'v1.3', -330, 20, 'Wash hands before harvest. Clean crates and knives daily. No harvest from beds within the withholding period of a spray.'],
+   ['Nutrient tank checks', 'Nutrient Management', 'v1.0', -400, -35, 'Check EC and pH every morning. Adjust and record. Calibrate meters weekly.'],
+   ['Visitor biosecurity', 'General', 'v1.1', -60, 300, 'All visitors sign in, wash boots and use the footbath. No visits from other growing sites on the same day.']]
+  .forEach(function (s) { add('sops', { title:s[0], category:s[1], version:s[2], lastReviewed:D(s[3]), nextReview:D(s[4]), reviewer:'Jane Smith', content:s[5] + '\n\nDemo SOP, not for real use.' }); });
+
+  // Tasks
+  var dayName = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()];
+  [['Check EC and pH', 'nutrient', 'daily', [], null, '', 'high'], ['Germination room check', 'germination', 'weekly', ['Mon', 'Thu', dayName].filter(function (v, i, a) { return a.indexOf(v) === i; }), null, '', 'normal'],
+   ['Calibrate the sprayer', 'spray', 'monthly', [], 1, '', 'normal'], ['Book the audit pre-check', 'admin', 'once', [], null, D(7), 'normal']]
+  .forEach(function (t) { add('tasks', { name:t[0], message:'', category:t[1], frequency:t[2], days:t[3], monthlyDay:t[4], onceDate:t[5], notes:'Demo task.', priority:t[6], assigneeId:'', dueDate:t[5], cropLink:'', cropRef:'', status:'pending', emailAlert:false, emailTo:'', reminderTime:'', emailMessage:'' }); });
+
+  // Visitors
+  var v1 = new Date(); v1.setDate(v1.getDate() - 7); v1.setHours(10, 5, 0, 0);
+  var v1o = new Date(v1.getTime() + 95 * 60000);
+  add('visitors', { name:'Pat Rivera', org:'Example Certification Ltd', purpose:'Auditor / Inspector', vehicle:'ABC123', date:D(-7), timeIn:'10:05', biosecurity:true, health:true, notes:'Pre-audit walk-through.',
+    signatureData:fwDemoSignature('Pat Rivera'), signedInAt:v1.toISOString(), signedInBy:'Jane Smith', signedOutAt:v1o.toISOString(), timeOut:'11:40', signOutDate:D(-7), signedOutBy:'Jane Smith' });
+  var v2 = new Date(); v2.setHours(8, 30, 0, 0);
+  add('visitors', { name:'Robin Chen', org:'Irrigation Services Co', purpose:'Contractor', vehicle:'', date:D(0), timeIn:'08:30', biosecurity:true, health:true, notes:'Fixing a dripper line in Bay 3.',
+    signatureData:fwDemoSignature('Robin Chen'), signedInAt:v2.toISOString(), signedInBy:'Sam Lee', signedOutAt:null });
+
+  return out;
+}
+
+async function fwDemoCommit(ops, kind) {
+  for (var i = 0; i < ops.length; i += 400) {
+    var b = db.batch();
+    ops.slice(i, i + 400).forEach(function (o) { if (kind === 'set') b.set(o[0], o[1]); else b.delete(o); });
+    await b.commit();
+  }
+}
+function fwDemoStatus() {
+  var el = document.getElementById('demo-status'); if (!el) return;
+  el.textContent = settings.demoLoadedAt ? 'Demo data is loaded (added ' + fwShortDate(String(settings.demoLoadedAt).slice(0, 10)) + ').' : 'No demo data loaded.';
+  var l = document.getElementById('demo-load-btn'), r = document.getElementById('demo-remove-btn');
+  if (l) l.disabled = !!settings.demoLoadedAt;
+  if (r) r.disabled = !settings.demoLoadedAt;
+}
+async function fwLoadDemoData() {
+  if (!spIsAdmin()) { toast('Only an admin can load demo data.', true); return; }
+  if (settings.demoLoadedAt) { toast('Demo data is already loaded.'); return; }
+  if (!confirm('Add a made-up farm to every section (buyers, crops, invoices, growing records, spray recipes and logs, SOPs, tasks and visitors)?\n\nYour own records are not changed. Everything added is marked as demo, and "Remove demo data" deletes only those records.')) return;
+  var btn = document.getElementById('demo-load-btn'); if (btn) { btn.disabled = true; btn.textContent = 'Adding...'; }
+  try {
+    var ops = fwDemoBuild();
+    await fwDemoCommit(ops, 'set');
+    settings.demoLoadedAt = new Date().toISOString();
+    await db.collection('settings').doc('company').set({ demoLoadedAt:settings.demoLoadedAt }, { merge:true });
+    await loadAll();
+    toast('Demo data added: ' + ops.length + ' records.');
+  } catch (e) { console.error(e); toast('Could not add demo data: ' + e.message, true); }
+  if (btn) btn.textContent = 'Load demo data';
+  fwDemoStatus();
+}
+async function fwRemoveDemoData() {
+  if (!spIsAdmin()) { toast('Only an admin can remove demo data.', true); return; }
+  if (!confirm('Delete every record marked as demo? Records you added yourself stay.')) return;
+  var btn = document.getElementById('demo-remove-btn'); if (btn) { btn.disabled = true; btn.textContent = 'Removing...'; }
+  try {
+    var refs = [];
+    for (var i = 0; i < FW_DEMO_COLLECTIONS.length; i++) {
+      var c = FW_DEMO_COLLECTIONS[i];
+      var snap = await db.collection(c).where('demo', '==', true).get();
+      snap.docs.forEach(function (d) { refs.push(db.collection(c).doc(d.id)); });
+    }
+    await fwDemoCommit(refs, 'delete');
+    settings.demoLoadedAt = '';
+    await db.collection('settings').doc('company').set({ demoLoadedAt:'' }, { merge:true });
+    await loadAll();
+    toast('Removed ' + refs.length + ' demo records.');
+  } catch (e) { console.error(e); toast('Could not remove demo data: ' + e.message, true); }
+  if (btn) btn.textContent = 'Remove demo data';
+  fwDemoStatus();
+}
+</script>
 </body>
 </html>

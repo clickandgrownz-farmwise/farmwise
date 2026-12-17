@@ -889,6 +889,15 @@ td .gap-8{align-items:center;}
 .fw-rowmenu .fw-danger{color:var(--fw-bad);}
 .fw-rowmenu hr{border:0;border-top:1px solid var(--fw-line);margin:4px 0;}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Address search dropdown */
+.fw-ac{position:relative}
+.fw-ac-list{position:absolute;left:0;right:0;top:100%;z-index:60;margin:2px 0 0;padding:4px 0;list-style:none;background:#fff;border:1px solid var(--fw-border,#e1e4e0);border-radius:8px;box-shadow:0 8px 24px rgba(20,30,25,.12);max-height:260px;overflow:auto}
+.fw-ac-list li{padding:8px 12px;font-size:var(--fs-sm,.85rem);cursor:pointer;line-height:1.3}
+.fw-ac-list li small{display:block;color:var(--text-light);font-size:var(--fs-xs,.75rem)}
+.fw-ac-list li.on,.fw-ac-list li:hover{background:var(--fw-ok-bg,#eef6f0)}
+.fw-ac-list .fw-ac-foot{cursor:default;color:var(--text-light);font-size:var(--fs-xs,.75rem);padding:6px 12px 4px}
+.fw-ac-list .fw-ac-foot:hover{background:none}
+.fw-hint{font-size:var(--fs-xs,.75rem);color:var(--text-light);margin-top:4px;min-height:1em}
 </style>
 <style>
 /* ===== SPRAY / IMPORT MODULES ===== */
@@ -1692,13 +1701,13 @@ td .gap-8{align-items:center;}
         <div class="form-group"><label>Company Name</label><input type="text" id="set-company" value="" placeholder="Your farm / company name"></div>
         <div class="form-group"><label>Invoice Prefix <small style="text-transform:none;font-weight:400;">(letters or numbers, e.g. your initials)</small></label><input type="text" id="set-inv-prefix" maxlength="8" placeholder="INV" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"><div style="font-size:var(--fs-xs);color:var(--text-light);margin-top:4px;">Invoices will look like <strong id="inv-prefix-example">INV-ABC2026-001</strong>. Changing this only affects new invoices.</div></div>
         <div class="form-group"><label>Spray calculator rounding</label><select id="set-spray-round"><option value="1">Nearest 1 mL / g</option><option value="5">Nearest 5 mL / g</option><option value="10">Nearest 10 mL / g</option><option value="50">Nearest 50 mL / g</option><option value="100">Nearest 100 mL / g</option></select><div style="font-size:var(--fs-xs);color:var(--text-light);margin-top:4px;">Amounts are shown rounded, with the exact figure underneath. Small amounts are rounded more finely so they never round to zero.</div></div>
-        <div class="form-group"><label>Company Address</label><input type="text" id="set-address" value=""></div>
+        <div class="form-group"><label>Company Address</label><div class="fw-ac"><input type="text" id="set-address" value="" autocomplete="off" placeholder="Start typing your address"></div><div class="fw-hint" id="set-address-hint"></div></div>
         <div class="form-group"><label>GST Number</label><input type="text" id="set-gst" value=""></div>
         <div class="divider"></div>
         <div class="section-title">Bank Account Details</div>
         <div class="form-row">
           <div class="form-group"><label>Account Name</label><input type="text" id="set-bank-name" value=""></div>
-          <div class="form-group"><label>Bank</label><input type="text" id="set-bank" value="ANZ Bank New Zealand limited"></div>
+          <div class="form-group"><label>Bank</label><input type="text" id="set-bank" value="" placeholder="Your bank"></div>
         </div>
         <div class="form-row">
           <div class="form-group"><label>Account Number</label><input type="text" id="set-bank-acc" value=""></div>
@@ -1755,20 +1764,26 @@ td .gap-8{align-items:center;}
           <div class="form-group"><label>Audit date</label><input type="date" id="set-audit-date"></div>
         </div>
         <div class="divider"></div>
-        <div class="section-title">Weather Integration</div>
-        <p style="font-size:0.83rem;color:var(--text-light);margin-bottom:14px;">Weather conditions auto-fill spray logs and show spray recommendations on the Operations dashboard. Get a free API key at <strong>openweathermap.org</strong> (free account -> API Keys).</p>
-        <div class="form-row">
-          <div class="form-group">
-            <label>Farm Location</label>
-            <input type="text" id="set-weather-location" placeholder="e.g. Townsville, AU" value="">
-          </div>
-          <div class="form-group">
-            <label>OpenWeatherMap API Key</label>
-            <input type="text" id="set-weather-key" placeholder="Paste your API key here">
+        <div class="section-title">Weather</div>
+        <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:14px;">Shows local weather and spray conditions on Home and fills in the weather on spray logs. Pick the farm from the list so the forecast is for the exact spot.</p>
+        <div class="form-group">
+          <label>Farm location</label>
+          <div class="fw-ac"><input type="text" id="set-weather-location" placeholder="Start typing the farm address or nearest town" value="" autocomplete="off"></div>
+          <div class="fw-hint" id="set-weather-hint"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="fwLocFromAddress()">Same as company address</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="fwLocFromDevice()">Use where I am now</button>
           </div>
         </div>
-        <div id="weather-test-result" style="font-size:0.82rem;padding:8px 12px;border-radius:var(--radius);display:none;margin-bottom:8px;"></div>
-        <button class="btn btn-outline btn-sm" onclick="testWeatherAPI()">Test Connection</button>
+        <div class="form-row">
+          <div class="form-group"><label>Temperature</label><select id="set-temp-unit"><option value="C">Celsius (&deg;C)</option><option value="F">Fahrenheit (&deg;F)</option></select></div>
+          <div class="form-group">
+            <label>OpenWeather API key <small style="text-transform:none;font-weight:400;">(optional)</small></label>
+            <input type="text" id="set-weather-key" placeholder="Leave blank to use the free service">
+          </div>
+        </div>
+        <div id="weather-test-result" style="font-size:var(--fs-sm);padding:8px 12px;border-radius:var(--radius);display:none;margin-bottom:8px;"></div>
+        <button class="btn btn-outline btn-sm" onclick="testWeatherAPI()">Check weather</button>
         <div class="divider"></div>
         <div class="section-title">Push Notifications</div>
         <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:14px;">Receive alerts on your phone or tablet for transplants, tasks, overdue invoices and spray reminders. Works on iPhone (iOS 16.4+ with app added to home screen) and Android.</p>
@@ -2735,7 +2750,7 @@ Please find attached your account statement..."></textarea></div>
       <div class="form-group"><label>PHI (days until harvest)</label><input type="number" id="spray-phi" placeholder="0" min="0" oninput="calcSafeHarvest()"></div>
     </div>
     <div class="form-row">
-      <div class="form-group"><label>Weather Conditions</label><input type="text" id="spray-weather" placeholder="e.g. Calm, 18C, low humidity"></div>
+      <div class="form-group"><label>Weather Conditions</label><input type="text" id="spray-weather" placeholder="e.g. Calm, low humidity"></div>
       <div class="form-group"><label>Operator</label><input type="text" id="spray-operator" placeholder="Name"></div>
     </div>
     <div id="spray-safe-harvest" style="font-size:var(--fs-sm);padding:8px 12px;background:var(--fw-ok-bg);border-radius:var(--radius);display:none;color:var(--forest);"></div>
@@ -3361,6 +3376,11 @@ Please find attached your account statement..."></textarea></div>
 // ===== FIREBASE =====
 // Branding: change here to rename the product everywhere it is read from BRAND
 const BRAND = { product:"FarmWise", company:"Click & Grow", invoicePrefix:"INV" };
+// Service keys owned by Click & Grow (shared by every farm). Browser keys are public by design:
+// lock them to the site address in the provider's console. Leave blank to switch the feature off.
+// googleMapsKey: address search in Settings (needs "Maps JavaScript API" + "Places API (New)").
+// openWeatherKey: main weather source. While blank or failing, free Open-Meteo is used (no key).
+const FW_CONFIG = { googleMapsKey:"", openWeatherKey:"" };
 const firebaseConfig = {
   apiKey: "AIzaSyCDEPnvQcAzR0avXvU-2i48Hi3CvS36U0M",
   authDomain: "farmwise-1993.firebaseapp.com",
@@ -3464,6 +3484,7 @@ async function loadSettings(){
       const wkEl=document.getElementById('set-weather-key');
       if(wlEl) wlEl.value=settings.weatherLocation||'';
       if(wkEl) wkEl.value=settings.weatherKey||'';
+      fwLocLoadFromSettings();
       var asEl=document.getElementById('set-audit-scheme'); if(asEl) asEl.value=settings.auditScheme||'';
       var adEl=document.getElementById('set-audit-date'); if(adEl) adEl.value=settings.auditDate||'';
       const seasonSel=document.getElementById('set-season');
@@ -4666,7 +4687,7 @@ function renderDashboard(){
   // Always re-apply tab state after render
   switchDashTab(currentDashTab || 'accounts');
   // Refresh weather mini on accounts tab
-  if (settings.weatherKey) renderWeatherWidget().catch(()=>{});
+  if (fwWeatherReady()) renderWeatherWidget().catch(()=>{});
 }
 
 function renderCharts(){
@@ -6538,12 +6559,16 @@ async function saveSettings() {
     logoUrl:settings.logoUrl||'',
     weatherLocation:document.getElementById('set-weather-location')?.value?.trim()||'',
     weatherKey:document.getElementById('set-weather-key')?.value?.trim()||'',
+    weatherLat:_fwLoc.weather.lat, weatherLng:_fwLoc.weather.lng, weatherCountry:_fwLoc.weather.country,
+    addressLat:_fwLoc.address.lat, addressLng:_fwLoc.address.lng, addressCountry:_fwLoc.address.country,
+    tempUnit:(document.getElementById('set-temp-unit')||{}).value||fwTempUnit(),
     timeZone:(document.getElementById('set-timezone')||{}).value||settings.timeZone||'',
     auditScheme:((document.getElementById('set-audit-scheme')||{}).value||'').trim(),
     auditDate:(document.getElementById('set-audit-date')||{}).value||''
   };
   await db.collection('settings').doc('company').set(settings);
   applyLogo(settings.logoUrl);
+  weatherLastFetched = 0;
     toast('Settings saved!');
 }
 
@@ -7778,7 +7803,7 @@ function renderDashTasksTab() {
   const upEl = document.getElementById('dash-tasks-upcoming');
   if (!todayEl) return;
   // Show weather mini on tasks tab
-  if (settings.weatherKey) renderWeatherWidget().catch(()=>{});
+  if (fwWeatherReady()) renderWeatherWidget().catch(()=>{});
   const dueTasks = tasks.filter(t => isDueToday(t));
   if (!dueTasks.length) {
     todayEl.innerHTML = '<div class="card" style="padding:14px 18px;color:var(--text-light);font-size:var(--fs-base);">No tasks due today. Enjoy the day!</div>';
@@ -8800,7 +8825,7 @@ function getSprayRecommendation(temp, humidity) {
       icon: 'X',
       title: 'Avoid Spraying',
       detail: temp > 30
-        ? 'Temperature above 30C -- spray may burn foliage or evaporate too fast.'
+        ? 'Temperature above ' + fwTemp(30) + ' -- spray may burn foliage or evaporate too fast.'
         : 'Humidity below 35% -- spray dries before absorption. Wait for better conditions.',
       bg: 'var(--fw-bad-bg)',
       color: 'var(--fw-bad)'
@@ -8824,7 +8849,7 @@ function getSprayRecommendation(temp, humidity) {
     level: 'good',
     icon: '&#10003;',
     title: 'Good to Spray',
-    detail: 'Temp ' + Math.round(temp) + 'C, humidity ' + Math.round(humidity) + '% -- ideal greenhouse spray conditions.',
+    detail: 'Temp ' + fwTemp(temp) + ', humidity ' + Math.round(humidity) + '% -- good spraying conditions.',
     bg: 'var(--fw-ok-bg)',
     color: 'var(--fw-ok)'
   };
@@ -8921,80 +8946,303 @@ function buildWeatherParticles(type) {
   return html;
 }
 
+// ----- Units (never assume one country) -----
+var FW_F_COUNTRIES = ['US','LR','MM','BS','KY','PW','FM','MH'];
+function fwTempUnit() {
+  if (settings.tempUnit === 'C' || settings.tempUnit === 'F') return settings.tempUnit;
+  var cc = (settings.weatherCountry || settings.addressCountry || '').toUpperCase();
+  if (!cc) { var m = String(navigator.language || '').match(/-([A-Za-z]{2})$/); cc = m ? m[1].toUpperCase() : ''; }
+  return FW_F_COUNTRIES.indexOf(cc) >= 0 ? 'F' : 'C';
+}
+// Temperatures are kept in Celsius inside the app and shown in the farm's unit.
+function fwTemp(c, plain) {
+  var u = fwTempUnit(), v = u === 'F' ? c * 9 / 5 + 32 : c;
+  return Math.round(v) + '\u00B0' + u;
+}
+
+// ----- Where the weather comes from -----
+function fwWeatherKey() { return String(settings.weatherKey || '').trim() || FW_CONFIG.openWeatherKey || ''; }
+function fwHasCoords(o) { return o && typeof o.lat === 'number' && typeof o.lng === 'number' && !isNaN(o.lat) && !isNaN(o.lng); }
+function fwWeatherReady() {
+  return fwHasCoords({ lat: settings.weatherLat, lng: settings.weatherLng }) || !!String(settings.weatherLocation || '').trim();
+}
+var _fwGeoCache = {};
+async function fwGeocodeName(name) {
+  name = String(name || '').trim();
+  if (!name) return null;
+  if (_fwGeoCache[name]) return _fwGeoCache[name];
+  var lang = String(navigator.language || 'en').slice(0, 2);
+  var res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=' + lang + '&name=' + encodeURIComponent(name.split(',')[0].trim()));
+  var j = res.ok ? await res.json() : null;
+  var r = j && j.results && j.results[0];
+  if (!r) return null;
+  _fwGeoCache[name] = { lat: r.latitude, lng: r.longitude, country: r.country_code || '' };
+  return _fwGeoCache[name];
+}
+async function fwResolveCoords() {
+  var c = { lat: settings.weatherLat, lng: settings.weatherLng };
+  if (fwHasCoords(c)) return c;
+  try { return await fwGeocodeName(settings.weatherLocation); } catch (e) { return null; }
+}
+
+async function fwFetchOpenWeather(key, coords, location) {
+  var where = coords ? 'lat=' + coords.lat + '&lon=' + coords.lng : 'q=' + encodeURIComponent(location);
+  var base = 'https://api.openweathermap.org/data/2.5/';
+  var rs = await Promise.all([
+    fetch(base + 'weather?' + where + '&appid=' + encodeURIComponent(key) + '&units=metric'),
+    fetch(base + 'forecast?' + where + '&appid=' + encodeURIComponent(key) + '&units=metric&cnt=8')
+  ]);
+  if (!rs[0].ok) {
+    var err = {}; try { err = await rs[0].json(); } catch (e) {}
+    throw new Error(err.message || 'OpenWeather error ' + rs[0].status);
+  }
+  var current = await rs[0].json();
+  var forecast = rs[1].ok ? await rs[1].json() : null;
+  return { current: current, forecast: forecast, source: 'openweather', sourceNote: 'OpenWeather' };
+}
+
+// Open-Meteo codes -> the icon codes the weather card already understands
+var FW_WMO = {
+  0:['01','clear sky'], 1:['02','mainly clear'], 2:['03','partly cloudy'], 3:['04','overcast'],
+  45:['50','fog'], 48:['50','freezing fog'], 51:['09','light drizzle'], 53:['09','drizzle'], 55:['09','heavy drizzle'],
+  56:['09','freezing drizzle'], 57:['09','freezing drizzle'], 61:['10','light rain'], 63:['10','rain'], 65:['10','heavy rain'],
+  66:['10','freezing rain'], 67:['10','freezing rain'], 71:['13','light snow'], 73:['13','snow'], 75:['13','heavy snow'],
+  77:['13','snow grains'], 80:['09','light showers'], 81:['09','showers'], 82:['09','heavy showers'],
+  85:['13','snow showers'], 86:['13','snow showers'], 95:['11','thunderstorm'], 96:['11','thunderstorm with hail'], 99:['11','thunderstorm with hail']
+};
+function fwWmo(code, isDay) { var w = FW_WMO[code] || ['03', 'cloudy']; return { icon: w[0] + (isDay === 0 ? 'n' : 'd'), description: w[1] }; }
+
+async function fwFetchOpenMeteo(coords) {
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + coords.lat + '&longitude=' + coords.lng
+    + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day'
+    + '&hourly=temperature_2m,relative_humidity_2m,weather_code,is_day&forecast_days=2&timezone=auto&timeformat=unixtime';
+  var res = await fetch(url);
+  if (!res.ok) throw new Error('Open-Meteo error ' + res.status);
+  var j = await res.json();
+  var cur = j.current || {};
+  var w = fwWmo(cur.weather_code, cur.is_day);
+  var current = { main: { temp: cur.temperature_2m, humidity: Math.round(cur.relative_humidity_2m), feels_like: cur.apparent_temperature }, weather: [w] };
+  var list = [], h = j.hourly || {}, now = Date.now() / 1000;
+  (h.time || []).forEach(function (t, i) {
+    if (t > now && list.length < 24) list.push({ dt: t, main: { temp: h.temperature_2m[i], humidity: Math.round(h.relative_humidity_2m[i]) } });
+  });
+  list = list.filter(function (x, i) { return i % 3 === 0; }).slice(0, 8);
+  return { current: current, forecast: { list: list }, timezone: j.timezone || '', source: 'open-meteo', sourceNote: 'Weather by Open-Meteo' };
+}
+
 async function fetchWeather(force) {
-  const key = settings.weatherKey;
-  const location = settings.weatherLocation || '';
-  if (!key || !location) return null;
-  const now = Date.now();
-  if (!force && weatherData && (now - weatherLastFetched) < WEATHER_CACHE_MS) {
-    return weatherData;
+  if (!fwWeatherReady()) return null;
+  var now = Date.now();
+  if (!force && weatherData && !weatherData.error && (now - weatherLastFetched) < WEATHER_CACHE_MS) return weatherData;
+  var coords = await fwResolveCoords();
+  var key = fwWeatherKey(), data = null, owError = '';
+  if (key) {
+    try { data = await fwFetchOpenWeather(key, coords, settings.weatherLocation); }
+    catch (e) { owError = e.message; console.warn('OpenWeather failed, using Open-Meteo:', e.message); }
   }
-  try {
-    const [currentRes, forecastRes] = await Promise.all([
-      fetch('https://api.openweathermap.org/data/2.5/weather?q=' + encodeURIComponent(location) + '&appid=' + key + '&units=metric'),
-      fetch('https://api.openweathermap.org/data/2.5/forecast?q=' + encodeURIComponent(location) + '&appid=' + key + '&units=metric&cnt=8')
-    ]);
-    if (!currentRes.ok) {
-      const err = await currentRes.json();
-      throw new Error(err.message || 'API error ' + currentRes.status);
-    }
-    const current = await currentRes.json();
-    const forecast = forecastRes.ok ? await forecastRes.json() : null;
-    weatherData = { current, forecast, fetchedAt: new Date() };
-    weatherLastFetched = now;
-    return weatherData;
-  } catch(e) {
-    console.error('Weather fetch error:', e);
-    return { error: e.message };
+  if (!data && coords) {
+    try { data = await fwFetchOpenMeteo(coords); }
+    catch (e) { return { error: e.message }; }
   }
+  if (!data) return { error: owError || 'We could not find that place. Pick the farm location from the list in Settings.' };
+  data.fetchedAt = new Date();
+  data.owError = owError;
+  weatherData = data;
+  weatherLastFetched = now;
+  return weatherData;
 }
 
 async function renderWeatherWidget() {
-  const widget = document.getElementById('weather-widget');
-  const errorDiv = document.getElementById('weather-error');
+  var widget = document.getElementById('weather-widget');
+  var errorDiv = document.getElementById('weather-error');
   if (!widget || !errorDiv) return;
-  // Try DOM if settings not yet saved
-  const effectiveKey = settings.weatherKey || document.getElementById('set-weather-key')?.value?.trim();
-  const effectiveLoc = settings.weatherLocation || document.getElementById('set-weather-location')?.value?.trim() || '';
-  if (!effectiveKey) {
+  if (!fwWeatherReady()) {
     widget.style.display = 'none';
     errorDiv.style.display = 'block';
     return;
   }
-  // Temporarily set for fetch
-  const _origKey = settings.weatherKey;
-  const _origLoc = settings.weatherLocation;
-  settings.weatherKey = effectiveKey;
-  settings.weatherLocation = effectiveLoc;
-  const data = await fetchWeather(false);
+  var data = await fetchWeather(false);
   if (!data || data.error) {
     widget.style.display = 'none';
     errorDiv.style.display = 'block';
-    errorDiv.innerHTML = 'Weather error: ' + (data?.error || 'Unknown') + ' -- Check your API key in Settings.';
+    errorDiv.innerHTML = 'Weather is not available right now (' + fwEsc(data && data.error || 'unknown problem') + '). <button type="button" class="fw-link" onclick="showPage(\'settings\')">Check the farm location in Settings</button>';
     return;
   }
   widget.style.display = 'block';
   errorDiv.style.display = 'none';
-  const c = data.current;
-  const temp = c.main.temp;
-  const humidity = c.main.humidity;
-  const feelsLike = c.main.feels_like;
-  const desc = c.weather[0]?.description || '';
-  const iconCode = c.weather[0]?.icon || '';
-  const rec = getSprayRecommendation(temp, humidity);
-
-  // Update the ops tab weather widget with new animated card
+  var c = data.current;
+  var temp = c.main.temp, humidity = c.main.humidity, feelsLike = c.main.feels_like;
+  var desc = (c.weather[0] && c.weather[0].description) || '';
+  var iconCode = (c.weather[0] && c.weather[0].icon) || '';
+  var rec = getSprayRecommendation(temp, humidity);
   updateFullWeatherWidget('wfo', 'weather-widget', temp, humidity, feelsLike, desc, iconCode, rec, data.forecast);
-
-  // Auto-fill spray log weather field if open
-  const sprayWeatherEl = document.getElementById('spray-weather');
-  if (sprayWeatherEl && !sprayWeatherEl.value) {
-    sprayWeatherEl.value = Math.round(temp) + 'C, ' + humidity + '% humidity, ' + desc;
-  }
-  // Update weather widgets on all three tabs
+  var sprayWeatherEl = document.getElementById('spray-weather');
+  if (sprayWeatherEl && !sprayWeatherEl.value) sprayWeatherEl.value = fwTemp(temp, true) + ', ' + humidity + '% humidity, ' + desc;
   updateFullWeatherWidget('wfa', 'weather-widget-accounts', temp, humidity, feelsLike, desc, iconCode, rec, data.forecast);
   updateFullWeatherWidget('wft', 'weather-widget-tasks', temp, humidity, feelsLike, desc, iconCode, rec, data.forecast);
 }
+
+// ----- Address search (Settings): Google Places worldwide, Open-Meteo place names as backup -----
+var _fwLoc = { weather: { lat: null, lng: null, country: '' }, address: { lat: null, lng: null, country: '' } };
+var _fwGoogle = { state: FW_CONFIG.googleMapsKey ? 'idle' : 'off', waiters: [], token: null };
+window.gm_authFailure = function () { _fwGoogle.state = 'failed'; console.warn('Google Maps key was refused; address search falls back.'); fwLocHints(); };
+function fwGoogleLoad() {
+  return new Promise(function (resolve) {
+    if (_fwGoogle.state === 'ready') return resolve(true);
+    if (_fwGoogle.state === 'off' || _fwGoogle.state === 'failed') return resolve(false);
+    _fwGoogle.waiters.push(resolve);
+    if (_fwGoogle.state === 'loading') return;
+    _fwGoogle.state = 'loading';
+    var done = function (ok) { _fwGoogle.state = ok ? 'ready' : 'failed'; var w = _fwGoogle.waiters; _fwGoogle.waiters = []; w.forEach(function (f) { f(ok); }); };
+    window.fwGoogleCb = function () {
+      google.maps.importLibrary('places').then(function () { done(true); }).catch(function () { done(false); });
+    };
+    var sc = document.createElement('script');
+    sc.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(FW_CONFIG.googleMapsKey) + '&loading=async&callback=fwGoogleCb';
+    sc.async = true;
+    sc.onerror = function () { done(false); };
+    document.head.appendChild(sc);
+    setTimeout(function () { if (_fwGoogle.state === 'loading') done(false); }, 8000);
+  });
+}
+async function fwGoogleSuggest(q) {
+  var lib = await google.maps.importLibrary('places');
+  if (!_fwGoogle.token) _fwGoogle.token = new lib.AutocompleteSessionToken();
+  var r = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: q, sessionToken: _fwGoogle.token, language: navigator.language || 'en' });
+  return (r.suggestions || []).filter(function (s) { return s.placePrediction; }).map(function (s) {
+    var p = s.placePrediction;
+    return {
+      main: p.mainText ? p.mainText.toString() : p.text.toString(),
+      sub: p.secondaryText ? p.secondaryText.toString() : '',
+      pick: async function () {
+        var place = p.toPlace();
+        await place.fetchFields({ fields: ['formattedAddress', 'location', 'addressComponents'] });
+        _fwGoogle.token = null; // fetching the details ends the billing session
+        var cc = '';
+        (place.addressComponents || []).forEach(function (a) { if (a.types && a.types.indexOf('country') >= 0) cc = a.shortText || ''; });
+        return { label: place.formattedAddress || p.text.toString(), lat: place.location ? place.location.lat() : null, lng: place.location ? place.location.lng() : null, country: cc };
+      }
+    };
+  });
+}
+async function fwPlaceNameSuggest(q) {
+  var lang = String(navigator.language || 'en').slice(0, 2);
+  var res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&format=json&language=' + lang + '&name=' + encodeURIComponent(q.split(',')[0].trim()));
+  var j = res.ok ? await res.json() : {};
+  return (j.results || []).map(function (r) {
+    var sub = [r.admin1, r.country].filter(Boolean).join(', ');
+    return { main: r.name, sub: sub, pick: function () { return Promise.resolve({ label: r.name + (sub ? ', ' + sub : ''), lat: r.latitude, lng: r.longitude, country: r.country_code || '' }); } };
+  });
+}
+function fwAutocomplete(input, opts) {
+  if (!input || input._fwAc) return;
+  input._fwAc = true;
+  var list = document.createElement('ul');
+  list.className = 'fw-ac-list'; list.setAttribute('role', 'listbox'); list.style.display = 'none';
+  input.parentNode.appendChild(list);
+  input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-expanded', 'false');
+  var items = [], active = -1, timer = null, seq = 0;
+  function close() { list.style.display = 'none'; input.setAttribute('aria-expanded', 'false'); active = -1; }
+  function paint(foot) {
+    if (!items.length) { close(); return; }
+    list.innerHTML = items.map(function (it, i) {
+      return '<li role="option" data-i="' + i + '"' + (i === active ? ' class="on"' : '') + '>' + fwEsc(it.main) + (it.sub ? '<small>' + fwEsc(it.sub) + '</small>' : '') + '</li>';
+    }).join('') + (foot ? '<li class="fw-ac-foot" aria-hidden="true">' + foot + '</li>' : '');
+    list.style.display = 'block'; input.setAttribute('aria-expanded', 'true');
+  }
+  var lastFoot = '';
+  function choose(i) {
+    var it = items[i]; if (!it) return;
+    close();
+    it.pick().then(function (loc) { input.value = loc.label; opts.onPick(loc); })
+      .catch(function (e) { console.warn('Address lookup failed', e); });
+  }
+  input.addEventListener('input', function () {
+    opts.onType();
+    clearTimeout(timer);
+    var q = input.value.trim(), my = ++seq;
+    if (q.length < 3) { items = []; close(); return; }
+    timer = setTimeout(async function () {
+      var found = [], foot = '';
+      try {
+        if (await fwGoogleLoad()) { found = await fwGoogleSuggest(q); foot = 'Powered by Google'; }
+        else if (opts.placeNames) { found = await fwPlaceNameSuggest(q); foot = 'Places from Open-Meteo'; }
+      } catch (e) {
+        console.warn('Address search failed', e);
+        if (opts.placeNames) { try { found = await fwPlaceNameSuggest(q); foot = 'Places from Open-Meteo'; } catch (e2) {} }
+      }
+      if (my !== seq) return;
+      items = found; active = -1; lastFoot = foot; paint(foot);
+    }, 250);
+  });
+  input.addEventListener('keydown', function (e) {
+    if (list.style.display === 'none') return;
+    if (e.key === 'ArrowDown') { active = Math.min(items.length - 1, active + 1); paint(lastFoot); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { active = Math.max(0, active - 1); paint(lastFoot); e.preventDefault(); }
+    else if (e.key === 'Enter' && active >= 0) { choose(active); e.preventDefault(); }
+    else if (e.key === 'Escape') close();
+  });
+  list.addEventListener('mousedown', function (e) {
+    var li = e.target.closest ? e.target.closest('li[data-i]') : null;
+    if (li) { e.preventDefault(); choose(parseInt(li.getAttribute('data-i'), 10)); }
+  });
+  input.addEventListener('blur', function () { setTimeout(close, 150); });
+}
+function fwFmtCoord(o) { return o.lat.toFixed(4) + ', ' + o.lng.toFixed(4); }
+function fwLocHints() {
+  var g = _fwGoogle.state !== 'off' && _fwGoogle.state !== 'failed';
+  var ah = document.getElementById('set-address-hint'), wh = document.getElementById('set-weather-hint');
+  if (ah) ah.textContent = fwHasCoords(_fwLoc.address) ? 'Address found on the map.' : (g ? 'Pick your address from the list to fill it in exactly.' : '');
+  if (wh) wh.textContent = fwHasCoords(_fwLoc.weather) ? 'Forecast is set for ' + fwFmtCoord(_fwLoc.weather) + '.'
+    : (g ? 'Pick the farm from the list so the forecast is for the exact spot.' : 'Type the nearest town and pick it from the list.');
+}
+function fwLocLoadFromSettings() {
+  _fwLoc.weather = { lat: settings.weatherLat, lng: settings.weatherLng, country: settings.weatherCountry || '' };
+  _fwLoc.address = { lat: settings.addressLat, lng: settings.addressLng, country: settings.addressCountry || '' };
+  var tu = document.getElementById('set-temp-unit'); if (tu) tu.value = fwTempUnit();
+  fwLocHints();
+}
+function fwSetWeatherLoc(loc) {
+  _fwLoc.weather = { lat: loc.lat, lng: loc.lng, country: loc.country || '' };
+  var tu = document.getElementById('set-temp-unit');
+  if (tu && !settings.tempUnit && loc.country) tu.value = FW_F_COUNTRIES.indexOf(loc.country.toUpperCase()) >= 0 ? 'F' : 'C';
+  fwLocHints();
+}
+function fwLocFromAddress() {
+  var a = document.getElementById('set-address'), w = document.getElementById('set-weather-location');
+  if (!a || !w || !a.value.trim()) { toast('Add the company address first.'); return; }
+  w.value = a.value.trim();
+  if (fwHasCoords(_fwLoc.address)) fwSetWeatherLoc(_fwLoc.address);
+  else { _fwLoc.weather = { lat: null, lng: null, country: '' }; fwLocHints(); }
+}
+function fwLocFromDevice() {
+  if (!navigator.geolocation) { toast('This device cannot share its location.'); return; }
+  navigator.geolocation.getCurrentPosition(function (p) {
+    var loc = { lat: p.coords.latitude, lng: p.coords.longitude, country: '' };
+    var w = document.getElementById('set-weather-location');
+    if (w) w.value = 'Farm (' + fwFmtCoord(loc) + ')';
+    fwSetWeatherLoc(loc);
+  }, function () { toast('Location was not shared. You can type the address instead.'); }, { enableHighAccuracy: true, timeout: 10000 });
+}
+function fwInitAddressSearch() {
+  fwAutocomplete(document.getElementById('set-address'), {
+    placeNames: false,
+    onType: function () { _fwLoc.address = { lat: null, lng: null, country: '' }; fwLocHints(); },
+    onPick: function (loc) {
+      _fwLoc.address = { lat: loc.lat, lng: loc.lng, country: loc.country || '' };
+      var w = document.getElementById('set-weather-location');
+      if (w && !w.value.trim() && fwHasCoords(loc)) { w.value = loc.label; fwSetWeatherLoc(loc); }
+      fwLocHints();
+    }
+  });
+  fwAutocomplete(document.getElementById('set-weather-location'), {
+    placeNames: true,
+    onType: function () { _fwLoc.weather = { lat: null, lng: null, country: '' }; fwLocHints(); },
+    onPick: fwSetWeatherLoc
+  });
+  fwLocHints();
+}
+fwInitAddressSearch();
 
 function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike, desc, iconCode, rec, forecast) {
   var container = document.getElementById(containerId);
@@ -9022,7 +9270,7 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
       var dotColor = fRec.level === 'good' ? '#5dde8a' : fRec.level === 'caution' ? 'var(--fw-gold)' : 'var(--fw-bad)';
       return '<div class="forecast-item">'
         + '<div class="f-time">' + h12 + ampm + '</div>'
-        + '<div class="f-temp">' + Math.round(f.main.temp) + 'C</div>'
+        + '<div class="f-temp">' + fwTemp(f.main.temp) + '</div>'
         + '<div class="f-hum">' + f.main.humidity + '%</div>'
         + '<div class="f-dot" style="background:' + dotColor + ';"></div>'
         + '</div>';
@@ -9030,7 +9278,7 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
   }
 
   var conditionWord = desc.charAt(0).toUpperCase() + desc.slice(1);
-  var locationText = settings.weatherLocation || '';
+  var locationText = fwEsc(settings.weatherLocation || '') + (weatherData && weatherData.sourceNote ? ' &middot; ' + weatherData.sourceNote : '');
 
   container.innerHTML = '<div class="weather-card" style="background:' + theme.gradient + ';">'
     + particles
@@ -9040,9 +9288,9 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
     + '<div style="display:flex;align-items:flex-start;gap:14px;">'
     + '<div style="font-size:3rem;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.2));">' + icon + '</div>'
     + '<div>'
-    + '<div class="w-temp">' + Math.round(temp) + '&deg;C</div>'
+    + '<div class="w-temp">' + fwTemp(temp) + '</div>'
     + '<div class="w-desc">' + conditionWord + '</div>'
-    + '<div class="w-meta">Feels ' + Math.round(feelsLike) + '&deg;C &bull; ' + humidity + '% humidity</div>'
+    + '<div class="w-meta">Feels ' + fwTemp(feelsLike) + ' &bull; ' + humidity + '% humidity</div>'
     + '<div class="w-location">' + locationText + '</div>'
     + '</div></div>'
     // Right: spray badge
@@ -9056,28 +9304,37 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
     + '</div></div>';
 }
 
+function fwUseTz(tz, btn) {
+  var s = document.getElementById('set-timezone'); if (!s) return;
+  if (![].some.call(s.options, function (o) { return o.value === tz; })) { var o = document.createElement('option'); o.value = tz; o.textContent = tz.replace(/_/g, ' '); s.insertBefore(o, s.firstChild); }
+  s.value = tz;
+  if (btn && btn.parentNode) btn.parentNode.textContent = 'Time zone changed. Save Settings to keep it.';
+}
 async function testWeatherAPI() {
-  const key = document.getElementById('set-weather-key')?.value?.trim();
-  const loc = document.getElementById('set-weather-location')?.value?.trim() || '';
-  const resultEl = document.getElementById('weather-test-result');
+  var resultEl = document.getElementById('weather-test-result');
   if (!resultEl) return;
-  if (!key) { resultEl.style.display='block'; resultEl.style.background='var(--fw-bad-bg)'; resultEl.style.color='var(--fw-bad)'; resultEl.textContent='Please enter an API key first.'; return; }
-  resultEl.style.display='block'; resultEl.style.background='var(--cream)'; resultEl.style.color='var(--text-mid)'; resultEl.textContent='Testing...';
-  try {
-    const res = await fetch('https://api.openweathermap.org/data/2.5/weather?q=' + encodeURIComponent(loc) + '&appid=' + key + '&units=metric');
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || 'Error ' + res.status);
-    // Update settings in memory immediately so widget works without saving
-    settings.weatherKey = key;
-    settings.weatherLocation = loc;
-    weatherLastFetched = 0; // Force refresh
-    resultEl.style.background='var(--fw-ok-bg)'; resultEl.style.color='var(--fw-ok)';
-    resultEl.textContent = 'Connected! ' + loc + ': ' + Math.round(data.main.temp) + 'C, ' + data.main.humidity + '% humidity, ' + (data.weather[0]?.description||'');
-    resultEl.innerHTML += '<br><small>Save Settings to make permanent. Go to <strong>Operations tab</strong> on dashboard to see the weather widget.</small>';
-  } catch(e) {
-    resultEl.style.background='var(--fw-bad-bg)'; resultEl.style.color='var(--fw-bad)';
-    resultEl.textContent = 'Error: ' + e.message + '. Check your API key and location.';
+  // Use what is on the form now, so it can be checked before saving
+  settings.weatherKey = (document.getElementById('set-weather-key') || {}).value ? document.getElementById('set-weather-key').value.trim() : '';
+  settings.weatherLocation = ((document.getElementById('set-weather-location') || {}).value || '').trim();
+  settings.weatherLat = _fwLoc.weather.lat; settings.weatherLng = _fwLoc.weather.lng; settings.weatherCountry = _fwLoc.weather.country;
+  var tu = document.getElementById('set-temp-unit'); if (tu) settings.tempUnit = tu.value;
+  resultEl.style.display = 'block';
+  if (!fwWeatherReady()) { resultEl.style.background = 'var(--fw-bad-bg)'; resultEl.style.color = 'var(--fw-bad)'; resultEl.textContent = 'Add the farm location first.'; return; }
+  resultEl.style.background = 'var(--cream)'; resultEl.style.color = 'var(--text-mid)'; resultEl.textContent = 'Checking...';
+  var d = await fetchWeather(true);
+  if (!d || d.error) {
+    resultEl.style.background = 'var(--fw-bad-bg)'; resultEl.style.color = 'var(--fw-bad)';
+    resultEl.textContent = 'Could not get the weather: ' + (d && d.error || 'unknown problem') + '.';
+    return;
   }
+  var c = d.current;
+  resultEl.style.background = 'var(--fw-ok-bg)'; resultEl.style.color = 'var(--fw-ok)';
+  var html = '<strong>Working.</strong> ' + fwTemp(c.main.temp) + ', ' + c.main.humidity + '% humidity, ' + fwEsc((c.weather[0] && c.weather[0].description) || '') + '. Source: ' + (d.source === 'openweather' ? 'OpenWeather' : 'Open-Meteo (free)') + '.';
+  if (d.owError) html += '<br><small>OpenWeather key not working yet (' + fwEsc(d.owError) + '), so the free service is being used. New OpenWeather keys can take a few hours to switch on.</small>';
+  var tzSel = document.getElementById('set-timezone');
+  if (d.timezone && tzSel && tzSel.value !== d.timezone && /^[A-Za-z0-9_\/+-]+$/.test(d.timezone)) html += '<br><small>This place is in the ' + d.timezone.replace(/_/g, ' ') + ' time zone. <button type="button" class="fw-link" onclick="fwUseTz(\'' + d.timezone + '\', this)">Use it</button></small>';
+  html += '<br><small>Save Settings to keep these changes.</small>';
+  resultEl.innerHTML = html;
 }
 
 // Auto-fill weather when spray modal opens
@@ -9089,7 +9346,7 @@ function openSprayModal() {
     setTimeout(() => {
       const el = document.getElementById('spray-weather');
       if (el && !el.value) {
-        el.value = Math.round(c.main.temp) + 'C, ' + c.main.humidity + '% humidity, ' + (c.weather[0]?.description || '');
+        el.value = fwTemp(c.main.temp, true) + ', ' + c.main.humidity + '% humidity, ' + (c.weather[0]?.description || '');
       }
     }, 100);
   }
@@ -14015,7 +14272,7 @@ function renderDashboard() {
   fwRenderTasks();
   fwRenderActivity(fin, ops);
   renderSidebar();
-  if (settings.weatherKey) renderWeatherWidget().catch(function(){});
+  if (fwWeatherReady()) renderWeatherWidget().catch(function(){});
   else { var we = document.getElementById('weather-error'); if (we) we.style.display = 'block'; }
 }
 function fwLocalDate(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }

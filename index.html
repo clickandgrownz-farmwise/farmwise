@@ -3377,8 +3377,9 @@ Please find attached your account statement..."></textarea></div>
 // Branding: change here to rename the product everywhere it is read from BRAND
 const BRAND = { product:"FarmWise", company:"Click & Grow", invoicePrefix:"INV" };
 // Service keys owned by Click & Grow (shared by every farm). Browser keys are public by design:
-// lock them to the site address in the provider's console. Leave blank to switch the feature off.
-// googleMapsKey: address search in Settings (needs "Maps JavaScript API" + "Places API (New)").
+// lock them to the site address in the provider's console.
+// googleMapsKey: optional, more precise address search (needs "Maps JavaScript API" + "Places API (New)").
+//   While blank, address search uses the free OpenStreetMap service (Photon), worldwide.
 // openWeatherKey: main weather source. While blank or failing, free Open-Meteo is used (no key).
 const FW_CONFIG = { googleMapsKey:"", openWeatherKey:"" };
 const firebaseConfig = {
@@ -6559,8 +6560,8 @@ async function saveSettings() {
     logoUrl:settings.logoUrl||'',
     weatherLocation:document.getElementById('set-weather-location')?.value?.trim()||'',
     weatherKey:document.getElementById('set-weather-key')?.value?.trim()||'',
-    weatherLat:_fwLoc.weather.lat, weatherLng:_fwLoc.weather.lng, weatherCountry:_fwLoc.weather.country,
-    addressLat:_fwLoc.address.lat, addressLng:_fwLoc.address.lng, addressCountry:_fwLoc.address.country,
+    weatherLat:_fwLoc.weather.lat, weatherLng:_fwLoc.weather.lng, weatherCountry:_fwLoc.weather.country, weatherPrecision:_fwLoc.weather.precision||'',
+    addressLat:_fwLoc.address.lat, addressLng:_fwLoc.address.lng, addressCountry:_fwLoc.address.country, addressPrecision:_fwLoc.address.precision||'',
     tempUnit:(document.getElementById('set-temp-unit')||{}).value||fwTempUnit(),
     timeZone:(document.getElementById('set-timezone')||{}).value||settings.timeZone||'',
     auditScheme:((document.getElementById('set-audit-scheme')||{}).value||'').trim(),
@@ -9120,7 +9121,29 @@ async function fwGoogleSuggest(q) {
         _fwGoogle.token = null; // fetching the details ends the billing session
         var cc = '';
         (place.addressComponents || []).forEach(function (a) { if (a.types && a.types.indexOf('country') >= 0) cc = a.shortText || ''; });
-        return { label: place.formattedAddress || p.text.toString(), lat: place.location ? place.location.lat() : null, lng: place.location ? place.location.lng() : null, country: cc };
+        return { precision: 'house', label: place.formattedAddress || p.text.toString(), lat: place.location ? place.location.lat() : null, lng: place.location ? place.location.lng() : null, country: cc };
+      }
+    };
+  });
+}
+// Free worldwide street-address search: Photon (komoot), built on OpenStreetMap. Made for search-as-you-type.
+function fwPhotonPrecision(t) { return t === 'house' ? 'house' : t === 'street' ? 'street' : 'area'; }
+async function fwAddressSuggest(q) {
+  var lg = String(navigator.language || '').slice(0, 2).toLowerCase();
+  var res = await fetch('https://photon.komoot.io/api/?limit=6' + (['en', 'de', 'fr'].indexOf(lg) >= 0 ? '&lang=' + lg : '') + '&q=' + encodeURIComponent(q));
+  if (!res.ok) throw new Error('Address search error ' + res.status);
+  var j = await res.json();
+  return (j.features || []).filter(function (f) { return f.geometry && f.geometry.coordinates; }).map(function (f) {
+    var pr = f.properties || {}, c = f.geometry.coordinates;
+    var line1 = pr.street ? ((pr.housenumber ? pr.housenumber + ' ' : '') + pr.street) : (pr.name || '');
+    if (pr.name && pr.street && pr.name !== pr.street && pr.type !== 'house') line1 = pr.name + ', ' + line1;
+    var place = [pr.district || pr.locality, pr.city || pr.county, pr.state, pr.postcode, pr.country]
+      .filter(function (x, i, a) { return x && x !== line1 && a.indexOf(x) === i; });
+    return {
+      main: line1 || place.shift() || q, sub: place.join(', '),
+      pick: function () {
+        return Promise.resolve({ label: [line1].concat(place).filter(Boolean).join(', '), lat: c[1], lng: c[0],
+          country: String(pr.countrycode || '').toUpperCase(), precision: fwPhotonPrecision(pr.type) });
       }
     };
   });
@@ -9166,14 +9189,17 @@ function fwAutocomplete(input, opts) {
       var found = [], foot = '';
       try {
         if (await fwGoogleLoad()) { found = await fwGoogleSuggest(q); foot = 'Powered by Google'; }
-        else if (opts.placeNames) { found = await fwPlaceNameSuggest(q); foot = 'Places from Open-Meteo'; }
-      } catch (e) {
-        console.warn('Address search failed', e);
-        if (opts.placeNames) { try { found = await fwPlaceNameSuggest(q); foot = 'Places from Open-Meteo'; } catch (e2) {} }
+      } catch (e) { console.warn('Google address search failed', e); }
+      if (!found.length) {
+        try { found = await fwAddressSuggest(q); foot = 'Addresses &copy; OpenStreetMap contributors'; }
+        catch (e) { console.warn('Free address search failed', e); }
+      }
+      if (!found.length && opts.placeNames) {
+        try { found = await fwPlaceNameSuggest(q); foot = 'Places from Open-Meteo'; } catch (e) {}
       }
       if (my !== seq) return;
       items = found; active = -1; lastFoot = foot; paint(foot);
-    }, 250);
+    }, 300);
   });
   input.addEventListener('keydown', function (e) {
     if (list.style.display === 'none') return;
@@ -9189,21 +9215,22 @@ function fwAutocomplete(input, opts) {
   input.addEventListener('blur', function () { setTimeout(close, 150); });
 }
 function fwFmtCoord(o) { return o.lat.toFixed(4) + ', ' + o.lng.toFixed(4); }
+var FW_PRECISION = { house: 'Matched to the exact address.', street: 'Matched to the road, not the exact gate.', area: 'Matched to the town or area only.' };
 function fwLocHints() {
-  var g = _fwGoogle.state !== 'off' && _fwGoogle.state !== 'failed';
   var ah = document.getElementById('set-address-hint'), wh = document.getElementById('set-weather-hint');
-  if (ah) ah.textContent = fwHasCoords(_fwLoc.address) ? 'Address found on the map.' : (g ? 'Pick your address from the list to fill it in exactly.' : '');
-  if (wh) wh.textContent = fwHasCoords(_fwLoc.weather) ? 'Forecast is set for ' + fwFmtCoord(_fwLoc.weather) + '.'
-    : (g ? 'Pick the farm from the list so the forecast is for the exact spot.' : 'Type the nearest town and pick it from the list.');
+  var a = _fwLoc.address, w = _fwLoc.weather;
+  if (ah) ah.textContent = fwHasCoords(a) ? (FW_PRECISION[a.precision] || 'Address found on the map.') : 'Pick your address from the list to fill it in.';
+  if (wh) wh.textContent = fwHasCoords(w) ? 'Forecast is set for ' + fwFmtCoord(w) + '.' + (w.precision && w.precision !== 'house' ? ' ' + FW_PRECISION[w.precision] + ' Close enough for weather; for the exact spot, tap "Use where I am now" at the farm.' : '')
+    : 'Pick the farm from the list so the forecast is for the right place.';
 }
 function fwLocLoadFromSettings() {
-  _fwLoc.weather = { lat: settings.weatherLat, lng: settings.weatherLng, country: settings.weatherCountry || '' };
-  _fwLoc.address = { lat: settings.addressLat, lng: settings.addressLng, country: settings.addressCountry || '' };
+  _fwLoc.weather = { lat: settings.weatherLat, lng: settings.weatherLng, country: settings.weatherCountry || '', precision: settings.weatherPrecision || '' };
+  _fwLoc.address = { lat: settings.addressLat, lng: settings.addressLng, country: settings.addressCountry || '', precision: settings.addressPrecision || '' };
   var tu = document.getElementById('set-temp-unit'); if (tu) tu.value = fwTempUnit();
   fwLocHints();
 }
 function fwSetWeatherLoc(loc) {
-  _fwLoc.weather = { lat: loc.lat, lng: loc.lng, country: loc.country || '' };
+  _fwLoc.weather = { lat: loc.lat, lng: loc.lng, country: loc.country || '', precision: loc.precision || '' };
   var tu = document.getElementById('set-temp-unit');
   if (tu && !settings.tempUnit && loc.country) tu.value = FW_F_COUNTRIES.indexOf(loc.country.toUpperCase()) >= 0 ? 'F' : 'C';
   fwLocHints();
@@ -9218,7 +9245,7 @@ function fwLocFromAddress() {
 function fwLocFromDevice() {
   if (!navigator.geolocation) { toast('This device cannot share its location.'); return; }
   navigator.geolocation.getCurrentPosition(function (p) {
-    var loc = { lat: p.coords.latitude, lng: p.coords.longitude, country: '' };
+    var loc = { lat: p.coords.latitude, lng: p.coords.longitude, country: (_fwLoc.address.country || ''), precision: 'house' };
     var w = document.getElementById('set-weather-location');
     if (w) w.value = 'Farm (' + fwFmtCoord(loc) + ')';
     fwSetWeatherLoc(loc);
@@ -9226,10 +9253,10 @@ function fwLocFromDevice() {
 }
 function fwInitAddressSearch() {
   fwAutocomplete(document.getElementById('set-address'), {
-    placeNames: false,
+    placeNames: true,
     onType: function () { _fwLoc.address = { lat: null, lng: null, country: '' }; fwLocHints(); },
     onPick: function (loc) {
-      _fwLoc.address = { lat: loc.lat, lng: loc.lng, country: loc.country || '' };
+      _fwLoc.address = { lat: loc.lat, lng: loc.lng, country: loc.country || '', precision: loc.precision || '' };
       var w = document.getElementById('set-weather-location');
       if (w && !w.value.trim() && fwHasCoords(loc)) { w.value = loc.label; fwSetWeatherLoc(loc); }
       fwLocHints();

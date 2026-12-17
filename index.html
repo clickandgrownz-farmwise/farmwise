@@ -8993,12 +8993,32 @@ async function fwGeocodeName(name) {
   if (!name) return null;
   if (_fwGeoCache[name]) return _fwGeoCache[name];
   var lang = String(navigator.language || 'en').slice(0, 2);
-  var res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=' + lang + '&name=' + encodeURIComponent(name.split(',')[0].trim()));
+  var parts = name.split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+  var res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=10&format=json&language=' + lang + '&name=' + encodeURIComponent(parts[0] || name));
   var j = res.ok ? await res.json() : null;
-  var r = j && j.results && j.results[0];
+  var r = fwPickPlace(j && j.results, parts.slice(1));
   if (!r) return null;
-  _fwGeoCache[name] = { lat: r.latitude, lng: r.longitude, country: r.country_code || '' };
+  _fwGeoCache[name] = { lat: r.latitude, lng: r.longitude, country: r.country_code || '', guessed: true,
+    label: [r.name, r.admin1, r.country].filter(Boolean).join(', ') };
   return _fwGeoCache[name];
+}
+// A typed town name can match many places ("Lincoln" is in NZ, the UK and the US).
+// Use the rest of what was typed (region, country) and the farm's country to pick the right one.
+function fwPickPlace(results, hints) {
+  if (!results || !results.length) return null;
+  var cc = String(settings.weatherCountry || settings.addressCountry || '').toUpperCase();
+  if (!cc) { var m = String(navigator.language || '').match(/-([A-Za-z]{2})$/); cc = m ? m[1].toUpperCase() : ''; }
+  var best = results[0], bestScore = -1;
+  results.forEach(function (r) {
+    var fields = [r.admin1, r.admin2, r.admin3, r.country, r.country_code].map(function (x) { return String(x || '').toLowerCase(); });
+    var score = 0;
+    (hints || []).forEach(function (h) {
+      if (fields.some(function (f) { return f && (f === h || f.indexOf(h) >= 0 || (h.length > 3 && h.indexOf(f) >= 0)); })) score += 2;
+    });
+    if (cc && String(r.country_code || '').toUpperCase() === cc) score += 1;
+    if (score > bestScore) { best = r; bestScore = score; } // ties keep the bigger town (results come largest first)
+  });
+  return best;
 }
 async function fwResolveCoords() {
   var c = { lat: settings.weatherLat, lng: settings.weatherLng };
@@ -9069,6 +9089,8 @@ async function fetchWeather(force) {
   if (!data) return { error: owError || 'We could not find that place. Pick the farm location from the list in Settings.' };
   data.fetchedAt = new Date();
   data.owError = owError;
+  data.coords = coords || null;
+  data.placeGuess = coords && coords.guessed ? coords.label : '';
   weatherData = data;
   weatherLastFetched = now;
   return weatherData;
@@ -9242,7 +9264,9 @@ function fwLocHints() {
   var a = _fwLoc.address, w = _fwLoc.weather;
   if (ah) ah.textContent = fwHasCoords(a) ? (FW_PRECISION[a.precision] || 'Address found on the map.') : 'Pick your address from the list to fill it in.';
   if (wh) wh.textContent = fwHasCoords(w) ? 'Forecast is set for ' + fwFmtCoord(w) + '.' + (w.precision && w.precision !== 'house' ? ' ' + FW_PRECISION[w.precision] + ' Close enough for weather; for the exact spot, tap "Use where I am now" at the farm.' : '')
-    : 'Pick the farm from the list so the forecast is for the right place.';
+    : ((document.getElementById('set-weather-location') || {}).value || '').trim()
+      ? 'This place was typed, not picked from the list, so the forecast could be for a town with the same name somewhere else. Pick it from the list, or tap "Use where I am now" at the farm.'
+      : 'Pick the farm from the list so the forecast is for the right place.';
 }
 function fwLocLoadFromSettings() {
   _fwLoc.weather = { lat: settings.weatherLat, lng: settings.weatherLng, country: settings.weatherCountry || '', precision: settings.weatherPrecision || '' };
@@ -9292,6 +9316,14 @@ function fwInitAddressSearch() {
 }
 fwInitAddressSearch();
 
+// Forecast times are shown in the farm's time zone, not the time zone of the phone or laptop looking at them.
+function fwHourInFarmTz(d) {
+  try {
+    var h = new Intl.DateTimeFormat('en-GB', { timeZone: farmTz(), hour: '2-digit', hourCycle: 'h23' }).format(d);
+    var n = parseInt(h, 10); if (!isNaN(n)) return n % 24;
+  } catch (e) {}
+  return d.getHours();
+}
 function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike, desc, iconCode, rec, forecast) {
   var container = document.getElementById(containerId);
   if (!container) return;
@@ -9310,8 +9342,7 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
   var forecastHTML = '';
   if (forecast && forecast.list) {
     forecastHTML = forecast.list.slice(0,8).map(function(f) {
-      var fTime = new Date(f.dt * 1000);
-      var fHour = fTime.getHours();
+      var fHour = fwHourInFarmTz(new Date(f.dt * 1000));
       var ampm = fHour >= 12 ? 'pm' : 'am';
       var h12 = fHour % 12 || 12;
       var fRec = getSprayRecommendation(f.main.temp, f.main.humidity);
@@ -9326,7 +9357,9 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
   }
 
   var conditionWord = desc.charAt(0).toUpperCase() + desc.slice(1);
-  var locationText = fwEsc(settings.weatherLocation || '') + (weatherData && weatherData.sourceNote ? ' &middot; ' + weatherData.sourceNote : '');
+  var locationText = fwEsc(settings.weatherLocation || '')
+    + (weatherData && weatherData.placeGuess && weatherData.placeGuess.toLowerCase() !== String(settings.weatherLocation || '').trim().toLowerCase() ? ' (showing ' + fwEsc(weatherData.placeGuess) + ')' : '')
+    + (weatherData && weatherData.sourceNote ? ' &middot; ' + weatherData.sourceNote : '');
 
   container.innerHTML = '<div class="weather-card" style="background:' + theme.gradient + ';">'
     + particles
@@ -9378,6 +9411,7 @@ async function testWeatherAPI() {
   var c = d.current;
   resultEl.style.background = 'var(--fw-ok-bg)'; resultEl.style.color = 'var(--fw-ok)';
   var html = '<strong>Working.</strong> ' + fwTemp(c.main.temp) + ', ' + c.main.humidity + '% humidity, ' + fwEsc((c.weather[0] && c.weather[0].description) || '') + '. Source: ' + (d.source === 'openweather' ? 'OpenWeather' : 'Open-Meteo (free)') + '.';
+  if (d.coords) html += '<br><small>Forecast place: ' + (d.placeGuess ? fwEsc(d.placeGuess) + ' (guessed from the name you typed; pick it from the list to be sure)' : 'the spot picked in Settings') + ', ' + fwFmtCoord(d.coords) + '.</small>';
   if (d.owError) html += '<br><small>OpenWeather key not working yet (' + fwEsc(d.owError) + '), so the free service is being used. New OpenWeather keys can take a few hours to switch on.</small>';
   var tzSel = document.getElementById('set-timezone');
   if (d.timezone && tzSel && tzSel.value !== d.timezone && /^[A-Za-z0-9_\/+-]+$/.test(d.timezone)) html += '<br><small>This place is in the ' + d.timezone.replace(/_/g, ' ') + ' time zone. <button type="button" class="fw-link" onclick="fwUseTz(\'' + d.timezone + '\', this)">Use it</button></small>';

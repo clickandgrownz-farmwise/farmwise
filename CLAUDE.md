@@ -15,7 +15,7 @@ The product started from a private farm dashboard. **No data, name, logo, addres
 ## Files
 ```
 index.html            the whole app (~13.6k lines: HTML, CSS, JS inline). This IS the source. No build step.
-service-worker.js     caching worker (cache name farmwise-v2). Network-first for html/js/json, stale-while-revalidate for the rest. Skips Firebase/Google hosts.
+service-worker.js     caching worker (cache name farmwise-v4). Network-first for html/js/json, stale-while-revalidate for the rest. Skips Firebase/Google hosts.
 manifest.json, icon-192.png, icon-512.png, favicon.svg, favicon-32.png, logo-mark.svg   branding
 templates/SOP-template.docx   Word template users download for SOP import
 docs/ROADMAP.md       decisions, backlog, known issues

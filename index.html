@@ -9000,33 +9000,10 @@ async function fwGeocodeName(name) {
   _fwGeoCache[name] = { lat: r.latitude, lng: r.longitude, country: r.country_code || '' };
   return _fwGeoCache[name];
 }
-// Saved settings without map coordinates (typed by hand, or saved before the address search existed) used to be looked up
-// by the first word group only, so "Lincoln, Canterbury" could become Lincoln, USA. Now the whole text is searched first,
-// and a place-name match must be in the farm's country when we know it. The result is marked as a guess.
 async function fwResolveCoords() {
   var c = { lat: settings.weatherLat, lng: settings.weatherLng };
   if (fwHasCoords(c)) return c;
-  var name = String(settings.weatherLocation || '').trim();
-  if (!name) return null;
-  var cc = String(settings.weatherCountry || settings.addressCountry || '').toUpperCase();
-  if (_fwGeoCache['full:' + name]) return _fwGeoCache['full:' + name];
-  try {
-    var found = await fwAddressSuggest(name);
-    for (var i = 0; i < found.length; i++) {
-      var loc = await found[i].pick();
-      if (fwHasCoords(loc) && (!cc || !loc.country || loc.country.toUpperCase() === cc)) {
-        return (_fwGeoCache['full:' + name] = { lat: loc.lat, lng: loc.lng, country: loc.country || '', guessed: true });
-      }
-    }
-  } catch (e) { console.warn('Address lookup for weather failed', e); }
-  try {
-    var places = await fwPlaceNameSuggest(name);
-    for (var j = 0; j < places.length; j++) {
-      var pl = await places[j].pick();
-      if (!cc || String(pl.country || '').toUpperCase() === cc) return (_fwGeoCache['full:' + name] = { lat: pl.lat, lng: pl.lng, country: pl.country || '', guessed: true });
-    }
-  } catch (e) {}
-  return null;
+  try { return await fwGeocodeName(settings.weatherLocation); } catch (e) { return null; }
 }
 
 async function fwFetchOpenWeather(key, coords, location) {
@@ -9092,7 +9069,6 @@ async function fetchWeather(force) {
   if (!data) return { error: owError || 'We could not find that place. Pick the farm location from the list in Settings.' };
   data.fetchedAt = new Date();
   data.owError = owError;
-  data.guessed = !!(coords && coords.guessed);
   weatherData = data;
   weatherLastFetched = now;
   return weatherData;
@@ -9336,7 +9312,6 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
     forecastHTML = forecast.list.slice(0,8).map(function(f) {
       var fTime = new Date(f.dt * 1000);
       var fHour = fTime.getHours();
-      try { fHour = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: (weatherData && weatherData.timezone) || farmTz(), hour: '2-digit', hourCycle: 'h23' }).format(fTime), 10) % 24; } catch (e) {}
       var ampm = fHour >= 12 ? 'pm' : 'am';
       var h12 = fHour % 12 || 12;
       var fRec = getSprayRecommendation(f.main.temp, f.main.humidity);
@@ -9351,8 +9326,7 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
   }
 
   var conditionWord = desc.charAt(0).toUpperCase() + desc.slice(1);
-  var locationText = fwEsc(settings.weatherLocation || '') + (weatherData && weatherData.sourceNote ? ' &middot; ' + weatherData.sourceNote : '')
-    + (weatherData && weatherData.guessed ? '<br><button type="button" onclick="showPage(\'settings\')" style="background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit">Approximate place. Pick the farm from the list in Settings.</button>' : '');
+  var locationText = fwEsc(settings.weatherLocation || '') + (weatherData && weatherData.sourceNote ? ' &middot; ' + weatherData.sourceNote : '');
 
   container.innerHTML = '<div class="weather-card" style="background:' + theme.gradient + ';">'
     + particles
@@ -9404,7 +9378,6 @@ async function testWeatherAPI() {
   var c = d.current;
   resultEl.style.background = 'var(--fw-ok-bg)'; resultEl.style.color = 'var(--fw-ok)';
   var html = '<strong>Working.</strong> ' + fwTemp(c.main.temp) + ', ' + c.main.humidity + '% humidity, ' + fwEsc((c.weather[0] && c.weather[0].description) || '') + '. Source: ' + (d.source === 'openweather' ? 'OpenWeather' : 'Open-Meteo (free)') + '.';
-  if (d.guessed) html += '<br><small>This place was guessed from the text you typed, so the weather may be for the wrong spot. Pick the farm from the list (or tap "Use where I am now" at the farm), then save.</small>';
   if (d.owError) html += '<br><small>OpenWeather key not working yet (' + fwEsc(d.owError) + '), so the free service is being used. New OpenWeather keys can take a few hours to switch on.</small>';
   var tzSel = document.getElementById('set-timezone');
   if (d.timezone && tzSel && tzSel.value !== d.timezone && /^[A-Za-z0-9_\/+-]+$/.test(d.timezone)) html += '<br><small>This place is in the ' + d.timezone.replace(/_/g, ' ') + ' time zone. <button type="button" class="fw-link" onclick="fwUseTz(\'' + d.timezone + '\', this)">Use it</button></small>';

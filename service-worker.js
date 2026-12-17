@@ -5,7 +5,8 @@
 const CACHE = 'farmwise-v5';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './favicon.svg', './favicon-32.png'];
 const SKIP_HOSTS = ['firestore.googleapis.com', 'identitytoolkit.googleapis.com', 'securetoken.googleapis.com', 'www.googleapis.com',
-  'firebaseinstallations.googleapis.com', 'api.openweathermap.org', 'accounts.google.com', 'gmail.googleapis.com', 'api.anthropic.com'];
+  'firebaseinstallations.googleapis.com', 'api.openweathermap.org', 'api.open-meteo.com', 'geocoding-api.open-meteo.com',
+  'photon.komoot.io', 'maps.googleapis.com', 'places.googleapis.com', 'maps.gstatic.com', 'accounts.google.com', 'gmail.googleapis.com', 'api.anthropic.com'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

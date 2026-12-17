@@ -27,7 +27,6 @@ Selling point: relief at audit time (NZ GAP and similar) plus control of the who
 - Email: provider-agnostic sending through a small backend (e.g. Firebase Cloud Functions plus a transactional email service); Gmail OAuth only as an option. Needs the Blaze plan with a budget cap.
 - Next-review reminders for SOPs (email or in-app).
 - Invoice PDF import: more layouts, optional OCR for scans (backend), CSV invoice import that can create buyers.
-- Weather and spray-window rules based on the farm location.
 
 ## Later
 - Billing with Stripe (price TBD, premium tier), plan limits, trial.
@@ -36,7 +35,12 @@ Selling point: relief at audit time (NZ GAP and similar) plus control of the who
 - Compliance features (spray records, visitor register, traceability: germination to transplant to harvest to packing slip to invoice).
 - Delete the previous farm's old repo and Firebase project only after FarmWise is confirmed working and Chintan agrees (the Firebase project is recoverable for about 30 days after deletion).
 
+## Done 17 Dec 2026 (one bundle)
+Settings save message; 7-day forecast with spray windows; Home "Today on the farm" replaces the audit countdown (audit date shows on the SOPs page and on Home only in the last 30 days); click a row to open invoices, packing slips, products, SOPs and harvest entries; farm style (hydroponic, open field, mixed) with farm size and named bays or blocks; stepped spray calculator; harvest in any unit with kg conversion and yield per area; SOP staff sign-off and training records.
+Still to do from this: germination and transplant forms are only relabelled for open field (no direct-sowing by area yet); dairy style not built (decided: later).
+
 ## Decisions log
+- 2026-12-17: Dairy is not built now. Farm styles are Hydroponic/NFT greenhouse, Open field and Mixed; the code is set up so more styles can be added later.
 - 2026-12: Product name FarmWise (tentative, changeable via BRAND). Owned by Click & Grow.
 - 2026-12: Pricing left open on purpose.
 - 2026-12: One Spray page; recipes normalised per litre; top-up calculator; rounding step setting; versioned recipes with snapshots in logs.

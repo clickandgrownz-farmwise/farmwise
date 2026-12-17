@@ -15,7 +15,7 @@ The product started from a private farm dashboard. **No data, name, logo, addres
 ## Files
 ```
 index.html            the whole app (~13.6k lines: HTML, CSS, JS inline). This IS the source. No build step.
-service-worker.js     caching worker (cache name farmwise-v5). Network-first for html/js/json, stale-while-revalidate for the rest. Skips Firebase/Google hosts.
+service-worker.js     caching worker (cache name farmwise-v6). Network-first for html/js/json, stale-while-revalidate for the rest. Skips Firebase/Google hosts.
 manifest.json, icon-192.png, icon-512.png, favicon.svg, favicon-32.png, logo-mark.svg   branding
 templates/SOP-template.docx   Word template users download for SOP import
 docs/ROADMAP.md       decisions, backlog, known issues
@@ -27,7 +27,7 @@ Keep it a single `index.html` and no bundler unless Chintan asks. If you change 
 `const BRAND = { product:"FarmWise", company:"Click & Grow", invoicePrefix:"INV" }` near the top of the script (search `const BRAND`). The product name is **tentative and must stay changeable from that one place** plus the favicon/logo files. Customers upload their own logo in Settings (shown in sidebar and documents only). Login footer: "(c) <year> Click & Grow. All rights reserved. FarmWise is a Click & Grow product."
 
 ## Stack
-Firebase compat SDK 10.12.0 via script tags (Firestore + Auth), Chart.js, jsPDF + autotable, SheetJS, PDF.js 3.11.174 (lazy, cdnjs), mammoth.js 1.8.0 (lazy, jsDelivr, for .docx). Fonts: Inter + Playfair Display. Palette (CSS vars): forest #1a3a2a, cream #f7f4ef, gold #c9a84c.
+Firebase compat SDK 10.12.0 via script tags (Firestore + Auth), Chart.js, jsPDF + autotable, SheetJS, PDF.js 3.11.174 (lazy, cdnjs), mammoth.js 1.8.0 (lazy, jsDelivr, for .docx). Fonts: Inter (Playfair Display only on printed documents). Palette "Soil and water" (tokens in the first `:root`): soil #2A231E top bar, irrigation blue #1E6390 for actions and links (kept in the older `--fw-forest` names), sprout #8CBF3F brand mark, stone #F4F2EF page, loam ink #221D19 text. Status colours stay green, amber and red.
 The user's old laptop is a 2014 MacBook Pro (max macOS 12), so local tooling on it is limited; prefer GitHub plus Claude Code on the web. Avoid regex lookbehind and other very new syntax (old Safari).
 
 ## Data model (Firestore)

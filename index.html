@@ -1043,6 +1043,7 @@ td .gap-8{align-items:center;}
             <section class="fw-card fw-weather" id="dash-weather-card">
               <div id="weather-widget" style="display:none;"></div>
               <div id="weather-error" class="fw-empty" style="display:none;">Weather is not set up yet. <button type="button" class="fw-link" onclick="showPage('settings')">Add your location in settings</button></div>
+              <div id="fw-week"></div>
             </section>
             <section class="fw-card" id="dash-tasks"></section>
             <section class="fw-card" id="dash-activity"></section>
@@ -1418,34 +1419,42 @@ td .gap-8{align-items:center;}
 
       <!-- CALCULATOR -->
       <div class="sp-panel" id="sp-panel-calc">
-        <div class="sp-calc">
-          <div class="sp-card">
-            <label for="spc-recipe">Recipe</label>
-            <select id="spc-recipe" onchange="spCalcRecipeChange()"></select>
-            <div id="spc-set-wrap">
-              <label for="spc-set">Rate set</label>
-              <select id="spc-set" onchange="spCalcRender()"></select>
-            </div>
-            <div class="sp-seg" role="group" aria-label="Mix type">
-              <button type="button" id="spc-mode-fresh" onclick="spCalcMode('fresh')">Fresh batch</button>
-              <button type="button" id="spc-mode-top" onclick="spCalcMode('top')">Top-up</button>
-            </div>
-            <label for="spc-tank">Tank size (litres)</label>
-            <input type="number" id="spc-tank" inputmode="decimal" min="0" step="any" oninput="spCalcRender()" placeholder="e.g. 200">
-            <div class="sp-quick">
-              <button type="button" onclick="spCalcTank(20)">20</button>
-              <button type="button" onclick="spCalcTank(100)">100</button>
-              <button type="button" onclick="spCalcTank(200)">200</button>
-              <button type="button" onclick="spCalcTank(500)">500</button>
-              <button type="button" onclick="spCalcTank(1000)">1000</button>
-            </div>
-            <div id="spc-left-wrap" style="display:none;">
-              <label for="spc-left">Litres already in the tank</label>
-              <input type="number" id="spc-left" inputmode="decimal" min="0" step="any" oninput="spCalcRender()" placeholder="e.g. 42">
-              <div class="sp-muted">Measure it if you can. If you estimate, say so in the log notes.</div>
-            </div>
-          </div>
-          <div class="sp-card" id="spc-result"></div>
+        <div class="spx" id="spx">
+          <ol class="spx-steps">
+            <li class="spx-step" id="spx-s1">
+              <div class="spx-head"><span class="spx-num" aria-hidden="true">1</span><div class="spx-q"><h3>What are you spraying?</h3><p class="spx-sum" id="spx-sum1"></p></div><button type="button" class="spx-change" onclick="spxOpen(1)">Change</button></div>
+              <div class="spx-body" id="spx-b1"></div>
+            </li>
+            <li class="spx-step" id="spx-s2">
+              <div class="spx-head"><span class="spx-num" aria-hidden="true">2</span><div class="spx-q"><h3>Is the tank empty?</h3><p class="spx-sum" id="spx-sum2"></p></div><button type="button" class="spx-change" onclick="spxOpen(2)">Change</button></div>
+              <div class="spx-body" id="spx-b2">
+                <div class="spx-options" role="radiogroup" aria-label="Tank state">
+                  <button type="button" class="spx-opt" id="spc-mode-fresh" role="radio" onclick="spCalcMode('fresh')"><strong>Yes, it is empty</strong><span>Mix a fresh batch</span></button>
+                  <button type="button" class="spx-opt" id="spc-mode-top" role="radio" onclick="spCalcMode('top')"><strong>No, some mix is left</strong><span>Top it up with the same recipe</span></button>
+                </div>
+              </div>
+            </li>
+            <li class="spx-step" id="spx-s3">
+              <div class="spx-head"><span class="spx-num" aria-hidden="true">3</span><div class="spx-q"><h3>How much water does the tank hold?</h3><p class="spx-sum" id="spx-sum3"></p></div><button type="button" class="spx-change" onclick="spxOpen(3)">Change</button></div>
+              <div class="spx-body" id="spx-b3">
+                <label for="spc-tank" class="spx-label">Tank size when full</label>
+                <div class="spx-litres"><input type="number" id="spc-tank" inputmode="decimal" min="0" step="any" oninput="spCalcRender()" placeholder="0"><span>litres</span></div>
+                <div class="sp-quick" aria-label="Common tank sizes">
+                  <button type="button" onclick="spCalcTank(20)">20 L</button>
+                  <button type="button" onclick="spCalcTank(100)">100 L</button>
+                  <button type="button" onclick="spCalcTank(200)">200 L</button>
+                  <button type="button" onclick="spCalcTank(500)">500 L</button>
+                  <button type="button" onclick="spCalcTank(1000)">1000 L</button>
+                </div>
+                <div id="spc-left-wrap" style="display:none;">
+                  <label for="spc-left" class="spx-label">Litres of mix still in the tank</label>
+                  <div class="spx-litres"><input type="number" id="spc-left" inputmode="decimal" min="0" step="any" oninput="spCalcRender()" placeholder="0"><span>litres</span></div>
+                  <p class="sp-muted">Measure it if you can. If you estimate, say so in the log notes.</p>
+                </div>
+              </div>
+            </li>
+          </ol>
+          <div class="spx-answer" id="spc-result" aria-live="polite"></div>
         </div>
       </div>
 
@@ -1520,12 +1529,13 @@ td .gap-8{align-items:center;}
     <!-- OPERATIONS: SOPs -->
     <div class="page" id="page-sops">
       <div class="page-header-row page-header">
-        <div><h1>SOPs</h1></div>
+        <div><h1>SOPs</h1><div class="fw-muted" id="sop-audit-line" style="margin-top:4px;"></div></div>
+        <button class="btn btn-outline btn-sm" onclick="fwOpenTraining()">Training records</button>
         <button class="btn btn-outline btn-sm" onclick="openSOPImport()">Import</button>
         <button class="btn btn-primary" onclick="openSOPModal()">+ Add SOP</button>
       </div>
       <div class="table-wrap"><table>
-        <thead><tr><th>Title</th><th>Category</th><th>Version</th><th>Last reviewed</th><th>Next review</th><th>Reviewed by</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Title</th><th>Category</th><th>Version</th><th>Last reviewed</th><th>Next review</th><th>Staff signed</th><th>Actions</th></tr></thead>
         <tbody id="sops-tbody"></tbody>
       </table></div>
     </div>
@@ -1702,7 +1712,20 @@ td .gap-8{align-items:center;}
     <div class="page" id="page-settings">
       <div class="page-header"><h1>Settings</h1></div>
       <div class="card" style="max-width:620px;">
-        <div class="section-title" style="margin-top:0;">Company Details</div>
+        <div class="section-title" style="margin-top:0;">Your farm</div>
+        <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:14px;">This sets the words and fields you see on the growing pages, and how yield is worked out.</p>
+        <div class="form-group"><label for="set-farm-style">Farm style</label><select id="set-farm-style" onchange="fwFarmStylePreview()"></select><div class="fw-hint" id="set-farm-style-hint"></div></div>
+        <div class="form-row">
+          <div class="form-group"><label for="set-farm-size">Growing area</label><input type="number" id="set-farm-size" min="0" step="any" inputmode="decimal" placeholder="e.g. 2.5"></div>
+          <div class="form-group"><label for="set-farm-size-unit">Area unit</label><select id="set-farm-size-unit"><option value="ha">Hectares (ha)</option><option value="acre">Acres</option><option value="m2">Square metres (m&sup2;)</option><option value="ft2">Square feet (ft&sup2;)</option></select></div>
+        </div>
+        <div class="form-group"><label for="set-areas"><span data-fs="areasLabel">Bays</span> on your farm</label><textarea id="set-areas" rows="3" placeholder="One per line, e.g. Bay 1"></textarea><div class="fw-hint">One per line. These names appear on spray, transplant and pest records. Optionally add the size after a comma, e.g. <em>Block A, 1.2</em> (in the area unit above).</div></div>
+        <div class="form-row">
+          <div class="form-group"><label for="set-harvest-unit">Record harvest in</label><select id="set-harvest-unit"></select><div class="fw-hint">The default for new harvest entries. Each crop can have its own in Products.</div></div>
+          <div class="form-group"></div>
+        </div>
+        <div class="divider"></div>
+        <div class="section-title">Company Details</div>
         <div class="form-group"><label>Company name</label><input type="text" id="set-company" value="" placeholder="Your farm / company name"></div>
         <div class="form-group"><label>Invoice prefix <small style="text-transform:none;font-weight:400;">(letters or numbers, e.g. your initials)</small></label><input type="text" id="set-inv-prefix" maxlength="8" placeholder="INV" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"><div style="font-size:var(--fs-xs);color:var(--text-light);margin-top:4px;">Invoices will look like <strong id="inv-prefix-example">INV-ABC2026-001</strong>. Changing this only affects new invoices.</div></div>
         <div class="form-group"><label>Spray calculator rounding</label><select id="set-spray-round"><option value="1">Nearest 1 mL / g</option><option value="5">Nearest 5 mL / g</option><option value="10">Nearest 10 mL / g</option><option value="50">Nearest 50 mL / g</option><option value="100">Nearest 100 mL / g</option></select><div style="font-size:var(--fs-xs);color:var(--text-light);margin-top:4px;">Amounts are shown rounded, with the exact figure underneath. Small amounts are rounded more finely so they never round to zero.</div></div>
@@ -1740,7 +1763,7 @@ td .gap-8{align-items:center;}
           <strong>Active Season:</strong> <span id="active-season-label">Standard</span> rates are being applied to new invoices.
         </div>
         <div class="divider"></div>
-        <div         <div class="section-title">Company Logo</div>
+        <div class="section-title">Company Logo</div>
         <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:12px;">Upload your logo file OR paste a free image URL from imgbb.com to display on the dashboard and all PDFs.</p>
         <div id="current-logo-preview" style="margin-bottom:12px;display:none;">
           <img id="settings-logo-preview" style="max-height:60px;border-radius:6px;border:1px solid var(--cream-dark);padding:4px;" src="" alt="logo">
@@ -1763,7 +1786,7 @@ td .gap-8{align-items:center;}
         </div>
         <div class="divider"></div>
         <div class="section-title">Next audit</div>
-        <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:14px;">Shown on Home as a countdown, so everyone knows when the next audit is.</p>
+        <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:14px;">Shown on the SOPs page next to staff training records. Home only reminds you in the last 30 days before the audit.</p>
         <div class="form-row">
           <div class="form-group"><label>Audit or certification</label><input type="text" id="set-audit-scheme" placeholder="e.g. NZ GAP"></div>
           <div class="form-group"><label>Audit date</label><input type="date" id="set-audit-date"></div>
@@ -1823,8 +1846,10 @@ td .gap-8{align-items:center;}
           <button id="settings-gmail-btn" class="btn btn-outline btn-sm" onclick="authoriseGmail();setTimeout(updateSettingsGmailUI,2000)">Connect Gmail</button>
         </div>
         <div style="font-size:var(--fs-sm);color:var(--text-light);">Once connected, Gmail stays connected across all sessions and devices. Your connection is saved securely.</div>
-        <div class="divider"></div>
-        <button class="btn btn-primary" onclick="saveSettings()">Save settings</button>
+        <div class="fw-savebar">
+          <button class="btn btn-primary" id="set-save-btn" onclick="saveSettings()">Save settings</button>
+          <span id="set-save-status" class="fw-save-status" role="status" aria-live="polite"></span>
+        </div>
       </div>
 
       <!-- DEMO DATA -->
@@ -2100,6 +2125,11 @@ Please find attached your account statement..."></textarea></div>
         <div class="form-group"><label>Winter germination (days)</label><input type="number" id="p-winter-days" placeholder="14" min="1"></div>
         <div class="form-group"><label>Growing notes</label><input type="text" id="p-crop-notes" placeholder="Variety notes"></div>
       </div>
+      <div class="form-row">
+        <div class="form-group"><label for="p-harvest-unit">Harvest unit</label><select id="p-harvest-unit"></select></div>
+        <div class="form-group"><label for="p-harvest-unit-kg">Weight of one crate, bunch or tray (kg)</label><input type="number" id="p-harvest-unit-kg" min="0" step="any" placeholder="optional"></div>
+      </div>
+      <div class="fw-hint" style="margin-top:-6px;">Used to fill in new harvest entries and to turn crates or bunches into kg for yield.</div>
     </div>
     <div class="divider"></div>
     <div class="section-title" style="margin-top:0;">Pricing Per Buyer</div>
@@ -2608,10 +2638,7 @@ Please find attached your account statement..."></textarea></div>
     </div>
     <div class="form-group"><label>Batch number <small style="text-transform:none;font-weight:400;">(auto-generated, editable)</small></label><input type="text" id="germ-batch-number" placeholder="e.g. GERM-20260625-001"></div>
     <div class="form-group">
-      <label>Batch number <small style="text-transform:none;font-weight:400;">(auto-generated, editable)</small></label>
-    </div>
-    <div class="form-group">
-      <label>Default holes per slab <small style="text-transform:none;font-weight:400;">(applies to every line below; you can change it per line)</small></label>
+      <label><span data-fs="cellsDefault">Default holes per slab</span> <small style="text-transform:none;font-weight:400;">(applies to every line below; you can change it per line)</small></label>
       <div style="display:flex;gap:10px;align-items:center;">
         <input type="number" id="germ-default-holes" value="100" min="1" style="width:100px;" oninput="applyDefaultHoles()">
         <button class="btn btn-outline btn-sm" onclick="saveDefaultHoles()">Set as default</button>
@@ -2622,8 +2649,8 @@ Please find attached your account statement..."></textarea></div>
     <div class="section-title" style="margin-top:0;">Line Items</div>
     <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;margin-bottom:6px;">
       <label style="margin:0;font-size:var(--fs-xs);">Crop</label>
-      <label style="margin:0;font-size:var(--fs-xs);">Slabs</label>
-      <label style="margin:0;font-size:var(--fs-xs);">Holes/Slab</label>
+      <label style="margin:0;font-size:var(--fs-xs);" data-fs="trayLabel">Slabs</label>
+      <label style="margin:0;font-size:var(--fs-xs);" data-fs="cellsLabel">Holes per slab</label>
       <label style="margin:0;font-size:var(--fs-xs);">Total sown</label>
       <span></span>
     </div>
@@ -2648,19 +2675,10 @@ Please find attached your account statement..."></textarea></div>
       <div class="form-group"><label>Batch reference</label><input type="text" id="tp-batch-ref" placeholder="Auto-filled from germination batch"></div>
     </div>
     <div class="form-group">
-      <label>Bays transplanted into <small style="text-transform:none;font-weight:400;">(tick all that apply)</small></label>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
-        <label style="display:flex;align-items:center;gap:6px;font-size:var(--fs-base);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;background:var(--cream);padding:8px 12px;border-radius:8px;">
-          <input type="checkbox" name="tp-bay" value="1" style="width:auto;accent-color:var(--forest);">Bay 1 <small style="color:var(--text-light);">(13 beds)</small></label>
-        <label style="display:flex;align-items:center;gap:6px;font-size:var(--fs-base);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;background:var(--cream);padding:8px 12px;border-radius:8px;">
-          <input type="checkbox" name="tp-bay" value="2" style="width:auto;accent-color:var(--forest);">Bay 2 <small style="color:var(--text-light);">(14 beds)</small></label>
-        <label style="display:flex;align-items:center;gap:6px;font-size:var(--fs-base);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;background:var(--cream);padding:8px 12px;border-radius:8px;">
-          <input type="checkbox" name="tp-bay" value="3" style="width:auto;accent-color:var(--forest);">Bay 3 <small style="color:var(--text-light);">(14 beds)</small></label>
-        <label style="display:flex;align-items:center;gap:6px;font-size:var(--fs-base);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;background:var(--cream);padding:8px 12px;border-radius:8px;">
-          <input type="checkbox" name="tp-bay" value="4" style="width:auto;accent-color:var(--forest);">Bay 4 <small style="color:var(--text-light);">(15 beds)</small></label>
-      </div>
+      <label><span data-fs="areasLabel">Bays</span> <span data-fs="plantedInto">transplanted into</span> <small style="text-transform:none;font-weight:400;">(tick all that apply)</small></label>
+      <div id="tp-area-list" class="fw-area-list" data-name="tp-bay"></div>
     </div>
-    <div class="form-group"><label>Bed numbers <small style="text-transform:none;font-weight:400;">(e.g. 3, 4, 5 or 3-6 – note per bay if multiple)</small></label>
+    <div class="form-group"><label><span data-fs="bedLabel">Bed</span> numbers <small style="text-transform:none;font-weight:400;">(e.g. 3, 4, 5 or 3-6)</small></label>
       <input type="text" id="tp-beds" placeholder="e.g. Bay1: beds 2-4, Bay2: beds 1-3">
     </div>
     <div class="form-group"><label>Quantity transplanted (total)</label>
@@ -2746,15 +2764,10 @@ Please find attached your account statement..."></textarea></div>
       <select id="spray-product-select" onchange="onSprayProductSelect()" style="margin-bottom:6px;"><option value="">-- Select from register or type custom --</option></select>
       <input type="text" id="spray-product" placeholder="Product or mix name">
     </div>
-    <div class="form-group"><label>Bays treated</label>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-base);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;"><input type="checkbox" name="spray-bay" value="1" style="width:auto;accent-color:var(--forest);">Bay 1</label>
-        <label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-base);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;"><input type="checkbox" name="spray-bay" value="2" style="width:auto;accent-color:var(--forest);">Bay 2</label>
-        <label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-base);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;"><input type="checkbox" name="spray-bay" value="3" style="width:auto;accent-color:var(--forest);">Bay 3</label>
-        <label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-base);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;"><input type="checkbox" name="spray-bay" value="4" style="width:auto;accent-color:var(--forest);">Bay 4</label>
-        <label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-base);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;"><input type="checkbox" name="spray-bay" value="all" style="width:auto;accent-color:var(--forest);">All Bays</label>
-      </div>
+    <div class="form-group"><label><span data-fs="areasLabel">Bays</span> treated</label>
+      <div id="spray-area-list" class="fw-area-list" data-name="spray-bay" data-all="1"></div>
     </div>
+    <div class="form-group fw-field-only" id="spray-area-wrap"><label for="spray-area-treated">Area sprayed <small style="font-weight:400;" data-fs="sizeUnitShort">(ha)</small></label><input type="number" id="spray-area-treated" min="0" step="any" inputmode="decimal" placeholder="e.g. 1.5"></div>
     <div class="form-row">
       <div class="form-group"><label>Rate / dilution</label><input type="text" id="spray-rate" placeholder="e.g. 5ml per litre"></div>
       <div class="form-group"><label>Volume applied (L)</label><input type="number" id="spray-volume" placeholder="e.g. 10" step="0.1"></div>
@@ -2813,7 +2826,7 @@ Please find attached your account statement..."></textarea></div>
     <input type="hidden" id="ipm-id">
     <div class="form-row">
       <div class="form-group"><label>Scouting date</label><input type="date" id="ipm-date"></div>
-      <div class="form-group"><label>Bay / area</label>
+      <div class="form-group"><label for="ipm-bay" data-fs="areaLabel">Bay</label>
         <select id="ipm-bay"><option value="All">All bays</option><option value="Bay 1">Bay 1</option><option value="Bay 2">Bay 2</option><option value="Bay 3">Bay 3</option><option value="Bay 4">Bay 4</option></select>
       </div>
     </div>
@@ -2875,10 +2888,23 @@ Please find attached your account statement..."></textarea></div>
         <button class="btn btn-ghost btn-sm" onclick="printCurrentSOP()">Print</button>
       </div>
     </div>
-    <div id="sop-view-content" style="background:var(--cream);border-radius:var(--radius);padding:20px;max-height:60vh;overflow-y:auto;white-space:pre-wrap;font-size:var(--fs-base);line-height:1.8;font-family:inherit;"></div>
+    <div id="sop-view-content" style="background:var(--cream);border-radius:var(--radius);padding:20px;max-height:50vh;overflow-y:auto;white-space:pre-wrap;font-size:var(--fs-base);line-height:1.8;font-family:inherit;"></div>
+    <section id="sop-signoff" class="fw-signoff" aria-label="Staff sign-off"></section>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('sop-view-modal')">Close</button>
     </div>
+  </div>
+</div>
+
+<!-- TRAINING RECORDS -->
+<div class="modal-overlay" id="training-modal">
+  <div class="modal modal-lg">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+      <div><h2 style="margin:0;">Training records</h2><div class="fw-muted" style="margin-top:4px;">Who has read and signed each SOP. Signatures are stamped with the server time and cannot be edited.</div></div>
+      <button class="btn btn-outline btn-sm" onclick="fwExportTraining()">Download CSV</button>
+    </div>
+    <div id="training-body" style="overflow-x:auto;"></div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('training-modal')">Close</button></div>
   </div>
 </div>
 
@@ -3233,7 +3259,7 @@ Please find attached your account statement..."></textarea></div>
 
     <div class="form-row">
       <div class="form-group">
-        <label>Transplant batch <span style="color:var(--red);">*</span></label>
+        <label for="harvest-batch">Transplant batch <span style="color:var(--red);" id="harvest-batch-req">*</span></label>
         <select id="harvest-batch">
           <option value="">-- Select transplanted batch --</option>
         </select>
@@ -3246,27 +3272,50 @@ Please find attached your account statement..."></textarea></div>
       </div>
     </div>
 
-    <div class="form-row">
+    <div class="form-row fw-field-only">
       <div class="form-group">
-        <label>Crates harvested <span style="color:var(--red);">*</span></label>
-        <input type="number" id="harvest-crates" min="0" oninput="calcHarvestTotals()">
+        <label for="harvest-block" data-fs="areaLabel">Block</label>
+        <select id="harvest-block"></select>
       </div>
       <div class="form-group">
-        <label>Units per crate</label>
-        <input type="number" id="harvest-upc" min="0" placeholder="e.g. 12" oninput="calcHarvestTotals()">
-      </div>
-      <div class="form-group">
-        <label>Total units</label>
-        <input type="number" id="harvest-units" min="0" placeholder="Auto-calculated">
+        <label for="harvest-area">Area harvested <small style="font-weight:400;" data-fs="sizeUnitShort">(ha)</small></label>
+        <input type="number" id="harvest-area" min="0" step="any" inputmode="decimal" placeholder="optional, for yield per area">
       </div>
     </div>
 
+    <input type="hidden" id="harvest-crates">
     <div class="form-row">
       <div class="form-group">
+        <label for="harvest-qty">Amount harvested <span style="color:var(--red);">*</span></label>
+        <input type="number" id="harvest-qty" min="0" step="any" inputmode="decimal" oninput="fwHarvestCalc()">
+      </div>
+      <div class="form-group">
+        <label for="harvest-unit">Unit</label>
+        <select id="harvest-unit" onchange="fwHarvestUnitChange()"></select>
+      </div>
+      <div class="form-group" id="harvest-unitkg-wrap">
+        <label for="harvest-unit-kg">Weight of one <span id="harvest-unit-word">crate</span> (kg)</label>
+        <input type="number" id="harvest-unit-kg" min="0" step="any" inputmode="decimal" placeholder="optional" oninput="fwHarvestCalc()">
+      </div>
+    </div>
+    <div class="form-row" id="harvest-count-row">
+      <div class="form-group">
+        <label for="harvest-upc">Units per crate</label>
+        <input type="number" id="harvest-upc" min="0" placeholder="e.g. 12" oninput="fwHarvestCalc()">
+      </div>
+      <div class="form-group">
+        <label for="harvest-units">Total units</label>
+        <input type="number" id="harvest-units" min="0" placeholder="Worked out for you">
+      </div>
+    </div>
+    <div id="harvest-weight-line" class="fw-harvest-total" aria-live="polite"></div>
+
+    <div class="form-row">
+      <div class="form-group fw-hydro-only">
         <label>Plants consumed</label>
         <input type="number" id="harvest-plants" min="0" placeholder="Actual plants used" oninput="calcHarvestVariance()">
       </div>
-      <div class="form-group">
+      <div class="form-group fw-hydro-only">
         <label>Plants per unit</label>
         <select id="harvest-plants-per-unit" onchange="calcHarvestVariance()">
           <option value="1">1 plant per unit (standard)</option>
@@ -3761,8 +3810,8 @@ function renderProducts(){
       const colors={standard:'var(--forest)',summer:'var(--gold)',winter:'var(--fw-info)'};
       return b?'<span style="font-size:var(--fs-xs);padding:2px 7px;border-radius:10px;background:var(--cream);color:'+colors[active]+';font-weight:600;margin:2px;display:inline-block;">'+b.code+': '+fwMoney2(parseFloat(price))+' ('+active+')</span>':'';
     }).join('');
-    return '<tr>'
-      +'<td><strong>'+p.name+'</strong></td>'
+    return '<tr class="fw-click-row" data-open="product" data-id="'+p.id+'" tabindex="0" title="Open product">'
+      +'<td><strong>'+fwEsc(p.name)+'</strong></td>'
       +'<td>'+( p.category||'–')+'</td>'
       +'<td>'+(p.unit||'–')+'</td>'
       +'<td>'+(p.upc||settings.upc)+'</td>'
@@ -3896,7 +3945,7 @@ function renderInvoices(){
     const overdue=daysOut!==null&&daysOut>0;
     const iid=i.id;
     const delivered=i.deliveryStatus==='delivered';
-    return `<tr>
+    return `<tr class="fw-click-row" data-open="inv" data-id="${iid}" tabindex="0" title="Open invoice">
       <td><input type="checkbox" class="inv-checkbox" data-id="${iid}" onchange="updateBulkBar()" style="width:auto;accent-color:var(--fw-forest);"></td>
       <td><strong>${i.number}</strong></td>
       <td>${getBuyerName(i.buyerId)}</td>
@@ -5468,7 +5517,7 @@ function renderPackingSlips() {
       ? '<span class="badge fw-ok">Delivered</span>'
       : '<span class="badge fw-warn">Pending</span>';
     const iid = i.id;
-    return `<tr>
+    return `<tr class="fw-click-row" data-open="slip" data-id="${iid}" tabindex="0" title="Open packing slip">
       <td><input type="checkbox" class="ps-checkbox" data-id="${iid}" onchange="updatePSBulkBar()" style="width:auto;accent-color:var(--fw-forest);"></td>
       <td><strong>${i.number}</strong></td>
       <td>${getBuyerName(i.buyerId)}</td>
@@ -7216,11 +7265,11 @@ async function confirmTransplant() {
   const lineIdx = parseInt(document.getElementById('tp-germ-line-idx').value);
   const date = document.getElementById('tp-date').value;
   const batchRef = document.getElementById('tp-batch-ref').value.trim();
-  const bays = [...document.querySelectorAll('input[name="tp-bay"]:checked')].map(cb => 'Bay ' + cb.value);
+  const bays = [...document.querySelectorAll('input[name="tp-bay"]:checked')].map(cb => fwAreaLabel(cb.value));
   const beds = document.getElementById('tp-beds').value.trim();
   const qty = parseInt(document.getElementById('tp-qty').value) || 0;
   const notes = document.getElementById('tp-notes').value.trim();
-  if (!date || !bays.length || !qty) { toast('Date, at least one Bay, and Quantity are required', true); return; }
+  if (!date || !bays.length || !qty) { toast('Add the date, at least one ' + fwVocab().areaLabel.toLowerCase() + ' and the quantity.', true); return; }
   const bay = bays.join(', ');
   const batch = germBatches.find(b => b.id === batchId);
   if (!batch) return;
@@ -7301,7 +7350,7 @@ function renderTransplantLog(){
         <td>${crop?.name||'–'}</td>
         <td>${line.slabs||0}</td>
         <td>${line.qtyTransplanted||0}</td>
-        <td>Bay ${line.bay||'–'} / ${line.beds||'–'}</td>
+        <td>${line.bay||'–'} / ${line.beds||'–'}</td>
         <td><strong style="color:var(--green-pay);">${line.successRate||0}%</strong></td>
         <td><button class="btn btn-danger btn-sm" onclick="deleteTransplantRecord('${batch.id}',${line.transplantIdx||0})">Delete</button></td>
       </tr>`;
@@ -7319,7 +7368,7 @@ function _origOpenSprayModal() {
   document.getElementById('spray-id').value = '';
   document.getElementById('spray-date').value = todayStr();
   document.getElementById('spray-time').value = new Date().toTimeString().slice(0, 5);
-  ['spray-product','spray-rate','spray-volume','spray-target','spray-phi','spray-weather','spray-operator','spray-notes'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  ['spray-product','spray-rate','spray-volume','spray-target','spray-phi','spray-weather','spray-operator','spray-notes','spray-area-treated'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   document.querySelectorAll('input[name="spray-bay"]').forEach(cb => cb.checked = false);
   document.getElementById('spray-safe-harvest').style.display = 'none';
   // Populate spray register dropdown
@@ -7374,7 +7423,7 @@ function renderSprayLog() {
   tbody.innerHTML = sprayLogs.map(s => '<tr>'
     + '<td>' + formatDate(s.date) + (s.time ? ' ' + s.time : '') + '</td>'
     + '<td><strong>' + (s.product || '–') + '</strong></td>'
-    + '<td>' + (s.bays && s.bays.length ? s.bays.map(b => b === 'all' ? 'All Bays' : 'Bay ' + b).join(', ') : '–') + '</td>'
+    + '<td>' + (s.bays && s.bays.length ? s.bays.map(b => fwAreaLabel(b)).join(', ') : '–') + '</td>'
     + '<td style="font-size:var(--fs-sm);">' + (s.rate || '–') + (s.volume ? ' / ' + s.volume + 'L' : '') + '</td>'
     + '<td>' + (s.operator || '–') + '</td>'
     + '<td style="font-size:0.8rem;color:var(--text-light);">' + (s.weather || '–') + '</td>'
@@ -7895,6 +7944,8 @@ async function saveProduct(){
     upc: parseInt(document.getElementById('p-upc').value) || settings.upc || 12,
     pricing,
     ...cropData,
+    harvestUnit: isCrop ? ((document.getElementById('p-harvest-unit')||{}).value || '') : '',
+    harvestUnitKg: isCrop ? (parseFloat((document.getElementById('p-harvest-unit-kg')||{}).value) || 0) : 0,
     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
   };
 
@@ -13320,7 +13371,7 @@ function editSpray(id){
   openSprayModal();
   var set=function(k,v){ var el=document.getElementById(k); if(el) el.value=(v==null?'':v); };
   set('spray-id',s.id); set('spray-date',s.date); set('spray-time',s.time); set('spray-product',s.product); set('spray-rate',s.rate);
-  set('spray-volume',s.volume||''); set('spray-target',s.target); set('spray-phi',s.phi||''); set('spray-weather',s.weather); set('spray-operator',s.operator); set('spray-notes',s.notes);
+  set('spray-volume',s.volume||''); set('spray-target',s.target); set('spray-phi',s.phi||''); set('spray-weather',s.weather); set('spray-operator',s.operator); set('spray-notes',s.notes); set('spray-area-treated',s.areaTreated||'');
   document.querySelectorAll('input[name="spray-bay"]').forEach(function(cb){ cb.checked=(s.bays||[]).indexOf(cb.value)>=0; });
   _spSnapshot=s.recipeSnapshot||null;
   if(typeof calcSafeHarvest==='function') calcSafeHarvest();
@@ -13335,7 +13386,8 @@ async function saveSpray(){
   var data={date:date,time:document.getElementById('spray-time').value,product:product,rate:document.getElementById('spray-rate').value.trim(),
     volume:parseFloat(document.getElementById('spray-volume').value)||0,bays:bays,target:document.getElementById('spray-target').value.trim(),
     phi:phi,safeHarvestDate:safe,weather:document.getElementById('spray-weather').value.trim(),operator:document.getElementById('spray-operator').value.trim(),
-    notes:document.getElementById('spray-notes').value.trim(),recipeSnapshot:_spSnapshot||null,createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+    notes:document.getElementById('spray-notes').value.trim(),recipeSnapshot:_spSnapshot||null,
+    areaTreated:parseFloat((document.getElementById('spray-area-treated')||{}).value)||0,areaUnit:(settings.farmSizeUnit||'ha'),createdAt:firebase.firestore.FieldValue.serverTimestamp()};
   var id=document.getElementById('spray-id').value;
   if(id) await db.collection('sprayLogs').doc(id).update(data); else await db.collection('sprayLogs').add(data);
   closeModal('spray-modal'); await loadOpsData(); renderSprayLog(); toast('Spray log saved!');
@@ -13347,7 +13399,7 @@ function renderSprayLog(){
     var sn=s.recipeSnapshot;
     return '<tr><td>'+fwEsc(formatDate(s.date))+(s.time?' '+fwEsc(s.time):'')+'</td>'
       +'<td><strong>'+fwEsc(s.product||'–')+'</strong>'+(sn?'<div class="sp-muted">Recipe v'+fwEsc(sn.recipeVersion)+(sn.rateSetName?' - '+fwEsc(sn.rateSetName):'')+'</div>':'')+'</td>'
-      +'<td>'+(s.bays&&s.bays.length?s.bays.map(function(b){return b==='all'?'All Bays':'Bay '+fwEsc(b);}).join(', '):'–')+'</td>'
+      +'<td>'+(s.bays&&s.bays.length?s.bays.map(function(b){return fwEsc(fwAreaLabel(b));}).join(', ')+(s.areaTreated?'<br><small class="fw-muted">'+fwEsc(s.areaTreated+' '+fwAreaUnitShort(s.areaUnit))+'</small>':''):'–')+'</td>'
       +'<td style="font-size:var(--fs-sm);">'+fwEsc(s.rate||'–')+(s.volume?' / '+fwEsc(s.volume)+'L':'')+'</td>'
       +'<td>'+fwEsc(s.operator||'–')+'</td><td style="font-size:0.8rem;color:var(--text-light);">'+fwEsc(s.weather||'–')+'</td>'
       +'<td>'+(s.phi||0)+' days</td><td>'+(s.safeHarvestDate?fwEsc(formatDate(s.safeHarvestDate)):'–')+'</td>'
@@ -14247,12 +14299,14 @@ function renderDashboard() {
 
   // key numbers
   var k = [];
-  if (settings.auditDate) {
-    var dleft = fwDaysBetween(today, settings.auditDate);
-    k.push({ label:'Next audit', value: dleft >= 0 ? dleft + ' days' : 'Passed', sub:(settings.auditScheme || 'Audit') + ' on ' + fwShortDate(settings.auditDate), color:'var(--fw-forest-2)', go:"showPage('settings')" });
-  } else if (canSeePage('settings')) {
-    k.push({ label:'Next audit', value:'Not set', sub:'Add the date in Settings', go:"showPage('settings')" });
-  }
+  // Today's workload replaces the old audit countdown (audits are yearly; the date now lives on the SOPs page).
+  var tasksLeft = c.tasks.length, dueParts = [];
+  if (tasksLeft) dueParts.push(tasksLeft + ' task' + (tasksLeft === 1 ? '' : 's'));
+  if (ops && c.ready.length) dueParts.push(c.ready.length + ' to transplant');
+  if (slipsOk && c.slips.length) dueParts.push(c.slips.length + ' to deliver');
+  if (fin && c.overdue.length) dueParts.push(c.overdue.length + ' overdue');
+  var dueN = tasksLeft + (ops ? c.ready.length : 0) + (slipsOk ? c.slips.length : 0) + (fin ? c.overdue.length : 0);
+  k.push({ label:'Due today', value:String(dueN), sub: dueParts.length ? dueParts.slice(0, 2).join(', ') : 'Nothing due', color: dueN ? 'var(--fw-text)' : 'var(--fw-ok-strong)', go:"document.getElementById('dash-attention').scrollIntoView({behavior:'smooth',block:'start'})" });
   if (fin) {
     var open = invoices.filter(function(i){ return i.status !== 'paid' && i.status !== 'draft'; });
     var owed = open.reduce(function(s,i){ return s + (i.total || 0) - (i.status === 'partial' ? (i.amountPaid || 0) : 0); }, 0);
@@ -14268,7 +14322,7 @@ function renderDashboard() {
     k.push({ label:'Deliveries', value:String(c.slips.length), sub:c.slips.length ? 'waiting for a signature' : (delToday + ' signed today'), go:"showPage('packingslips')" });
   }
   if (!fin && ops) k.push({ label:'Ready to transplant', value:String(c.ready.length), sub:'batch lines', go:"showPage('germination')" });
-  if (!fin) k.push({ label:'Tasks today', value:String(c.tasks.length), sub:'still to do', go:"showPage('tasks')" });
+
   document.getElementById('dash-kpis').innerHTML = k.map(function(x){
     return '<button type="button" class="fw-kpi" onclick="' + x.go + '"><span class="fw-kpi-label">' + x.label + '</span><span class="fw-kpi-value"' + (x.color ? ' style="color:' + x.color + '"' : '') + '>' + fwH(x.value) + '</span><span class="fw-kpi-sub">' + fwH(x.sub) + '</span></button>';
   }).join('');
@@ -14287,13 +14341,21 @@ function renderDashboard() {
     var s0 = c.slips[0];
     att.push({ ic:'truck', cls:'fw-info', t:c.slips.length + ' packing slip' + (c.slips.length === 1 ? '' : 's') + ' waiting for a signature', s:getBuyerName(s0.buyerId) + (s0.number ? ', ' + s0.number : '') + (c.slips.length > 1 ? ' and ' + (c.slips.length - 1) + ' more' : ''), a:'Open slips', go:"showPage('packingslips')" });
   }
+  if (ops) fwHarvestHolds(today).forEach(function(hh){ att.push(hh); });
   if (canSeePage('sops') && c.sops.length) {
     att.push({ ic:'book', cls:'fw-none', t:c.sops.length + ' SOP review' + (c.sops.length === 1 ? ' is' : 's are') + ' overdue', s:(c.sops[0].title || c.sops[0].name || 'SOP') + (c.sops.length > 1 ? ' and ' + (c.sops.length - 1) + ' more' : ''), a:'Review', go:"showPage('sops')" });
   }
-  document.getElementById('dash-attention').innerHTML = '<div class="fw-card-head"><h2>Needs attention</h2><span class="fw-muted">' + (att.length ? att.length + ' item' + (att.length === 1 ? '' : 's') : '') + '</span></div>'
+  if (canSeePage('sops')) fwSopAttention().forEach(function(x){ att.push(x); });
+  if (settings.auditDate) {
+    var auLeft = fwDaysBetween(today, settings.auditDate);
+    if (auLeft >= 0 && auLeft <= 30) att.push({ ic:'flag', cls:'fw-warn', t:(settings.auditScheme || 'Audit') + ' in ' + auLeft + ' day' + (auLeft === 1 ? '' : 's'), s:'On ' + fwShortDate(settings.auditDate) + '. Check SOP sign-offs and records.', a:'Training records', go:"showPage('sops');setTimeout(fwOpenTraining,80)" });
+  }
+  var spw = fwTodaySprayWindow();
+  if (spw && ops) att.push(spw);
+  document.getElementById('dash-attention').innerHTML = '<div class="fw-card-head"><h2>Today on the farm</h2><span class="fw-muted">' + (att.length ? att.length + ' item' + (att.length === 1 ? '' : 's') : '') + '</span></div>'
     + (att.length ? att.map(function(a){
       return '<div class="fw-row"><span class="fw-ico ' + a.cls + '">' + fwIcon(a.ic) + '</span><div class="fw-row-text"><span class="fw-row-title">' + fwH(a.t) + '</span><span class="fw-muted">' + fwH(a.s) + '</span></div><button type="button" class="btn btn-ghost btn-sm" onclick="' + a.go + '">' + a.a + '</button></div>';
-    }).join('') : '<div class="fw-empty">Nothing needs you right now.</div>');
+    }).join('') : '<div class="fw-empty">Nothing is due today.</div>');
 
   // batches in progress
   var bEl = document.getElementById('dash-batches');
@@ -14708,6 +14770,947 @@ async function fwRemoveDemoData() {
   if (btn) btn.textContent = 'Remove demo data';
   fwDemoStatus();
 }
+</script>
+<style>
+/* ===== FarmWise v3: save bar, clickable rows, 7-day weather, stepped calculator, harvest, SOP sign-off ===== */
+.fw-savebar{position:sticky;bottom:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:20px -24px -24px;padding:14px 24px;background:var(--fw-surface);border-top:1px solid var(--fw-border);border-radius:0 0 var(--radius-lg) var(--radius-lg);z-index:5}
+.fw-save-status{font-size:var(--fs-sm);font-weight:500;color:var(--fw-text-3)}
+.fw-save-status.ok{color:var(--fw-ok-strong)}
+.fw-save-status.bad{color:var(--fw-bad)}
+.fw-save-status.wait{color:var(--fw-warn)}
+
+tr.fw-click-row{cursor:pointer}
+tr.fw-click-row:hover td{background:var(--fw-surface-2)}
+tr.fw-click-row:focus-visible{outline:2px solid var(--fw-focus);outline-offset:-2px}
+
+body:not(.fw-has-field) .fw-field-only{display:none!important}
+body:not(.fw-has-hydro) .fw-hydro-only{display:none!important}
+.fw-area-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.fw-area-list label{display:flex;align-items:center;gap:6px;font-size:var(--fs-base);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;background:var(--fw-bg);padding:8px 12px;border-radius:var(--radius);margin:0}
+.fw-area-list input{width:auto;accent-color:var(--fw-forest)}
+.fw-area-list small{color:var(--fw-text-3)}
+
+/* 7-day forecast */
+.fw-week{padding:4px 0 8px}
+.fw-week-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:12px 16px 4px}
+.fw-week-head h3{font-size:var(--fs-md);font-weight:600;margin:0}
+.fw-week-best{padding:0 16px 8px;font-size:var(--fs-sm);color:var(--fw-text-2)}
+.fw-day{display:grid;grid-template-columns:44px 28px 1fr auto;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--fw-line)}
+.fw-day-name{font-weight:600;font-size:var(--fs-sm)}
+.fw-day-ico{font-size:20px;line-height:1;text-align:center}
+.fw-day-mid{display:flex;flex-direction:column;min-width:0}
+.fw-day-temp{font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.fw-day-temp b{font-weight:600}
+.fw-day-sub{font-size:var(--fs-xs);color:var(--fw-text-3)}
+.fw-spray{font-size:var(--fs-xs);font-weight:600;padding:2px 8px;border-radius:var(--radius-sm);white-space:nowrap;text-align:right}
+.fw-spray.ok{background:var(--fw-ok-bg);color:var(--fw-ok)}
+.fw-spray.no{background:var(--fw-side);color:var(--fw-text-3);font-weight:500}
+.fw-week-note{padding:8px 16px 4px;font-size:var(--fs-xs);color:var(--fw-text-3)}
+
+/* stepped spray calculator */
+.spx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start;max-width:1080px}
+.spx-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.spx-step{background:var(--fw-surface);border:1px solid var(--fw-border);border-radius:var(--radius-lg)}
+.spx-head{display:flex;align-items:center;gap:14px;padding:14px 16px}
+.spx-num{flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:var(--fs-base);background:var(--fw-side);color:var(--fw-text-2);font-variant-numeric:tabular-nums}
+.spx-q{flex:1;min-width:0}
+.spx-q h3{font-size:var(--fs-md);font-weight:600;margin:0;color:var(--fw-text)}
+.spx-sum{margin:2px 0 0;font-size:var(--fs-sm);color:var(--fw-text-2);overflow:hidden;text-overflow:ellipsis}
+.spx-sum:empty{display:none}
+.spx-change{border:0;background:none;color:var(--fw-forest);font:inherit;font-weight:600;font-size:var(--fs-sm);cursor:pointer;padding:8px;display:none}
+.spx-body{display:none;padding:0 16px 16px 62px}
+.spx-step.is-open{border-color:var(--fw-forest);box-shadow:0 0 0 1px var(--fw-forest)}
+.spx-step.is-open .spx-num{background:var(--fw-forest);color:#fff}
+.spx-step.is-open .spx-body{display:block}
+.spx-step.is-open .spx-sum{display:none}
+.spx-step.is-done:not(.is-open) .spx-change{display:block}
+.spx-step.is-done .spx-num{background:var(--fw-sprout-soft);color:var(--fw-ok)}
+.spx-step.is-waiting{background:transparent;border-style:dashed}
+.spx-step.is-waiting h3{color:var(--fw-text-3)}
+.spx-recipes{display:flex;flex-direction:column;gap:6px}
+.spx-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:12px 14px;min-height:52px;border:1px solid var(--fw-border-strong);border-radius:var(--radius);background:var(--fw-surface);font:inherit;color:var(--fw-text);cursor:pointer}
+.spx-opt strong{font-size:var(--fs-md);font-weight:600}
+.spx-opt span{font-size:var(--fs-sm);color:var(--fw-text-3)}
+.spx-opt:hover{border-color:var(--fw-forest)}
+.spx-opt[aria-checked="true"]{border-color:var(--fw-forest);background:var(--fw-info-bg);box-shadow:inset 3px 0 0 var(--fw-forest)}
+.spx-opt:focus-visible,.spx-change:focus-visible,.spx-tick:has(input:focus-visible){outline:2px solid var(--fw-focus);outline-offset:2px}
+.spx-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.spx-sets-q{font-size:var(--fs-sm);font-weight:600;margin:14px 0 6px;color:var(--fw-text-2)}
+.spx-label{display:block;font-size:var(--fs-sm);font-weight:600;color:var(--fw-text-2);margin:0 0 6px;text-transform:none;letter-spacing:0}
+.spx-litres{display:flex;align-items:baseline;gap:10px;border-bottom:2px solid var(--fw-border-strong);max-width:280px}
+.spx-litres:focus-within{border-color:var(--fw-forest)}
+.spx-litres input{border:0!important;box-shadow:none!important;background:transparent!important;font-size:40px!important;font-weight:600;width:100%;min-width:0;padding:4px 0!important;font-variant-numeric:tabular-nums;color:var(--fw-text)}
+.spx-litres input:focus{outline:none}
+.spx-litres span{font-size:var(--fs-md);color:var(--fw-text-3)}
+.spx-body .sp-quick{margin:12px 0 4px}
+#spc-left-wrap{margin-top:18px}
+.spx-answer{position:sticky;top:76px;background:var(--fw-surface);border:1px solid var(--fw-border);border-radius:var(--radius-lg);padding:20px}
+.spx-wait{color:var(--fw-text-3);font-size:var(--fs-base);padding:24px 0;text-align:center}
+.spx-ans-title{font-size:var(--fs-lg);font-weight:600;margin:0}
+.spx-ans-for{font-size:var(--fs-sm);color:var(--fw-text-2);margin:4px 0 14px}
+.spx-tick{display:grid;grid-template-columns:24px 1fr auto;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--fw-line);cursor:pointer;margin:0;text-transform:none;letter-spacing:0;font-weight:400}
+.spx-tick input{width:22px;height:22px;accent-color:var(--fw-ok-strong);margin:0}
+.spx-tick .nm{font-weight:600;font-size:var(--fs-md);color:var(--fw-text)}
+.spx-tick .wk{font-size:var(--fs-xs);color:var(--fw-text-3);margin-top:2px}
+.spx-amt{text-align:right;white-space:nowrap}
+.spx-amt strong{display:block;font-size:34px;line-height:1.1;font-weight:700;color:var(--fw-text);font-variant-numeric:tabular-nums;letter-spacing:-0.01em}
+.spx-amt small{font-size:var(--fs-xs);color:var(--fw-text-3)}
+.spx-tick:has(input:checked) .nm,.spx-tick:has(input:checked) .spx-amt strong{color:var(--fw-text-3);text-decoration:line-through;text-decoration-thickness:2px}
+.spx-fill{display:grid;grid-template-columns:24px 1fr 56px;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--fw-line)}
+.spx-fill .nm{font-weight:600;font-size:var(--fs-md)}
+.spx-tank{height:64px;width:40px;justify-self:end;border:2px solid var(--fw-text-2);border-top-width:0;border-radius:0 0 8px 8px;position:relative;overflow:hidden;background:var(--fw-surface)}
+.spx-tank i{position:absolute;left:0;right:0;bottom:0;background:var(--fw-blue-soft)}
+.spx-tank b{position:absolute;left:0;right:0;bottom:0;background:var(--fw-forest-2)}
+.spx-drop{width:22px;height:22px;color:var(--fw-forest)}
+.spx-err{background:var(--fw-bad-bg);color:var(--fw-bad);border-radius:var(--radius);padding:10px 12px;font-size:var(--fs-sm);margin-top:6px}
+.spx-checks{margin-top:16px;background:var(--fw-warn-bg);border-radius:var(--radius);padding:10px 14px;font-size:var(--fs-sm);color:var(--fw-warn)}
+.spx-checks summary{cursor:pointer;font-weight:600}
+.spx-checks ul{margin:6px 0 0 18px;padding:0}
+.spx-meta{margin-top:12px;font-size:var(--fs-xs);color:var(--fw-text-3)}
+@media(max-width:900px){
+  .spx{grid-template-columns:1fr}
+  .spx-answer{position:static}
+  .spx-body{padding-left:16px}
+}
+@media(max-width:480px){
+  .spx-options{grid-template-columns:1fr}
+  .spx-amt strong{font-size:28px}
+}
+
+/* harvest */
+.fw-harvest-total{font-size:var(--fs-sm);color:var(--fw-text-2);margin:-4px 0 12px;min-height:1.2em}
+.fw-harvest-total b{color:var(--fw-text)}
+.fw-yield{margin:0 0 20px}
+.fw-yield h3{font-size:var(--fs-md);font-weight:600;margin:0 0 8px}
+.fw-yield-row{display:grid;grid-template-columns:120px 1fr 90px;gap:10px;align-items:center;font-size:var(--fs-sm);padding:4px 0}
+.fw-yield-bar{height:10px;background:var(--fw-side);border-radius:5px;overflow:hidden}
+.fw-yield-bar i{display:block;height:100%;background:var(--fw-sprout)}
+
+/* SOP sign-off */
+.fw-signoff{margin-top:16px;border:1px solid var(--fw-border);border-radius:var(--radius-lg);padding:16px}
+.fw-signoff h3{font-size:var(--fs-md);font-weight:600;margin:0}
+.fw-signoff-sub{font-size:var(--fs-sm);color:var(--fw-text-3);margin:2px 0 12px}
+.fw-sign-form{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;background:var(--fw-bg);border-radius:var(--radius);padding:12px}
+.fw-sign-form label.fw-sign-ok{grid-column:1/-1;display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-weight:400;font-size:var(--fs-sm);margin:0;cursor:pointer}
+.fw-sign-form label.fw-sign-ok input{width:18px;height:18px;margin-top:1px;accent-color:var(--fw-forest);flex:none}
+.fw-sign-note{grid-column:1/-1;font-size:var(--fs-xs);color:var(--fw-text-3)}
+.fw-sign-table{width:100%;margin-top:12px;font-size:var(--fs-sm)}
+.fw-sign-table th{font-weight:600;text-align:left}
+.fw-train td,.fw-train th{white-space:nowrap;font-size:var(--fs-sm)}
+.fw-train td.c{text-align:center}
+@media(max-width:560px){.fw-sign-form{grid-template-columns:1fr}}
+</style>
+<script>
+// ===================================================================
+// FarmWise v3 (one bundle): settings save feedback, farm style and size,
+// 7-day weather with spray windows, Today on Home, click a row to open it,
+// stepped spray calculator, flexible harvest units, SOP staff sign-off.
+// Defined last, so functions here replace older ones of the same name.
+// ===================================================================
+
+// ---------- Farm style. Add a new style here (e.g. dairy) and the labels follow.
+var FW_FARM_STYLES = {
+  hydro: { name:'Hydroponic or NFT greenhouse', hint:'Bays and beds, seed sown in slabs, harvest usually counted in crates or heads.',
+    areaLabel:'Bay', areasLabel:'Bays', bedLabel:'Bed', trayLabel:'Slabs', cellsLabel:'Holes per slab', cellsDefault:'Default holes per slab',
+    sowPage:'Germination', plantPage:'Transplant', plantedInto:'transplanted into', harvestUnit:'crates',
+    defaultAreas:['Bay 1','Bay 2','Bay 3','Bay 4'], hydro:true, field:false },
+  field: { name:'Open field', hint:'Blocks or paddocks, spraying and harvest recorded by area, harvest usually weighed.',
+    areaLabel:'Block', areasLabel:'Blocks', bedLabel:'Row', trayLabel:'Trays', cellsLabel:'Plants per tray', cellsDefault:'Default plants per tray',
+    sowPage:'Sowing', plantPage:'Planting out', plantedInto:'planted into', harvestUnit:'kg',
+    defaultAreas:[], hydro:false, field:true },
+  mixed: { name:'Mixed: greenhouse and field', hint:'Bays and blocks together. Tray, plant and area fields are all shown.',
+    areaLabel:'Area', areasLabel:'Growing areas', bedLabel:'Bed or row', trayLabel:'Trays or slabs', cellsLabel:'Plants per tray', cellsDefault:'Default plants per tray',
+    sowPage:'Sowing', plantPage:'Transplant', plantedInto:'planted into', harvestUnit:'kg',
+    defaultAreas:[], hydro:true, field:true }
+};
+var FW_AREA_UNITS = {
+  ha:{ short:'ha', m2:10000 }, acre:{ short:'acre', m2:4046.8564224 },
+  m2:{ short:'m\u00B2', m2:1 }, ft2:{ short:'ft\u00B2', m2:0.09290304 }
+};
+function fwFarmStyle() { return (settings && FW_FARM_STYLES[settings.farmStyle]) ? settings.farmStyle : 'hydro'; }
+function fwAreaUnitShort(u) { return (FW_AREA_UNITS[u] || FW_AREA_UNITS.ha).short; }
+function fwVocab() {
+  var v = Object.assign({}, FW_FARM_STYLES[fwFarmStyle()]);
+  v.sizeUnitShort = '(' + fwAreaUnitShort(settings.farmSizeUnit) + ')';
+  return v;
+}
+function fwFarmAreas() {
+  if (Array.isArray(settings.areas) && settings.areas.length) return settings.areas;
+  return FW_FARM_STYLES[fwFarmStyle()].defaultAreas.map(function(n){ return { name:n, size:0 }; });
+}
+// Old records stored bays as "1", "2" or "all"; new ones store the area name.
+function fwAreaValue(name) { var m = /^Bay (\d+)$/.exec(name); return m ? m[1] : name; }
+function fwAreaLabel(v) {
+  v = String(v == null ? '' : v);
+  if (v === 'all') return 'All ' + fwVocab().areasLabel.toLowerCase();
+  return /^\d+$/.test(v) ? 'Bay ' + v : v;
+}
+function fwParseAreas(text) {
+  return String(text || '').split(/\n/).map(function(l){
+    l = l.trim(); if (!l) return null;
+    var m = /^(.*?)[,;]\s*([0-9.]+)\s*$/.exec(l);
+    return m ? { name:m[1].trim(), size:parseFloat(m[2]) || 0 } : { name:l, size:0 };
+  }).filter(function(a){ return a && a.name; });
+}
+function fwRenderAreaLists() {
+  var areas = fwFarmAreas(), v = fwVocab();
+  document.querySelectorAll('.fw-area-list').forEach(function(box){
+    var name = box.getAttribute('data-name');
+    if (!areas.length) {
+      box.innerHTML = '<span class="fw-muted">No ' + fwH(v.areasLabel.toLowerCase()) + ' set up yet. <button type="button" class="fw-link" onclick="document.querySelectorAll(\'.modal-overlay.open\').forEach(function(m){m.classList.remove(\'open\');});showPage(\'settings\')">Add them in Settings</button></span>';
+      return;
+    }
+    var html = areas.map(function(a){
+      return '<label><input type="checkbox" name="' + name + '" value="' + fwH(fwAreaValue(a.name)) + '">' + fwH(a.name)
+        + (a.size ? ' <small>' + fwH(a.size + ' ' + fwAreaUnitShort(settings.farmSizeUnit)) + '</small>' : '') + '</label>';
+    }).join('');
+    if (box.getAttribute('data-all')) html += '<label><input type="checkbox" name="' + name + '" value="all">All ' + fwH(v.areasLabel.toLowerCase()) + '</label>';
+    box.innerHTML = html;
+  });
+  var ipm = document.getElementById('ipm-bay');
+  if (ipm) {
+    var cur = ipm.value;
+    ipm.innerHTML = '<option value="All">All ' + fwH(v.areasLabel.toLowerCase()) + '</option>' + areas.map(function(a){ return '<option value="' + fwH(a.name) + '">' + fwH(a.name) + '</option>'; }).join('');
+    if (cur) ipm.value = cur; if (!ipm.value) ipm.value = 'All';
+  }
+  var hb = document.getElementById('harvest-block');
+  if (hb) hb.innerHTML = '<option value="">Choose ' + fwH(v.areaLabel.toLowerCase()) + ' (optional)</option>' + areas.map(function(a){ return '<option value="' + fwH(a.name) + '">' + fwH(a.name) + '</option>'; }).join('');
+}
+function fwApplyFarmStyle() {
+  var st = fwFarmStyle(), v = fwVocab();
+  document.body.classList.toggle('fw-has-hydro', !!v.hydro);
+  document.body.classList.toggle('fw-has-field', !!v.field);
+  document.querySelectorAll('[data-fs]').forEach(function(el){ var k = el.getAttribute('data-fs'); if (v[k] != null) el.textContent = v[k]; });
+  FW_NAV.forEach(function(g){ g.items.forEach(function(it){
+    if (it[0] === 'germination') it[1] = v.sowPage;
+    if (it[0] === 'transplant') it[1] = v.plantPage;
+  }); });
+  var gh = document.querySelector('#page-germination h1'); if (gh) gh.textContent = v.sowPage;
+  var th = document.querySelector('#page-transplant h1'); if (th) th.textContent = v.plantPage;
+  fwRenderAreaLists();
+  if (typeof renderSidebar === 'function' && document.getElementById('main-nav')) renderSidebar();
+}
+function fwFarmStylePreview() {
+  var sel = document.getElementById('set-farm-style'), hint = document.getElementById('set-farm-style-hint');
+  var st = FW_FARM_STYLES[sel && sel.value] || FW_FARM_STYLES.hydro;
+  if (hint) hint.textContent = st.hint;
+  var lab = document.querySelector('label[for="set-areas"] [data-fs="areasLabel"]'); if (lab) lab.textContent = st.areasLabel;
+}
+function fwFillFarmSettings() {
+  var sel = document.getElementById('set-farm-style');
+  if (sel) {
+    sel.innerHTML = Object.keys(FW_FARM_STYLES).map(function(k){ return '<option value="' + k + '">' + fwH(FW_FARM_STYLES[k].name) + '</option>'; }).join('');
+    sel.value = fwFarmStyle();
+  }
+  var sz = document.getElementById('set-farm-size'); if (sz) sz.value = settings.farmSize || '';
+  var su = document.getElementById('set-farm-size-unit'); if (su) su.value = FW_AREA_UNITS[settings.farmSizeUnit] ? settings.farmSizeUnit : 'ha';
+  var ar = document.getElementById('set-areas');
+  if (ar) ar.value = fwFarmAreas().map(function(a){ return a.name + (a.size ? ', ' + a.size : ''); }).join('\n');
+  var hu = document.getElementById('set-harvest-unit');
+  if (hu) { hu.innerHTML = fwHarvestUnitOptions(); hu.value = fwFarmHarvestUnit(); }
+  fwFarmStylePreview();
+}
+var _fw3LoadSettings = loadSettings;
+loadSettings = async function() {
+  await _fw3LoadSettings();
+  try { fwFillFarmSettings(); fwApplyFarmStyle(); } catch (e) { console.error('farm style:', e); }
+};
+
+// ---------- 1. Settings save with a clear result
+function fwSaveStatus(kind, text) {
+  var el = document.getElementById('set-save-status');
+  if (el) { el.className = 'fw-save-status ' + (kind || ''); el.textContent = text || ''; }
+}
+async function saveSettings() {
+  var btn = document.getElementById('set-save-btn');
+  var val = function(id){ var e = document.getElementById(id); return e ? e.value : ''; };
+  try {
+    var areas = fwParseAreas(val('set-areas'));
+    var next = Object.assign({}, settings, {
+      company:val('set-company'),
+      sprayRoundStep:parseFloat(val('set-spray-round')) || 10,
+      invoicePrefix:String(val('set-inv-prefix')).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8),
+      address:val('set-address'), gst:val('set-gst'),
+      bankName:val('set-bank-name'), bank:val('set-bank'), bankAcc:val('set-bank-acc'), swift:val('set-swift'),
+      upc:parseInt(val('set-upc')) || 12, gstRate:parseFloat(val('set-gst-rate')) || 15, terms:parseInt(val('set-terms')) || 30,
+      season:val('set-season') || 'standard', logoUrl:settings.logoUrl || '',
+      weatherLocation:String(val('set-weather-location')).trim(), weatherKey:String(val('set-weather-key')).trim(),
+      weatherLat:_fwLoc.weather.lat, weatherLng:_fwLoc.weather.lng, weatherCountry:_fwLoc.weather.country || '', weatherPrecision:_fwLoc.weather.precision || '',
+      addressLat:_fwLoc.address.lat, addressLng:_fwLoc.address.lng, addressCountry:_fwLoc.address.country || '', addressPrecision:_fwLoc.address.precision || '',
+      tempUnit:val('set-temp-unit') || fwTempUnit(), timeZone:val('set-timezone') || settings.timeZone || '',
+      auditScheme:String(val('set-audit-scheme')).trim(), auditDate:val('set-audit-date'),
+      farmStyle:FW_FARM_STYLES[val('set-farm-style')] ? val('set-farm-style') : fwFarmStyle(),
+      farmSize:Math.max(0, parseFloat(val('set-farm-size')) || 0),
+      farmSizeUnit:FW_AREA_UNITS[val('set-farm-size-unit')] ? val('set-farm-size-unit') : 'ha',
+      areas:areas,
+      harvestUnit:FW_HARVEST_UNITS[val('set-harvest-unit')] ? val('set-harvest-unit') : fwFarmHarvestUnit()
+    });
+    // Firestore refuses undefined values; that used to stop the save silently.
+    Object.keys(next).forEach(function(k){ if (next[k] === undefined) next[k] = null; });
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+    fwSaveStatus('wait', 'Saving...');
+    var write = db.collection('settings').doc('company').set(next);
+    var slow = new Promise(function(res){ setTimeout(function(){ res('slow'); }, 8000); });
+    var r = await Promise.race([write.then(function(){ return 'ok'; }), slow]);
+    settings = next;
+    applyLogo(settings.logoUrl);
+    weatherLastFetched = 0; _fwWeek = null;
+    fwApplyFarmStyle();
+    var t = new Date().toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
+    if (r === 'ok' && navigator.onLine !== false) { fwSaveStatus('ok', '\u2713 Saved at ' + t); toast('Settings saved'); }
+    else { fwSaveStatus('wait', 'Saved on this device at ' + t + '. It will sync when you are back online.'); toast('Saved on this device. It will sync when you are online.'); }
+  } catch (e) {
+    console.error('saveSettings:', e);
+    fwSaveStatus('bad', 'Not saved: ' + (e && e.message ? e.message : 'unknown problem') + '. Check your connection and try again.');
+    toast('Settings not saved. ' + (e && e.message ? e.message : ''), true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Save settings'; }
+  }
+}
+document.addEventListener('input', function(e){
+  if (e.target && e.target.closest && e.target.closest('#page-settings .card') && !e.target.closest('#page-settings .card + .card')) {
+    var st = document.getElementById('set-save-status');
+    if (st && /ok/.test(st.className)) fwSaveStatus('', 'Unsaved changes');
+  }
+});
+
+// ---------- 4, 5, 6. Click anywhere on a row to open it (the "..." menu keeps the extras)
+function fwOpenRow(kind, id) {
+  if (kind === 'inv') viewInvoice(id);
+  else if (kind === 'slip') openPSViewModal(id);
+  else if (kind === 'product') openProductModal(id);
+  else if (kind === 'sop') viewSOP(id);
+  else if (kind === 'harvest') openHarvestModal(id);
+}
+document.addEventListener('click', function(e){
+  var tr = e.target.closest && e.target.closest('tr.fw-click-row');
+  if (!tr) return;
+  if (e.target.closest('button, a, input, select, textarea, label, .fw-acts')) return;
+  var sel = window.getSelection && window.getSelection();
+  if (sel && String(sel).length > 0) return; // let people copy text
+  fwOpenRow(tr.getAttribute('data-open'), tr.getAttribute('data-id'));
+});
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  var tr = e.target && e.target.matches && e.target.matches('tr.fw-click-row') ? e.target : null;
+  if (!tr) return;
+  e.preventDefault();
+  fwOpenRow(tr.getAttribute('data-open'), tr.getAttribute('data-id'));
+});
+
+// ---------- 2. Seven-day forecast with spray windows (Open-Meteo, free, no key)
+var _fwWeek = null;
+function fwWindKmh(v) { return fwTempUnit() === 'F' ? Math.round(v * 0.621371) + ' mph' : Math.round(v) + ' km/h'; }
+async function fwFetchWeek() {
+  var coords = await fwResolveCoords();
+  if (!coords) return null;
+  var key = coords.lat.toFixed(3) + ',' + coords.lng.toFixed(3);
+  if (_fwWeek && _fwWeek.key === key && Date.now() - _fwWeek.at < 30 * 60000) return _fwWeek.data;
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + coords.lat + '&longitude=' + coords.lng
+    + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max'
+    + '&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m'
+    + '&forecast_days=7&timezone=auto&wind_speed_unit=kmh';
+  var res = await fetch(url);
+  if (!res.ok) throw new Error('forecast error ' + res.status);
+  var j = await res.json();
+  var data = fwBuildWeek(j);
+  _fwWeek = { key:key, at:Date.now(), data:data };
+  return data;
+}
+// Pure: turns Open-Meteo JSON into days with a spray window each (also used by tests).
+// A good spray hour: daylight (6am to 8pm), wind 3 to 15 km/h, gusts under 25, no rain
+// that hour or the next two, rain chance under 30%, 8 to 28 degrees C, humidity 40% or more.
+function fwBuildWeek(j) {
+  var d = j.daily || {}, h = j.hourly || {}, out = [];
+  var hours = {};
+  (h.time || []).forEach(function(t, i){ var day = String(t).slice(0,10); (hours[day] = hours[day] || []).push(i); });
+  (d.time || []).forEach(function(day, di){
+    var idx = hours[day] || [], best = null, run = null, why = { rain:0, wind:0, heat:0, calm:0, cold:0, dry:0 };
+    idx.forEach(function(i){
+      var hr = parseInt(String(h.time[i]).slice(11,13), 10);
+      if (hr < 6 || hr > 19) { run = null; return; }
+      var rainSoon = [0,1,2].some(function(k){ return (h.precipitation[i+k] || 0) > 0.05; }) || (h.precipitation_probability[i] || 0) >= 30;
+      var w = h.wind_speed_10m[i] || 0, g = h.wind_gusts_10m[i] || 0, t = h.temperature_2m[i], rh = h.relative_humidity_2m[i];
+      var ok = true;
+      if (rainSoon) { ok = false; why.rain++; }
+      if (w > 15 || g >= 25) { ok = false; why.wind++; }
+      if (w < 3) { ok = false; why.calm++; }
+      if (t > 28) { ok = false; why.heat++; }
+      if (t < 8) { ok = false; why.cold++; }
+      if (rh < 40) { ok = false; why.dry++; }
+      if (ok) {
+        if (!run) run = { from:hr, to:hr + 1 }; else run.to = hr + 1;
+        if (!best || (run.to - run.from) > (best.to - best.from)) best = { from:run.from, to:run.to };
+      } else run = null;
+    });
+    if (best && best.to - best.from < 2) best = null;
+    var main = Object.keys(why).sort(function(a,b){ return why[b] - why[a]; })[0];
+    out.push({ date:day, code:d.weather_code[di], max:d.temperature_2m_max[di], min:d.temperature_2m_min[di],
+      rain:d.precipitation_sum[di] || 0, rainPct:d.precipitation_probability_max[di], wind:d.wind_speed_10m_max[di] || 0,
+      window:best, blocker: best ? '' : ({ rain:'rain', wind:'too windy', heat:'too hot', calm:'too still', cold:'too cold', dry:'too dry' })[main] || 'no window' });
+  });
+  return out;
+}
+function fwHourLabel(h) { var ap = h >= 12 && h < 24 ? 'pm' : 'am'; var x = h % 12 || 12; return x + ap; }
+function fwWindowText(w) { return w ? fwHourLabel(w.from) + '\u2013' + fwHourLabel(w.to) : ''; }
+function fwDayName(day, i) {
+  if (i === 0) return 'Today';
+  var dt = new Date(day + 'T12:00:00');
+  return dt.toLocaleDateString('en', { weekday:'short' });
+}
+async function fwRenderWeek() {
+  var el = document.getElementById('fw-week');
+  if (!el) return;
+  if (!fwWeatherReady()) { el.innerHTML = ''; return; }
+  var days;
+  try { days = await fwFetchWeek(); } catch (e) { el.innerHTML = '<div class="fw-week-note">The 7-day forecast is not available right now.</div>'; return; }
+  if (!days || !days.length) { el.innerHTML = ''; return; }
+  var good = days.filter(function(x){ return x.window; });
+  var best = good.slice().sort(function(a,b){ return (b.window.to - b.window.from) - (a.window.to - a.window.from); })[0];
+  el.innerHTML = '<div class="fw-week"><div class="fw-week-head"><h3>Next 7 days</h3><span class="fw-muted">Spray window</span></div>'
+    + '<div class="fw-week-best">' + (best ? 'Longest spray window: ' + fwH(fwDayName(best.date, days.indexOf(best)) === 'Today' ? 'today' : new Date(best.date + 'T12:00:00').toLocaleDateString('en', { weekday:'long' })) + ', ' + fwWindowText(best.window) + '.' : 'No good spray window this week.') + '</div>'
+    + days.map(function(x, i){
+      var w = fwWmo(x.code, 1);
+      var sub = (x.rainPct != null ? x.rainPct + '% rain' : '') + (x.rain >= 0.5 ? ' (' + (Math.round(x.rain * 10) / 10) + ' mm)' : '') + ', wind ' + fwWindKmh(x.wind);
+      return '<div class="fw-day"><span class="fw-day-name">' + fwDayName(x.date, i) + '</span><span class="fw-day-ico" title="' + fwH(w.description) + '">' + getWeatherIcon(w.icon) + '</span>'
+        + '<span class="fw-day-mid"><span class="fw-day-temp"><b>' + fwTemp(x.max) + '</b> / ' + fwTemp(x.min) + '</span><span class="fw-day-sub">' + fwH(sub) + '</span></span>'
+        + (x.window ? '<span class="fw-spray ok">' + fwWindowText(x.window) + '</span>' : '<span class="fw-spray no">' + fwH(x.blocker.charAt(0).toUpperCase() + x.blocker.slice(1)) + '</span>') + '</div>';
+    }).join('')
+    + '<div class="fw-week-note">A spray window is 2 or more hours of light wind (' + (fwTempUnit() === 'F' ? '2 to 9 mph' : '3 to 15 km/h') + '), no rain for 2 hours after, and mild temperatures. Always check the product label.</div></div>';
+  if (typeof currentPage !== 'undefined' && currentPage === 'dashboard') {
+    var at = document.getElementById('dash-attention');
+    if (at && !at.getAttribute('data-spw') && days[0]) { at.setAttribute('data-spw', '1'); renderDashboard(); }
+  }
+}
+function fwTodaySprayWindow() {
+  if (!_fwWeek || !_fwWeek.data || !_fwWeek.data[0]) return null;
+  var d = _fwWeek.data[0], nxt = _fwWeek.data.slice(1).find(function(x){ return x.window; });
+  if (d.window) return { ic:'drop', cls:'fw-info', t:'Good spray window today, ' + fwWindowText(d.window), s:'Light wind and no rain forecast in that time.', a:'Calculator', go:"window._spPendingTab='calc';showPage('spray')" };
+  return { ic:'drop', cls:'fw-none', t:'No good spray window today (' + d.blocker + ')', s: nxt ? 'Next window: ' + new Date(nxt.date + 'T12:00:00').toLocaleDateString('en', { weekday:'long' }) + ', ' + fwWindowText(nxt.window) + '.' : 'None in the next 7 days.', a:'Forecast', go:"document.getElementById('fw-week').scrollIntoView({behavior:'smooth'})" };
+}
+var _fw3RenderWeather = renderWeatherWidget;
+renderWeatherWidget = async function() {
+  await _fw3RenderWeather();
+  try { await fwRenderWeek(); } catch (e) { console.warn('week:', e); }
+};
+
+// ---------- 3. Today on Home: harvest holds after sprays (withholding period)
+function fwHarvestHolds(today) {
+  var byArea = {};
+  (typeof sprayLogs !== 'undefined' ? sprayLogs : []).forEach(function(s){
+    if (!s.safeHarvestDate || s.safeHarvestDate <= today) return;
+    var areas = (s.bays && s.bays.length) ? s.bays.map(function(b){ return b === 'all' ? 'any ' + fwVocab().areaLabel.toLowerCase() : fwAreaLabel(b); }) : ['the sprayed area'];
+    areas.forEach(function(a){ if (!byArea[a] || byArea[a].safe < s.safeHarvestDate) byArea[a] = { safe:s.safeHarvestDate, s:s }; });
+  });
+  var groups = {};
+  Object.keys(byArea).forEach(function(a){ var k = byArea[a].safe + '|' + (byArea[a].s.product || ''); (groups[k] = groups[k] || { safe:byArea[a].safe, s:byArea[a].s, areas:[] }).areas.push(a); });
+  return Object.keys(groups).sort().map(function(k){
+    var g = groups[k];
+    return { ic:'drop', cls:'fw-warn', t:'Do not harvest ' + g.areas.join(', ') + ' until ' + fwShortDate(g.safe),
+      s:'Withholding period after ' + (g.s.product || 'a spray') + ', sprayed ' + fwShortDate(g.s.date) + '.', a:'Spray log', go:"window._spPendingTab='log';showPage('spray')" };
+  });
+}
+
+// ---------- 9. Harvest units
+var FW_HARVEST_UNITS = {
+  kg:{ label:'kg', kg:1 }, t:{ label:'tonnes', kg:1000 }, lb:{ label:'lb', kg:0.45359237 },
+  crates:{ label:'crates', word:'crate' }, bunches:{ label:'bunches', word:'bunch' }, trays:{ label:'trays', word:'tray' },
+  bins:{ label:'bins', word:'bin' }, units:{ label:'heads or pieces', word:'head or piece' }
+};
+function fwHarvestUnitOptions() { return Object.keys(FW_HARVEST_UNITS).map(function(k){ return '<option value="' + k + '">' + FW_HARVEST_UNITS[k].label + '</option>'; }).join(''); }
+function fwFarmHarvestUnit() { return FW_HARVEST_UNITS[settings.harvestUnit] ? settings.harvestUnit : FW_FARM_STYLES[fwFarmStyle()].harvestUnit; }
+function fwProductByName(n) { return (products || []).find(function(p){ return p.name === n; }); }
+function fwHarvestQty(h) { return h.unit ? { qty:Number(h.qty) || 0, unit:h.unit } : { qty:Number(h.crates) || 0, unit:'crates' }; }
+// kg for one record, or null when it cannot be worked out (a count with no weight set)
+function fwHarvestKg(h) {
+  if (h.kg > 0) return h.kg;
+  var q = fwHarvestQty(h), u = FW_HARVEST_UNITS[q.unit];
+  if (u && u.kg) return q.qty * u.kg;
+  if (h.unitKg > 0) return q.qty * h.unitKg;
+  var p = fwProductByName(h.crop);
+  if (p && p.harvestUnit === q.unit && p.harvestUnitKg > 0) return q.qty * p.harvestUnitKg;
+  return null;
+}
+function fwFmtNum(n, dp) { return (Math.round(n * Math.pow(10, dp || 0)) / Math.pow(10, dp || 0)).toLocaleString('en', { maximumFractionDigits:dp || 0 }); }
+function fwKgText(kg) { return kg >= 1000 ? fwFmtNum(kg / 1000, 2) + ' t' : fwFmtNum(kg, kg < 10 ? 1 : 0) + ' kg'; }
+// Yield per area in a sensible unit for the farm's area unit
+function fwYieldText(kg, area, unit) {
+  if (!(kg > 0) || !(area > 0)) return '';
+  var per = kg / area, us = fwAreaUnitShort(unit), imperial = settings.harvestUnit === 'lb';
+  if (imperial) return fwFmtNum(per / 0.45359237, per < 10 ? 1 : 0) + ' lb/' + us;
+  if (per >= 1000) return fwFmtNum(per / 1000, 1) + ' t/' + us;
+  return fwFmtNum(per, per < 10 ? 2 : 0) + ' kg/' + us;
+}
+function fwHarvestUnitChange(fromCrop) {
+  var u = document.getElementById('harvest-unit').value, def = FW_HARVEST_UNITS[u] || {};
+  document.getElementById('harvest-unitkg-wrap').style.display = def.kg ? 'none' : '';
+  document.getElementById('harvest-unit-word').textContent = def.word || 'unit';
+  document.getElementById('harvest-count-row').style.display = u === 'crates' ? '' : 'none';
+  var p = fwProductByName(document.getElementById('harvest-crop').value);
+  var kgEl = document.getElementById('harvest-unit-kg');
+  if (p && p.harvestUnit === u && p.harvestUnitKg > 0 && (!kgEl.value || fromCrop)) kgEl.value = p.harvestUnitKg;
+  fwHarvestCalc();
+}
+function fwHarvestCalc() {
+  var qty = parseFloat(document.getElementById('harvest-qty').value) || 0;
+  var u = document.getElementById('harvest-unit').value, def = FW_HARVEST_UNITS[u] || {};
+  var upc = parseInt(document.getElementById('harvest-upc').value) || 0;
+  if (u === 'crates' && qty > 0 && upc > 0) document.getElementById('harvest-units').value = Math.round(qty * upc);
+  var unitKg = parseFloat(document.getElementById('harvest-unit-kg').value) || 0;
+  var kg = def.kg ? qty * def.kg : (unitKg > 0 ? qty * unitKg : null);
+  var line = document.getElementById('harvest-weight-line'), txt = '';
+  if (qty > 0) {
+    if (kg != null) {
+      txt = 'Counts as <b>' + fwKgText(kg) + '</b> toward yield';
+      var area = parseFloat((document.getElementById('harvest-area') || {}).value) || 0;
+      if (area > 0) txt += ', which is ' + fwYieldText(kg, area, settings.farmSizeUnit);
+      txt += '.';
+    } else txt = 'Add the weight of one ' + (def.word || 'unit') + ' to include this in yield per area.';
+  }
+  if (typeof calcHarvestVariance === 'function') calcHarvestVariance();
+  if (line) line.innerHTML = txt;
+}
+function calcHarvestTotals() { fwHarvestCalc(); }
+var _fw3OpenHarvest = openHarvestModal;
+openHarvestModal = function(id) {
+  _fw3OpenHarvest(id);
+  var h = id ? harvestRecords.find(function(x){ return x.id === id; }) : null;
+  fwRenderAreaLists();
+  var us = document.getElementById('harvest-unit'); us.innerHTML = fwHarvestUnitOptions();
+  var q = h ? fwHarvestQty(h) : null;
+  us.value = q ? q.unit : fwFarmHarvestUnit();
+  document.getElementById('harvest-qty').value = q && q.qty ? q.qty : '';
+  document.getElementById('harvest-unit-kg').value = h && h.unitKg ? h.unitKg : '';
+  document.getElementById('harvest-block').value = h && h.block ? h.block : '';
+  document.getElementById('harvest-area').value = h && h.areaHarvested ? h.areaHarvested : '';
+  document.getElementById('harvest-batch-req').style.display = fwVocab().field ? 'none' : '';
+  var crop = document.getElementById('harvest-crop');
+  crop.onchange = function(){
+    var p = fwProductByName(crop.value);
+    if (!id && p && p.harvestUnit && FW_HARVEST_UNITS[p.harvestUnit]) us.value = p.harvestUnit;
+    if (p && p.upc && !document.getElementById('harvest-upc').value) document.getElementById('harvest-upc').value = p.upc;
+    fwHarvestUnitChange(true);
+  };
+  fwHarvestUnitChange(false);
+};
+async function saveHarvestEntry() {
+  var crop = document.getElementById('harvest-crop').value || '';
+  var date = document.getElementById('harvest-date').value;
+  var qty = parseFloat(document.getElementById('harvest-qty').value) || 0;
+  var unit = document.getElementById('harvest-unit').value || 'kg';
+  var batchRef = document.getElementById('harvest-batch').value || '';
+  var block = (document.getElementById('harvest-block') || {}).value || '';
+  var v = fwVocab();
+  if (!crop) { toast('Choose the crop or product.', true); return; }
+  if (!date) { toast('Add the harvest date.', true); return; }
+  if (!v.field && !batchRef) { toast('Choose the transplant batch, so the harvest links to its growing records.', true); return; }
+  if (!(qty > 0)) { toast('Add the amount harvested.', true); return; }
+  var def = FW_HARVEST_UNITS[unit] || {};
+  var upc = parseInt(document.getElementById('harvest-upc').value) || 0;
+  var unitKg = def.kg ? 0 : (parseFloat(document.getElementById('harvest-unit-kg').value) || 0);
+  var kg = def.kg ? qty * def.kg : (unitKg > 0 ? qty * unitKg : 0);
+  var units = unit === 'crates' ? (parseInt(document.getElementById('harvest-units').value) || Math.round(qty * upc) || 0) : (unit === 'units' ? Math.round(qty) : 0);
+  var data = {
+    date:date, crop:crop, batchRef:batchRef, block:block,
+    buyerId:document.getElementById('harvest-buyer').value || '',
+    qty:qty, unit:unit, unitKg:unitKg, kg:Math.round(kg * 1000) / 1000,
+    areaHarvested:parseFloat((document.getElementById('harvest-area') || {}).value) || 0, areaUnit:settings.farmSizeUnit || 'ha',
+    crates:unit === 'crates' ? qty : 0, unitsPerCrate:unit === 'crates' ? upc : 0, units:units,
+    plantsConsumed:parseInt(document.getElementById('harvest-plants').value) || 0,
+    plantsPerUnit:parseInt(document.getElementById('harvest-plants-per-unit').value) || 1,
+    grade:document.getElementById('harvest-grade').value || 'A',
+    harvestedBy:document.getElementById('harvest-harvested-by').value || '',
+    invoiceId:document.getElementById('harvest-invoice').value || '',
+    notes:(document.getElementById('harvest-notes').value || '').trim(),
+    updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+  };
+  var id = document.getElementById('harvest-id').value;
+  var btn = document.querySelector('#harvest-modal .btn-primary');
+  try {
+    if (btn) { btn.textContent = 'Saving...'; btn.disabled = true; }
+    if (id) await db.collection('harvest').doc(id).update(data);
+    else { data.createdAt = firebase.firestore.FieldValue.serverTimestamp(); await db.collection('harvest').add(data); }
+    closeModal('harvest-modal');
+    await loadHarvestLog();
+    toast('Harvest saved');
+  } catch (e) { toast('Harvest not saved: ' + e.message, true); }
+  finally { if (btn) { btn.textContent = 'Save harvest entry'; btn.disabled = false; } }
+}
+function renderHarvestSummary() {
+  var el = document.getElementById('harvest-summary');
+  if (!el) return;
+  var today = todayStr(), month = today.slice(0,7);
+  var yAgo = new Date(); yAgo.setFullYear(yAgo.getFullYear() - 1); var yStart = yAgo.toISOString().slice(0,10);
+  var fu = fwFarmHarvestUnit(), fdef = FW_HARVEST_UNITS[fu];
+  function total(list) {
+    // Weight units add up through kg; count units add up only records in the same unit.
+    if (fdef.kg) { var kg = 0; list.forEach(function(h){ var k = fwHarvestKg(h); if (k != null) kg += k; }); return fwFmtNum(kg / fdef.kg, fdef.kg >= 1000 ? 2 : 0) + ' ' + fdef.label; }
+    var n = 0; list.forEach(function(h){ var q = fwHarvestQty(h); if (q.unit === fu) n += q.qty; }); return fwFmtNum(n, 1) + ' ' + fdef.label;
+  }
+  var monthList = harvestRecords.filter(function(h){ return (h.date || '').slice(0,7) === month; });
+  var yearList = harvestRecords.filter(function(h){ return (h.date || '') >= yStart; });
+  var yearKg = 0, missing = 0;
+  yearList.forEach(function(h){ var k = fwHarvestKg(h); if (k == null) missing++; else yearKg += k; });
+  var size = Number(settings.farmSize) || 0;
+  var y = fwYieldText(yearKg, size, settings.farmSizeUnit);
+  var aGrade = harvestRecords.filter(function(h){ return h.grade === 'A'; }).length;
+  var tiles = [
+    { label:'Harvested this month', value:total(monthList), sub:monthList.length + ' entr' + (monthList.length === 1 ? 'y' : 'ies') },
+    { label:'Last 12 months', value:total(yearList), sub:fwKgText(yearKg) + ' by weight' + (missing ? ', ' + missing + ' without a weight' : '') },
+    { label:'Yield per ' + fwAreaUnitShort(settings.farmSizeUnit), value: y || 'Not set', sub: size ? 'last 12 months over ' + size + ' ' + fwAreaUnitShort(settings.farmSizeUnit) : 'Add the growing area in Settings', go: size ? '' : "showPage('settings')" },
+    { label:'A grade', value: harvestRecords.length ? Math.round(aGrade / harvestRecords.length * 100) + '%' : '\u2013', sub:'of ' + harvestRecords.length + ' entries' }
+  ];
+  el.className = 'fw-kpis';
+  el.removeAttribute('style');
+  el.style.marginBottom = '16px';
+  var html = tiles.map(function(x){
+    return '<' + (x.go ? 'button type="button" onclick="' + x.go + '"' : 'div') + ' class="fw-kpi"><span class="fw-kpi-label">' + x.label + '</span><span class="fw-kpi-value">' + fwH(x.value) + '</span><span class="fw-kpi-sub">' + fwH(x.sub) + '</span></' + (x.go ? 'button' : 'div') + '>';
+  }).join('');
+  el.innerHTML = html;
+  // Yield by area, when areas have sizes
+  var yEl = document.getElementById('harvest-yield');
+  if (!yEl) { yEl = document.createElement('div'); yEl.id = 'harvest-yield'; el.parentNode.insertBefore(yEl, el.nextSibling); }
+  var areas = fwFarmAreas().filter(function(a){ return a.size > 0; }), rows = [];
+  areas.forEach(function(a){
+    var kg = 0, any = false;
+    yearList.forEach(function(h){ if (h.block === a.name) { var k = fwHarvestKg(h); if (k != null) { kg += k; any = true; } } });
+    if (any) rows.push({ name:a.name, kg:kg, size:a.size, per:kg / a.size });
+  });
+  if (!rows.length) { yEl.innerHTML = ''; return; }
+  var max = Math.max.apply(null, rows.map(function(r){ return r.per; }));
+  yEl.innerHTML = '<div class="fw-card fw-yield" style="padding:14px 16px"><h3>Yield by ' + fwH(fwVocab().areaLabel.toLowerCase()) + ', last 12 months</h3>'
+    + rows.sort(function(a,b){ return b.per - a.per; }).map(function(r){
+      return '<div class="fw-yield-row"><span>' + fwH(r.name) + '</span><span class="fw-yield-bar"><i style="width:' + Math.max(4, Math.round(r.per / max * 100)) + '%"></i></span><span style="text-align:right;font-variant-numeric:tabular-nums">' + fwYieldText(r.kg, r.size, settings.farmSizeUnit) + '</span></div>';
+    }).join('') + '</div>';
+}
+function renderHarvestLog() {
+  var el = document.getElementById('harvest-list');
+  if (!el) return;
+  var fromF = (document.getElementById('harvest-from') || {}).value || '';
+  var toF = (document.getElementById('harvest-to') || {}).value || '';
+  var cropF = ((document.getElementById('harvest-crop-filter') || {}).value || '').toLowerCase();
+  var buyerF = (document.getElementById('harvest-buyer-filter') || {}).value || '';
+  var gradeF = (document.getElementById('harvest-grade-filter') || {}).value || '';
+  var cropSel = document.getElementById('harvest-crop-filter');
+  if (cropSel && cropSel.options.length <= 1) products.forEach(function(p){ var o = document.createElement('option'); o.value = p.name; o.textContent = p.name; cropSel.appendChild(o); });
+  var buyerSel = document.getElementById('harvest-buyer-filter');
+  if (buyerSel && buyerSel.options.length <= 1) buyers.forEach(function(b){ var o = document.createElement('option'); o.value = b.id; o.textContent = b.name; buyerSel.appendChild(o); });
+  var list = harvestRecords.filter(function(h){
+    if (fromF && h.date < fromF) return false;
+    if (toF && h.date > toF) return false;
+    if (cropF && (h.crop || '').toLowerCase().indexOf(cropF) < 0) return false;
+    if (buyerF && h.buyerId !== buyerF) return false;
+    if (gradeF && h.grade !== gradeF) return false;
+    return true;
+  });
+  if (!list.length) { el.innerHTML = '<div class="empty-state" style="padding:32px;"><p>No harvest entries yet. Use "New harvest entry" to record the first one.</p></div>'; return; }
+  var hydro = fwVocab().hydro, v = fwVocab();
+  var rows = list.map(function(h){
+    var q = fwHarvestQty(h), kg = fwHarvestKg(h), def = FW_HARVEST_UNITS[q.unit] || { label:q.unit };
+    var gradeColor = h.grade === 'A' ? 'var(--fw-ok-strong)' : h.grade === 'B' ? 'var(--fw-gold)' : 'var(--fw-bad)';
+    var ps = !h.packingSlipCreated ? '<button data-id="' + h.id + '" data-action="harvest-to-ps" class="btn btn-ghost btn-sm">Create packing slip</button>' : '';
+    var where = [h.batchRef, h.block].filter(Boolean).join(', ');
+    return '<tr class="fw-click-row" data-open="harvest" data-id="' + h.id + '" tabindex="0" title="Open harvest entry">'
+      + '<td>' + fwH(formatDate(h.date) || '\u2013') + '</td>'
+      + '<td><strong>' + fwH(h.crop || '\u2013') + '</strong>' + (where ? '<div class="fw-muted" style="font-size:var(--fs-xs)">' + fwH(where) + '</div>' : '') + '</td>'
+      + '<td>' + fwH(getBuyerName(h.buyerId)) + '</td>'
+      + '<td style="text-align:right;font-weight:600;font-variant-numeric:tabular-nums">' + fwFmtNum(q.qty, 2) + ' ' + fwH(def.label) + (q.unit === 'crates' && h.units ? '<div class="fw-muted" style="font-size:var(--fs-xs);font-weight:400">' + h.units + ' units</div>' : '') + '</td>'
+      + '<td style="text-align:right;font-variant-numeric:tabular-nums">' + (kg != null ? fwKgText(kg) : '<span class="fw-muted">\u2013</span>') + '</td>'
+      + (hydro ? '<td style="text-align:center">' + (h.plantsConsumed || '\u2013') + ((h.plantsPerUnit || 1) > 1 ? ' <span style="color:var(--fw-bad);font-weight:600">x' + h.plantsPerUnit + '</span>' : '') + '</td>' : '')
+      + '<td style="text-align:center"><span style="color:' + gradeColor + ';font-weight:700">' + fwH(h.grade || 'A') + '</span></td>'
+      + '<td>' + fwH(h.notes || '\u2013') + '</td>'
+      + '<td style="white-space:nowrap"><div class="gap-8">' + ps + '<button data-id="' + h.id + '" data-action="edit-harvest" class="btn btn-ghost btn-sm">Edit</button><button data-id="' + h.id + '" data-action="delete-harvest" class="btn btn-danger btn-sm">Delete</button></div></td></tr>';
+  }).join('');
+  el.innerHTML = '<table style="min-width:820px;width:100%;"><thead><tr><th>Date</th><th>Crop, batch or ' + fwH(v.areaLabel.toLowerCase()) + '</th><th>Buyer</th><th style="text-align:right">Amount</th><th style="text-align:right">Weight</th>'
+    + (hydro ? '<th>Plants used</th>' : '') + '<th>Grade</th><th>Notes</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+}
+function exportHarvestCSV() {
+  if (!harvestRecords.length) { toast('No harvest records to export', true); return; }
+  var headers = ['Date','Crop','Batch','Block or area','Buyer','Amount','Unit','Weight (kg)','Area harvested','Area unit','Crates','Units per crate','Total units','Plants used','Plants per unit','Grade','Notes'];
+  var rows = harvestRecords.map(function(h){
+    var q = fwHarvestQty(h), kg = fwHarvestKg(h);
+    return [h.date || '', h.crop || '', h.batchRef || '', h.block || '', getBuyerName(h.buyerId), q.qty, q.unit, kg == null ? '' : Math.round(kg * 100) / 100,
+      h.areaHarvested || '', h.areaHarvested ? (h.areaUnit || '') : '', h.crates || 0, h.unitsPerCrate || '', h.units || 0, h.plantsConsumed || '', h.plantsPerUnit || 1, h.grade || 'A', h.notes || '']
+      .map(function(c){ return '"' + String(c).replace(/"/g, '""') + '"'; }).join(',');
+  });
+  var blob = new Blob([[headers.join(',')].concat(rows).join('\n')], { type:'text/csv' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'harvest-log-' + todayStr() + '.csv'; a.click();
+}
+var _fw3OpenProduct = openProductModal;
+openProductModal = function(id) {
+  _fw3OpenProduct(id);
+  var p = id ? products.find(function(x){ return x.id === id; }) : null;
+  var hu = document.getElementById('p-harvest-unit');
+  if (hu) { hu.innerHTML = '<option value="">Same as the farm (' + FW_HARVEST_UNITS[fwFarmHarvestUnit()].label + ')</option>' + fwHarvestUnitOptions(); hu.value = p && p.harvestUnit ? p.harvestUnit : ''; }
+  var hk = document.getElementById('p-harvest-unit-kg'); if (hk) hk.value = p && p.harvestUnitKg ? p.harvestUnitKg : '';
+};
+
+// ---------- 8. Spray calculator, one question at a time
+var spx = { open:0, done:{} };
+function spxRecipes() { return sprayRegister.filter(spRecipeReady); }
+function spPopulateCalc() {
+  if (!_spCalcLoaded) {
+    spCalcLoad(); _spCalcLoaded = true;
+    var hadSaved = false; try { hadSaved = !!localStorage.getItem('farmwise_calc'); } catch (e) {}
+    if (hadSaved && spCalc.recipeId && fwNum(spCalc.tank) > 0) spx.done = { 1:true, 2:true, 3:true };
+  }
+  var ready = spxRecipes();
+  if (window._spCalcPick) { spCalc.recipeId = window._spCalcPick; spCalc.setIdx = 0; window._spCalcPick = null; spx.done[1] = true; spx.open = (spx.done[2] && spx.done[3]) ? 0 : 2; }
+  if (!ready.some(function(r){ return r.id === spCalc.recipeId; })) { spCalc.recipeId = ''; spx.done = {}; }
+  var t = document.getElementById('spc-tank'); if (t && document.activeElement !== t) t.value = spCalc.tank;
+  spxRenderSteps();
+}
+function spxFirstOpen() { for (var i = 1; i <= 3; i++) if (!spx.done[i]) return i; return 0; }
+function spxOpen(n) { spx.open = n; spxRenderSteps(); var s = document.getElementById('spx-s' + n); if (s && s.scrollIntoView && window.innerWidth < 900) s.scrollIntoView({ behavior:'smooth', block:'start' }); }
+function spxRenderSteps() {
+  var b1 = document.getElementById('spx-b1'); if (!b1) return;
+  var ready = spxRecipes(), r = sprayRegister.find(function(x){ return x.id === spCalc.recipeId; });
+  var open = spx.open || spxFirstOpen();
+  // Step 1: recipe and rate set
+  if (!ready.length) {
+    var legacy = sprayRegister.some(function(x){ return !spRecipeReady(x); });
+    b1.innerHTML = '<p class="sp-muted">' + (spIsAdmin() ? 'No recipes yet. Add one on the Recipes tab.' : 'No recipes yet. Ask an administrator to add one on the Recipes tab.') + (legacy ? ' Some older recipes need updating by an administrator before they show here.' : '') + '</p>';
+  } else {
+    b1.innerHTML = '<div class="spx-recipes" role="radiogroup" aria-label="Recipe">' + ready.map(function(x){
+      var meta = [x.target, x.phi ? 'PHI ' + x.phi + ' day' + (x.phi === 1 ? '' : 's') : 'no PHI'].filter(Boolean).join(', ');
+      return '<button type="button" class="spx-opt" role="radio" aria-checked="' + (x.id === spCalc.recipeId) + '" onclick="spxPick(\'' + x.id + '\')"><strong>' + fwEsc(x.name) + '</strong><span>' + fwEsc(meta) + '</span></button>';
+    }).join('') + '</div>'
+    + (r && r.rateSets.length > 1 ? '<div class="spx-sets-q">Which rate?</div><div class="sp-sets" role="radiogroup" aria-label="Rate set">' + r.rateSets.map(function(s, i){
+      return '<button type="button" role="radio" aria-checked="' + (i === spCalc.setIdx) + '" class="' + (i === spCalc.setIdx && spx.setChosen ? 'active' : '') + '" onclick="spxPickSet(' + i + ')">' + fwEsc(s.name) + '</button>';
+    }).join('') + '</div>' : '');
+  }
+  var setName = r && r.rateSets[spCalc.setIdx] && r.rateSets.length > 1 ? ', ' + r.rateSets[spCalc.setIdx].name : '';
+  document.getElementById('spx-sum1').textContent = r ? r.name + setName : '';
+  // Step 2
+  document.getElementById('spc-mode-fresh').setAttribute('aria-checked', String(spCalc.mode === 'fresh'));
+  document.getElementById('spc-mode-top').setAttribute('aria-checked', String(spCalc.mode === 'top'));
+  document.getElementById('spx-sum2').textContent = spx.done[2] ? (spCalc.mode === 'top' ? 'No, topping up' : 'Yes, fresh batch') : '';
+  document.getElementById('spc-left-wrap').style.display = spCalc.mode === 'top' ? '' : 'none';
+  // Step 3
+  var tank = fwNum(spCalc.tank), left = fwNum(spCalc.left) || 0;
+  document.getElementById('spx-sum3').textContent = tank > 0 ? (spCalc.mode === 'top' ? spFmtL(tank) + ' tank, ' + spFmtL(left) + ' left in it' : spFmtL(tank) + ' tank') : '';
+  for (var i = 1; i <= 3; i++) {
+    var li = document.getElementById('spx-s' + i);
+    li.classList.toggle('is-open', i === open);
+    li.classList.toggle('is-done', !!spx.done[i]);
+    li.classList.toggle('is-waiting', i !== open && !spx.done[i]);
+  }
+  spCalcRender();
+}
+function spxPick(id) {
+  spCalc.recipeId = id; spCalc.setIdx = 0; spx.setChosen = false;
+  var r = sprayRegister.find(function(x){ return x.id === id; });
+  spCalcSave();
+  if (r && r.rateSets.length > 1) { spx.open = 1; spx.done[1] = false; spxRenderSteps(); return; }
+  spx.done[1] = true; spx.open = spxFirstOpen(); spxRenderSteps();
+}
+function spxPickSet(i) { spCalc.setIdx = i; spx.setChosen = true; spx.done[1] = true; spCalcSave(); spx.open = spxFirstOpen(); spxRenderSteps(); }
+function spFillSets() {}
+function spCalcRecipeChange() {}
+function spCalcMode(m) {
+  spCalc.mode = m; spx.done[2] = true; spCalcSave();
+  spx.open = spx.done[3] && m === 'fresh' ? 0 : 3;
+  spxRenderSteps();
+  if (spx.open === 3) setTimeout(function(){ var el = document.getElementById(m === 'top' && fwNum(spCalc.tank) > 0 ? 'spc-left' : 'spc-tank'); if (el) el.focus(); }, 30);
+}
+function spCalcTank(n) { document.getElementById('spc-tank').value = n; spCalcRender(); }
+function spxTankChanged() {
+  var tank = fwNum(spCalc.tank);
+  var ok = tank > 0 && (spCalc.mode !== 'top' || String(spCalc.left).trim() !== '');
+  spx.done[3] = ok;
+  var li = document.getElementById('spx-s3'); if (li) li.classList.toggle('is-done', ok);
+  var s3 = document.getElementById('spx-sum3'), left = fwNum(spCalc.left) || 0;
+  if (s3) s3.textContent = tank > 0 ? (spCalc.mode === 'top' ? spFmtL(tank) + ' tank, ' + spFmtL(left) + ' left in it' : spFmtL(tank) + ' tank') : '';
+}
+function spCalcRender() {
+  var res = document.getElementById('spc-result'); if (!res) return;
+  var tEl = document.getElementById('spc-tank'), lEl = document.getElementById('spc-left');
+  if (tEl) spCalc.tank = tEl.value; if (lEl) spCalc.left = lEl.value;
+  spCalcSave(); spxTankChanged();
+  var r = sprayRegister.find(function(x){ return x.id === spCalc.recipeId; });
+  if (!r || !spRecipeReady(r) || !spx.done[1]) { res.innerHTML = '<p class="spx-wait">Choose a recipe to start. The amounts to add appear here.</p>'; return; }
+  if (!spx.done[2]) { res.innerHTML = '<p class="spx-wait">Next: tell us if the tank is empty.</p>'; return; }
+  var c = spCompute(r, spCalc.setIdx, spCalc.mode, spCalc.tank, spCalc.left);
+  if (c.error) {
+    var blank = String(spCalc.tank).trim() === '';
+    res.innerHTML = blank ? '<p class="spx-wait">Enter the tank size to see the amounts.</p>' : '<p class="spx-wait">' + (spCalc.mode === 'top' && String(spCalc.left).trim() === '' ? 'Enter the litres left in the tank.' : '') + '</p>' + (blank || (spCalc.mode === 'top' && String(spCalc.left).trim() === '') ? '' : '<div class="spx-err">' + fwEsc(c.error) + '</div>');
+    return;
+  }
+  var top = spCalc.mode === 'top';
+  var h = '<h3 class="spx-ans-title">' + (top ? 'Add this to top up' : 'Put this in the tank') + '</h3>'
+    + '<p class="spx-ans-for">' + (top ? 'Makes ' + spFmtL(c.make) + ' of new mix for ' : 'For ' + spFmtL(c.tank) + ' of ') + fwEsc(r.name) + (r.rateSets.length > 1 ? ', ' + fwEsc(c.setName) : '') + '. Tick each one as you add it.</p>';
+  c.rows.forEach(function(x){
+    if (x.error) { h += '<div class="spx-tick" style="cursor:default"><span></span><div><div class="nm">' + fwEsc(x.name) + '</div><div class="spx-err">' + fwEsc(x.error) + '. Ask an administrator to fix the recipe.</div></div><span></span></div>'; return; }
+    var perL = Math.round(x.perLitre * 1000) / 1000;
+    h += '<label class="spx-tick"><input type="checkbox" aria-label="Added ' + fwEsc(x.name) + '"><div><div class="nm">' + fwEsc(x.name) + '</div><div class="wk">' + fwEsc(x.rate) + (x.rate.indexOf('per litre') < 0 ? ' (' + perL + ' ' + x.unit + '/L)' : '') + '. Exact: ' + spFmt(x.exact, x.unit) + '</div></div>'
+      + '<div class="spx-amt"><strong>' + spFmt(x.rounded, x.unit) + '</strong></div></label>';
+  });
+  var leftPct = top ? Math.round(c.left / c.tank * 100) : 0;
+  h += '<div class="spx-fill"><svg class="spx-drop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11"/></svg><div><div class="nm">Fill with clean water to ' + spFmtL(c.tank) + '</div><div class="wk" style="font-size:var(--fs-xs);color:var(--fw-text-3)">' + (top ? spFmtL(c.left) + ' of old mix already in, ' + spFmtL(c.make) + ' of new mix to make.' : 'Add the products to part of the water first, then top up.') + '</div></div>'
+    + '<span class="spx-tank" role="img" aria-label="' + (top ? leftPct + '% of the tank is old mix' : 'Full tank of new mix') + '"><i style="height:100%"></i>' + (top ? '<b style="height:' + leftPct + '%"></b>' : '') + '</span></div>';
+  var warn = [];
+  if (top) {
+    warn.push('Only top up with the same recipe and rate that is already in the tank.');
+    warn.push('Do not keep old mix longer than the label or your SOP allows. It can lose strength.');
+    warn.push('Measure the litres left. An estimate changes the amounts above.');
+  }
+  warn.push('Check the product label for the maximum rate and number of applications.');
+  if (r.phi) warn.push('Withholding period: do not harvest for ' + r.phi + ' day' + (r.phi === 1 ? '' : 's') + ' after spraying.');
+  h += '<details class="spx-checks"' + (top ? ' open' : '') + '><summary>Check before you spray (' + warn.length + ')</summary><ul>' + warn.map(function(w){ return '<li>' + fwEsc(w) + '</li>'; }).join('') + '</ul></details>';
+  h += '<p class="spx-meta">Recipe version ' + (r.version || 1) + (r.approvedBy ? ', approved by ' + fwEsc(r.approvedBy) + (r.approvedAt ? ' on ' + fwEsc(formatDate(r.approvedAt)) : '') : '') + '. Rounded to the nearest ' + spRoundStep() + ' mL or g; small amounts are rounded finer. Recipes last synced ' + fwEsc(spSyncedLabel()) + '.</p>';
+  h += '<button type="button" class="btn btn-primary" style="margin-top:14px;min-height:48px;width:100%;" onclick="spLogFromCalc()">Record this spray</button>';
+  res.innerHTML = h;
+}
+
+// ---------- 10. SOP staff sign-off (training records)
+var sopSignoffs = [];
+var _fw3LoadOps = loadOpsData;
+loadOpsData = async function() {
+  await _fw3LoadOps();
+  try {
+    var snap = await db.collection('sopSignoffs').orderBy('signedAtMs', 'desc').get();
+    sopSignoffs = snap.docs.map(function(d){ return Object.assign({ id:d.id }, d.data()); });
+  } catch (e) { console.error('sopSignoffs:', e); }
+};
+function fwSopRev(s) { return Number(s && s.revision) || 1; }
+function fwStaffKey(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+// Latest signature per person for one SOP, with whether it covers the current revision
+function fwSopSigners(sop) {
+  var seen = {}, out = [];
+  sopSignoffs.filter(function(x){ return x.sopId === sop.id; }).sort(function(a,b){ return (b.signedAtMs || 0) - (a.signedAtMs || 0); }).forEach(function(x){
+    var k = fwStaffKey(x.staffName); if (!k || seen[k]) return; seen[k] = 1;
+    out.push(Object.assign({}, x, { current:(Number(x.sopRevision) || 1) === fwSopRev(sop) }));
+  });
+  return out;
+}
+function fwSopAttention() {
+  var stale = 0, sopsN = 0;
+  (sops || []).forEach(function(s){ var n = fwSopSigners(s).filter(function(x){ return !x.current; }).length; if (n) { stale += n; sopsN++; } });
+  if (!stale) return [];
+  return [{ ic:'book', cls:'fw-warn', t:stale + ' staff sign-off' + (stale === 1 ? ' is' : 's are') + ' out of date', s:sopsN + ' SOP' + (sopsN === 1 ? ' was' : 's were') + ' updated after staff signed. They need to read and sign again.', a:'Training records', go:"showPage('sops');setTimeout(fwOpenTraining,80)" }];
+}
+function fwAuditLine() {
+  var el = document.getElementById('sop-audit-line'); if (!el) return;
+  if (settings.auditDate) {
+    var d = fwDaysBetween(fwLocalToday(), settings.auditDate);
+    el.textContent = 'Next audit: ' + (settings.auditScheme || 'audit') + ' on ' + formatDate(settings.auditDate) + (d >= 0 ? ', in ' + d + ' day' + (d === 1 ? '' : 's') + '.' : ' (date has passed; update it in Settings).');
+  } else el.innerHTML = canSeePage('settings') ? 'No audit date set. <button type="button" class="fw-link" onclick="showPage(\'settings\')">Add it in Settings</button>' : '';
+}
+function renderSOPs() {
+  fwAuditLine();
+  var tbody = document.getElementById('sops-tbody'); if (!tbody) return;
+  if (!sops.length) { tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><p>No SOPs yet. Add one, or use Import to upload Word or CSV files.</p></div></td></tr>'; return; }
+  tbody.innerHTML = sops.map(function(s){
+    var sg = fwSopSigners(s), cur = sg.filter(function(x){ return x.current; }).length, stale = sg.length - cur;
+    return '<tr class="fw-click-row" data-open="sop" data-id="' + s.id + '" tabindex="0" title="Open SOP"><td><strong>' + fwEsc(s.title) + '</strong></td>'
+      + '<td><span class="badge">' + fwEsc(s.category || '\u2013') + '</span></td>'
+      + '<td>' + fwEsc(s.version || '\u2013') + '</td><td>' + (s.lastReviewed ? fwEsc(formatDate(s.lastReviewed)) : '\u2013') + '</td><td>' + sopReviewBadge(s.nextReview) + '</td>'
+      + '<td>' + (sg.length ? (cur ? cur + ' signed ' : '') + (stale ? '<span class="badge fw-warn">' + stale + ' to sign again</span>' : '') : '<span class="fw-muted">No one yet</span>') + '</td>'
+      + '<td><div class="gap-8"><button class="btn btn-ghost btn-sm" onclick="openSOPModal(\'' + s.id + '\')">Edit</button><button class="btn btn-outline btn-sm" onclick="printSOPById(\'' + s.id + '\')">Print</button><button class="btn btn-danger btn-sm" onclick="deleteSOP(\'' + s.id + '\')">Delete</button></div></td></tr>';
+  }).join('');
+}
+function viewSOP(id) {
+  var sop = sops.find(function(s){ return s.id === id; });
+  if (!sop) return;
+  currentSOPId = id;
+  document.getElementById('sop-view-title').textContent = sop.title;
+  document.getElementById('sop-view-meta').textContent = [sop.category, 'Version ' + (sop.version || fwSopRev(sop)), sop.lastReviewed ? 'Reviewed ' + formatDate(sop.lastReviewed) : '', sop.reviewer ? 'by ' + sop.reviewer : ''].filter(Boolean).join(', ');
+  document.getElementById('sop-view-content').textContent = sop.content || '';
+  fwRenderSignoff(sop);
+  openModal('sop-view-modal');
+}
+function fwMyName() { try { return (currentUserProfile && currentUserProfile.name) || getCurrentUserName() || ''; } catch (e) { return ''; } }
+function fwRenderSignoff(sop) {
+  var el = document.getElementById('sop-signoff'); if (!el) return;
+  var sg = fwSopSigners(sop), cur = sg.filter(function(x){ return x.current; }).length;
+  el.innerHTML = '<h3>Staff sign-off</h3><p class="fw-signoff-sub">' + (sg.length ? cur + ' signed this version' + (sg.length - cur ? ', ' + (sg.length - cur) + ' need to sign again because the SOP changed' : '') + '.' : 'No one has signed this SOP yet.') + '</p>'
+    + '<div class="fw-sign-form"><div class="form-group" style="margin:0"><label for="sop-sign-name">Staff member\'s full name</label><input type="text" id="sop-sign-name" autocomplete="name" value="' + fwEsc(fwMyName()) + '"></div>'
+    + '<button type="button" class="btn btn-primary" id="sop-sign-btn" onclick="fwSignSop(\'' + sop.id + '\')">Sign SOP</button>'
+    + '<label class="fw-sign-ok"><input type="checkbox" id="sop-sign-ok">I have read and understood this SOP (version ' + fwEsc(sop.version || fwSopRev(sop)) + ') and will follow it.</label>'
+    + '<div class="fw-sign-note">The date and time are stamped from the server clock when you sign. Signatures cannot be edited or deleted.</div></div>'
+    + (sg.length ? '<table class="fw-sign-table"><thead><tr><th>Name</th><th>Signed</th><th>Version</th><th>Status</th></tr></thead><tbody>' + sg.map(function(x){
+      return '<tr><td>' + fwEsc(x.staffName) + '</td><td>' + fwEsc(x.signedAt || '') + '</td><td>' + fwEsc(x.sopVersion || ('rev ' + (x.sopRevision || 1))) + '</td><td>' + (x.current ? '<span class="badge fw-ok">Current</span>' : '<span class="badge fw-warn">Sign again</span>') + '</td></tr>';
+    }).join('') + '</tbody></table>' : '');
+}
+async function fwSignSop(id) {
+  var sop = sops.find(function(s){ return s.id === id; }); if (!sop) return;
+  var name = String((document.getElementById('sop-sign-name') || {}).value || '').trim().replace(/\s+/g, ' ');
+  if (name.length < 3) { toast('Type the staff member\'s full name.', true); return; }
+  if (!(document.getElementById('sop-sign-ok') || {}).checked) { toast('Tick the box to confirm the SOP has been read.', true); return; }
+  if (navigator.onLine === false) { toast('You are offline. Signing needs the server time, so connect and try again.', true); return; }
+  var btn = document.getElementById('sop-sign-btn'); if (btn) { btn.disabled = true; btn.textContent = 'Signing...'; }
+  try {
+    var now = await serverNow();
+    var user = firebase.auth().currentUser || {};
+    var rec = { sopId:sop.id, sopTitle:sop.title || '', sopVersion:sop.version || '', sopRevision:fwSopRev(sop),
+      staffName:name, signedByUid:user.uid || '', signedByEmail:user.email || '',
+      signedAt:fmtInTz(now), tz:farmTz(), signedAtMs:now.getTime(), signedAtServer:firebase.firestore.FieldValue.serverTimestamp(),
+      statement:'I have read and understood this SOP and will follow it.' };
+    var ref = await db.collection('sopSignoffs').add(rec);
+    sopSignoffs.unshift(Object.assign({ id:ref.id }, rec));
+    fwRenderSignoff(sop); renderSOPs();
+    toast(name + ' signed ' + (sop.title || 'the SOP'));
+  } catch (e) {
+    toast('Not signed: ' + (e && e.message ? e.message : 'could not reach the server') + '. Check your connection and try again.', true);
+  } finally { if (btn) { btn.disabled = false; btn.textContent = 'Sign SOP'; } }
+}
+// Editing the SOP text, title or version makes a new revision, so earlier signatures show "Sign again".
+async function saveSOP() {
+  var title = document.getElementById('sop-title').value.trim(); if (!title) { toast('Add a title', true); return; }
+  var data = { title:title, category:document.getElementById('sop-category').value, version:document.getElementById('sop-version').value.trim(),
+    lastReviewed:document.getElementById('sop-reviewed').value, nextReview:document.getElementById('sop-next-review').value,
+    reviewer:document.getElementById('sop-reviewer').value.trim(), content:document.getElementById('sop-content').value.trim(), updatedAt:firebase.firestore.FieldValue.serverTimestamp() };
+  var id = document.getElementById('sop-id').value;
+  try {
+    if (id) {
+      var old = sops.find(function(s){ return s.id === id; }) || {};
+      var changed = (old.content || '') !== data.content || (old.title || '') !== data.title || (old.version || '') !== data.version;
+      data.revision = fwSopRev(old) + (changed ? 1 : 0);
+      if (changed) data.revisedAt = todayStr();
+      await db.collection('sops').doc(id).update(data);
+      closeModal('sop-modal'); await loadOpsData(); renderSOPs();
+      var stale = changed ? fwSopSigners(Object.assign({ id:id }, data)).length : 0;
+      toast(changed && stale ? 'SOP saved. ' + stale + ' staff need to sign the new version.' : 'SOP saved');
+    } else {
+      data.revision = 1; data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+      await db.collection('sops').add(data);
+      closeModal('sop-modal'); await loadOpsData(); renderSOPs(); toast('SOP saved');
+    }
+  } catch (e) { toast('SOP not saved: ' + e.message, true); }
+}
+function fwTrainingMatrix() {
+  var people = {}, list = sops.slice();
+  list.forEach(function(s){ fwSopSigners(s).forEach(function(x){ var k = fwStaffKey(x.staffName); (people[k] = people[k] || { name:x.staffName, by:{} }).by[s.id] = x; }); });
+  return { sops:list, people:Object.keys(people).sort().map(function(k){ return people[k]; }) };
+}
+function fwOpenTraining() {
+  var m = fwTrainingMatrix(), el = document.getElementById('training-body');
+  if (!m.people.length) el.innerHTML = '<div class="fw-empty">No one has signed an SOP yet. Open an SOP and use "Sign SOP" at the bottom.</div>';
+  else el.innerHTML = '<table class="fw-train"><thead><tr><th>Staff member</th>' + m.sops.map(function(s){ return '<th title="' + fwEsc(s.title) + '">' + fwEsc(String(s.title || '').slice(0, 22)) + '</th>'; }).join('') + '</tr></thead><tbody>'
+    + m.people.map(function(p){
+      return '<tr><td><strong>' + fwEsc(p.name) + '</strong></td>' + m.sops.map(function(s){
+        var x = p.by[s.id];
+        if (!x) return '<td class="c"><span class="fw-muted">Not signed</span></td>';
+        return '<td class="c">' + (x.current ? '<span class="badge fw-ok">' + fwEsc(String(x.signedAt || '').slice(0, 10)) + '</span>' : '<span class="badge fw-warn">Sign again</span>') + '</td>';
+      }).join('') + '</tr>';
+    }).join('') + '</tbody></table>';
+  openModal('training-modal');
+}
+function fwExportTraining() {
+  if (!sopSignoffs.length) { toast('No signatures to export yet', true); return; }
+  var head = ['Staff member','SOP','SOP version','Revision','Signed at','Time zone','Still current','Signed in as'];
+  var rows = sopSignoffs.map(function(x){
+    var s = sops.find(function(y){ return y.id === x.sopId; });
+    var cur = s ? (Number(x.sopRevision) || 1) === fwSopRev(s) : false;
+    return [x.staffName, x.sopTitle, x.sopVersion, x.sopRevision || 1, x.signedAt, x.tz, cur ? 'Yes' : 'No, SOP changed', x.signedByEmail]
+      .map(function(c){ return '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"'; }).join(',');
+  });
+  var blob = new Blob([[head.join(',')].concat(rows).join('\n')], { type:'text/csv' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'training-records-' + todayStr() + '.csv'; a.click();
+}
+
+// Apply the farm style once the page has loaded (settings may already be in memory)
+try { fwApplyFarmStyle(); } catch (e) {}
 </script>
 </body>
 </html>

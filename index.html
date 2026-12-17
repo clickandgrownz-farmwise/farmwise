@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>FarmWise</title>
 <meta name="description" content="FarmWise - farm operations, compliance and invoicing in one place">
-<meta name="theme-color" content="#1a3a2a">
+<meta name="theme-color" content="#2a231e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FarmWise">
@@ -28,37 +28,41 @@
   /* FarmWise design tokens: the one shared set of colours and text sizes.
      Change values here only; every page reads from these. */
   /* surfaces and lines */
-  --fw-bg:#f1f2f0;--fw-surface:#ffffff;--fw-surface-2:#f7f8f6;--fw-side:#ebedea;
-  --fw-border:#e1e4e0;--fw-line:#eef0ed;--fw-border-strong:#cdd2cd;
+  --fw-bg:#f4f2ef;--fw-surface:#ffffff;--fw-surface-2:#f9f8f6;--fw-side:#ebe7e2;
+  --fw-border:#e3ded8;--fw-line:#eeeae5;--fw-border-strong:#cfc8c0;
   /* text */
-  --fw-text:#1f2420;--fw-text-2:#3b4540;--fw-text-3:#616a63;
+  --fw-text:#221d19;--fw-text-2:#4a413a;--fw-text-3:#6e645b;
   /* brand */
-  --fw-forest:#1a3a2a;--fw-forest-dark:#14271d;--fw-forest-2:#2f6b47;--fw-gold:#c9a84c;--fw-gold-soft:#f2e4b5;
+  /* Soil and water: soil top bar, irrigation blue for actions, sprout for the brand mark.
+     --fw-forest* names are kept for older code; they now hold the blue. */
+  --fw-soil:#2a231e;--fw-soil-2:#3a322c;--fw-sprout:#8cbf3f;--fw-sprout-soft:#e4efd3;
+  --fw-forest:#1e6390;--fw-forest-dark:#174e72;--fw-forest-2:#2f6f9a;--fw-blue-soft:#dce8f1;
+  --fw-gold:#8a5a00;--fw-gold-soft:#f6e7bf;--fw-warn-line:#d9a520;
   /* status: text colour on its soft background */
   --fw-ok:#0c5132;--fw-ok-bg:#ddf3e4;--fw-ok-strong:#1f7a47;
   --fw-warn:#5e4200;--fw-warn-bg:#fcf0c3;
   --fw-bad:#b42318;--fw-bad-bg:#fee4e2;
   --fw-partial:#b54708;
-  --fw-info:#3d5566;--fw-info-bg:#e6ecef;
-  --fw-focus:#1a3a2a;
+  --fw-info:#1e6390;--fw-info-bg:#e3eef6;
+  --fw-focus:#1e6390;
   /* text sizes */
   --fs-xs:12px;--fs-sm:13px;--fs-base:14px;--fs-md:16px;--fs-lg:20px;--fs-xl:24px;
   /* shape */
   --radius:8px;--radius-lg:12px;--radius-sm:6px;
-  --shadow:0 1px 0 rgba(20,39,29,.05);--shadow-lg:0 12px 32px rgba(20,39,29,.16);
+  --shadow:0 1px 0 rgba(42,35,30,.05);--shadow-lg:0 12px 32px rgba(42,35,30,.16);
   /* older names kept so existing code keeps working */
   --forest:var(--fw-forest);--forest-mid:var(--fw-forest-dark);--forest-light:var(--fw-forest-2);
   --cream:var(--fw-bg);--cream-dark:var(--fw-border);--gold:var(--fw-gold);--gold-light:var(--fw-gold-soft);
   --text:var(--fw-text);--text-mid:var(--fw-text-2);--text-light:var(--fw-text-3);--white:var(--fw-surface);
-  --red:var(--fw-bad);--green-pay:var(--fw-ok-strong);--partial:var(--fw-partial);--fw-top:var(--fw-forest-dark);
+  --red:var(--fw-bad);--green-pay:var(--fw-ok-strong);--partial:var(--fw-partial);--fw-top:var(--fw-soil);
 }
 *{box-sizing:border-box;margin:0;padding:0;}
 body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);min-height:100vh;}
 
 /* LOGIN */
 #login-screen{min-height:100vh;display:flex;flex-direction:column;background:var(--fw-bg);color:var(--fw-text);}
-.login-top{height:56px;display:flex;align-items:center;gap:10px;padding:0 20px;background:var(--fw-forest-dark);color:#fff;font-weight:700;font-size:15px;}
-.login-mark{width:28px;height:28px;border-radius:7px;background:var(--fw-gold);color:var(--fw-forest-dark);display:flex;align-items:center;justify-content:center;flex:none;}
+.login-top{height:56px;display:flex;align-items:center;gap:10px;padding:0 20px;background:var(--fw-top);color:#fff;font-weight:700;font-size:15px;}
+.login-mark{width:28px;height:28px;border-radius:7px;background:var(--fw-sprout);color:var(--fw-soil);display:flex;align-items:center;justify-content:center;flex:none;}
 .login-mark svg{width:18px;height:18px;}
 .login-main{flex:1;display:flex;justify-content:center;padding:12vh 20px 40px;}
 .login-form{width:100%;max-width:360px;}
@@ -733,14 +737,14 @@ body{background:var(--cream);font-size:var(--fs-base);line-height:1.45;color:var
 /* top bar */
 .fw-topbar{position:fixed;top:0;left:0;right:0;height:56px;background:var(--fw-top);color:var(--fw-surface);display:flex;align-items:center;gap:14px;padding:0 16px;z-index:101;}
 .fw-brand{display:flex;align-items:center;gap:10px;width:212px;flex:none;font-weight:700;font-size:var(--fs-md);min-width:0}
-.fw-brand-mark{width:28px;height:28px;border-radius:7px;background:var(--gold);color:var(--fw-top);display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.fw-brand-mark{width:28px;height:28px;border-radius:7px;background:var(--fw-sprout);color:var(--fw-top);display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
 .fw-brand-mark img{width:100%;height:100%;object-fit:contain;background:var(--fw-surface)}
 .fw-brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fw-search{position:relative;flex:1;max-width:560px;margin:0 auto}
-.fw-search label{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:9px;background:#2a3d33;color:#b8c6bd;margin:0;text-transform:none;letter-spacing:0;font-size:var(--fs-base)}
+.fw-search label{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:9px;background:var(--fw-soil-2);color:#c9bfb5;margin:0;text-transform:none;letter-spacing:0;font-size:var(--fs-base)}
 .fw-search input{flex:1;border:0;background:transparent;color:var(--fw-surface);padding:0;font-size:var(--fs-base);min-width:0}
 .fw-search input:focus{outline:none}
-.fw-search label:focus-within{box-shadow:0 0 0 2px var(--gold)}
+.fw-search label:focus-within{box-shadow:0 0 0 2px var(--fw-sprout)}
 .fw-search-results{position:absolute;top:42px;left:0;right:0;background:var(--fw-surface);color:var(--text);border-radius:10px;box-shadow:var(--shadow-lg);border:1px solid var(--fw-border);max-height:360px;overflow-y:auto;display:none;z-index:120}
 .fw-search-results.open{display:block}
 .fw-sr-item{display:flex;justify-content:space-between;gap:10px;width:100%;padding:9px 12px;border:0;background:none;text-align:left;font:inherit;cursor:pointer;color:var(--text)}
@@ -748,7 +752,7 @@ body{background:var(--cream);font-size:var(--fs-base);line-height:1.45;color:var
 .fw-sr-kind{font-size:var(--fs-xs);color:var(--text-light)}
 .fw-sr-empty{padding:12px;color:var(--text-light);font-size:var(--fs-sm)}
 .fw-user{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);flex:none}
-.fw-avatar{width:30px;height:30px;border-radius:8px;background:var(--gold);color:var(--fw-top);font-weight:700;font-size:var(--fs-xs);display:flex;align-items:center;justify-content:center}
+.fw-avatar{width:30px;height:30px;border-radius:8px;background:var(--fw-sprout);color:var(--fw-top);font-weight:700;font-size:var(--fs-xs);display:flex;align-items:center;justify-content:center}
 .fw-menu-btn{display:none;width:40px;height:40px;border:0;border-radius:9px;background:transparent;color:var(--fw-surface);align-items:center;justify-content:center;cursor:pointer;flex:none}
 .mobile-header{display:none!important}
 
@@ -759,12 +763,12 @@ body{background:var(--cream);font-size:var(--fs-base);line-height:1.45;color:var
 .fw-nav-group{display:flex;flex-direction:column;gap:1px;margin-bottom:12px}
 .fw-nav-title{padding:4px 10px;font-size:var(--fs-xs);font-weight:600;color:var(--text-light)}
 .sidebar .nav-item,.sidebar .nav-item-standalone{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px!important;border-radius:8px;border:0!important;color:var(--text-mid);font-size:var(--fs-sm)!important;font-weight:500;background:transparent;cursor:pointer;text-decoration:none}
-.sidebar .nav-item:hover{background:rgba(20,39,29,.06);color:var(--text)}
-.sidebar .nav-item.active{background:var(--fw-surface);color:var(--fw-forest-dark);font-weight:650;box-shadow:0 1px 2px rgba(20,39,29,.12)}
+.sidebar .nav-item:hover{background:rgba(42,35,30,.06);color:var(--text)}
+.sidebar .nav-item.active{background:var(--fw-surface);color:var(--fw-text);font-weight:650;box-shadow:0 1px 2px rgba(42,35,30,.12)}
 .sidebar .nav-item svg{width:18px;height:18px;flex:none}
 .sidebar .nav-item:focus-visible{outline:2px solid var(--fw-focus);outline-offset:1px}
 .fw-nav-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fw-nav-count{font-size:var(--fs-xs);font-weight:600;padding:0 7px;border-radius:9px;background:var(--fw-gold-soft);color:var(--fw-warn);line-height:18px}
+.fw-nav-count{font-size:var(--fs-xs);font-weight:600;padding:0 4px;color:var(--fw-text-3);line-height:18px}
 .sidebar-footer{border-top:1px solid var(--fw-border);padding:12px 10px}
 .btn-logout{background:var(--fw-surface);border:1px solid var(--fw-border-strong);color:var(--text);}
 .btn-logout:hover{background:var(--cream);color:var(--text)}
@@ -784,7 +788,7 @@ th{font-size:var(--fs-sm);font-weight:600;}
 td{border-bottom-color:var(--fw-line)!important;}
 label{font-size:var(--fs-sm);color:var(--text-mid);}
 input,select,textarea{border:1px solid var(--fw-border-strong);border-radius:9px;}
-input:focus,select:focus,textarea:focus{border-color:var(--fw-forest);box-shadow:0 0 0 2px rgba(26,58,42,.15);}
+input:focus,select:focus,textarea:focus{border-color:var(--fw-forest);box-shadow:0 0 0 2px rgba(30,99,144,.2);}
 .btn{border-radius:9px;font-weight:600;}
 .btn-ghost{background:var(--fw-surface);border:1px solid var(--fw-border-strong);color:var(--text);}
 .btn-ghost:hover{background:var(--cream);}
@@ -841,7 +845,7 @@ td strong,.fw-table td:first-child{white-space:nowrap}
 .fw-task input{width:16px;height:16px;accent-color:var(--forest);flex:none}
 .fw-task.done span{text-decoration:line-through;color:var(--text-light)}
 .fw-feed{display:flex;gap:10px;padding:6px 16px}
-.fw-dot{width:8px;height:8px;border-radius:50%;background:#b7c2ba;margin-top:6px;flex:none}
+.fw-dot{width:8px;height:8px;border-radius:50%;background:#c9c0b6;margin-top:6px;flex:none}
 .fw-empty{padding:16px;color:var(--text-light)}
 .fw-weather .weather-card{border-radius:12px 12px 0 0;margin:0}
 .fw-weather #weather-widget{display:block}
@@ -891,6 +895,15 @@ td .gap-8{align-items:center;}
 .fw-rowmenu .fw-danger{color:var(--fw-bad);}
 .fw-rowmenu hr{border:0;border-top:1px solid var(--fw-line);margin:4px 0;}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Address search dropdown */
+.fw-ac{position:relative}
+.fw-ac-list{position:absolute;left:0;right:0;top:100%;z-index:60;margin:2px 0 0;padding:4px 0;list-style:none;background:#fff;border:1px solid var(--fw-border,#e1e4e0);border-radius:8px;box-shadow:0 8px 24px rgba(20,30,25,.12);max-height:260px;overflow:auto}
+.fw-ac-list li{padding:8px 12px;font-size:var(--fs-sm,.85rem);cursor:pointer;line-height:1.3}
+.fw-ac-list li small{display:block;color:var(--text-light);font-size:var(--fs-xs,.75rem)}
+.fw-ac-list li.on,.fw-ac-list li:hover{background:var(--fw-ok-bg,#eef6f0)}
+.fw-ac-list .fw-ac-foot{cursor:default;color:var(--text-light);font-size:var(--fs-xs,.75rem);padding:6px 12px 4px}
+.fw-ac-list .fw-ac-foot:hover{background:none}
+.fw-hint{font-size:var(--fs-xs,.75rem);color:var(--text-light);margin-top:4px;min-height:1em}
 </style>
 <style>
 /* ===== SPRAY / IMPORT MODULES ===== */
@@ -1109,7 +1122,7 @@ td .gap-8{align-items:center;}
       </div>
       <div id="inv-mobile-list"></div>
       <div class="table-wrap"><table>
-        <thead><tr><th style="width:40px;"><input type="checkbox" id="inv-select-all" onchange="toggleSelectAll(this)" style="width:auto;accent-color:var(--fw-gold);"></th><th>Invoice no.</th><th>Buyer</th><th>Date</th><th>Due date</th><th>Total (incl GST)</th><th>Status</th><th>Days outstanding</th><th>Actions</th></tr></thead>
+        <thead><tr><th style="width:40px;"><input type="checkbox" id="inv-select-all" onchange="toggleSelectAll(this)" style="width:auto;accent-color:var(--fw-forest);"></th><th>Invoice no.</th><th>Buyer</th><th>Date</th><th>Due date</th><th>Total (incl GST)</th><th>Status</th><th>Days outstanding</th><th>Actions</th></tr></thead>
         <tbody id="invoices-tbody"></tbody>
       </table></div>
     </div>
@@ -1212,7 +1225,7 @@ td .gap-8{align-items:center;}
       <div class="table-wrap">
         <table>
           <thead><tr>
-            <th style="width:40px;"><input type="checkbox" id="ps-select-all" onchange="togglePSSelectAll(this)" style="width:auto;accent-color:var(--fw-gold);"></th>
+            <th style="width:40px;"><input type="checkbox" id="ps-select-all" onchange="togglePSSelectAll(this)" style="width:auto;accent-color:var(--fw-forest);"></th>
             <th>Invoice no.</th><th>Buyer</th><th>Invoice date</th>
             <th>Delivery status</th><th>Delivered at</th><th>Signed by</th>
             <th>Payment status</th><th>Actions</th>
@@ -1693,13 +1706,13 @@ td .gap-8{align-items:center;}
         <div class="form-group"><label>Company name</label><input type="text" id="set-company" value="" placeholder="Your farm / company name"></div>
         <div class="form-group"><label>Invoice prefix <small style="text-transform:none;font-weight:400;">(letters or numbers, e.g. your initials)</small></label><input type="text" id="set-inv-prefix" maxlength="8" placeholder="INV" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"><div style="font-size:var(--fs-xs);color:var(--text-light);margin-top:4px;">Invoices will look like <strong id="inv-prefix-example">INV-ABC2026-001</strong>. Changing this only affects new invoices.</div></div>
         <div class="form-group"><label>Spray calculator rounding</label><select id="set-spray-round"><option value="1">Nearest 1 mL / g</option><option value="5">Nearest 5 mL / g</option><option value="10">Nearest 10 mL / g</option><option value="50">Nearest 50 mL / g</option><option value="100">Nearest 100 mL / g</option></select><div style="font-size:var(--fs-xs);color:var(--text-light);margin-top:4px;">Amounts are shown rounded, with the exact figure underneath. Small amounts are rounded more finely so they never round to zero.</div></div>
-        <div class="form-group"><label>Company address</label><input type="text" id="set-address" value=""></div>
+        <div class="form-group"><label>Company address</label><div class="fw-ac"><input type="text" id="set-address" value="" autocomplete="off" placeholder="Start typing your address"></div><div class="fw-hint" id="set-address-hint"></div></div>
         <div class="form-group"><label>GST number</label><input type="text" id="set-gst" value=""></div>
         <div class="divider"></div>
         <div class="section-title">Bank Account Details</div>
         <div class="form-row">
           <div class="form-group"><label>Account name</label><input type="text" id="set-bank-name" value=""></div>
-          <div class="form-group"><label>Bank</label><input type="text" id="set-bank" value="ANZ Bank New Zealand limited"></div>
+          <div class="form-group"><label>Bank</label><input type="text" id="set-bank" value="" placeholder="Your bank"></div>
         </div>
         <div class="form-row">
           <div class="form-group"><label>Account number</label><input type="text" id="set-bank-acc" value=""></div>
@@ -1723,7 +1736,7 @@ td .gap-8{align-items:center;}
             </select>
           </div>
         </div>
-        <div id="active-season-banner" style="background:var(--fw-warn-bg);border:1px solid var(--fw-gold);border-radius:var(--radius);padding:10px 14px;font-size:var(--fs-sm);color:var(--fw-warn);margin-top:4px;display:none;">
+        <div id="active-season-banner" style="background:var(--fw-warn-bg);border:1px solid var(--fw-warn-line);border-radius:var(--radius);padding:10px 14px;font-size:var(--fs-sm);color:var(--fw-warn);margin-top:4px;display:none;">
           <strong>Active Season:</strong> <span id="active-season-label">Standard</span> rates are being applied to new invoices.
         </div>
         <div class="divider"></div>
@@ -1756,20 +1769,26 @@ td .gap-8{align-items:center;}
           <div class="form-group"><label>Audit date</label><input type="date" id="set-audit-date"></div>
         </div>
         <div class="divider"></div>
-        <div class="section-title">Weather Integration</div>
-        <p style="font-size:0.83rem;color:var(--text-light);margin-bottom:14px;">Weather conditions auto-fill spray logs and show spray recommendations on the Operations dashboard. Get a free API key at <strong>openweathermap.org</strong> (free account -> API Keys).</p>
-        <div class="form-row">
-          <div class="form-group">
-            <label>Farm location</label>
-            <input type="text" id="set-weather-location" placeholder="e.g. Townsville, AU" value="">
-          </div>
-          <div class="form-group">
-            <label>OpenWeatherMap API key</label>
-            <input type="text" id="set-weather-key" placeholder="Paste your API key here">
+        <div class="section-title">Weather</div>
+        <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:14px;">Shows local weather and spray conditions on Home and fills in the weather on spray logs. Pick the farm from the list so the forecast is for the exact spot.</p>
+        <div class="form-group">
+          <label>Farm location</label>
+          <div class="fw-ac"><input type="text" id="set-weather-location" placeholder="Start typing the farm address or nearest town" value="" autocomplete="off"></div>
+          <div class="fw-hint" id="set-weather-hint"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="fwLocFromAddress()">Same as company address</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="fwLocFromDevice()">Use where I am now</button>
           </div>
         </div>
-        <div id="weather-test-result" style="font-size:0.82rem;padding:8px 12px;border-radius:var(--radius);display:none;margin-bottom:8px;"></div>
-        <button class="btn btn-outline btn-sm" onclick="testWeatherAPI()">Test connection</button>
+        <div class="form-row">
+          <div class="form-group"><label>Temperature</label><select id="set-temp-unit"><option value="C">Celsius (&deg;C)</option><option value="F">Fahrenheit (&deg;F)</option></select></div>
+          <div class="form-group">
+            <label>OpenWeather API key <small style="text-transform:none;font-weight:400;">(optional)</small></label>
+            <input type="text" id="set-weather-key" placeholder="Leave blank to use the free service">
+          </div>
+        </div>
+        <div id="weather-test-result" style="font-size:var(--fs-sm);padding:8px 12px;border-radius:var(--radius);display:none;margin-bottom:8px;"></div>
+        <button class="btn btn-outline btn-sm" onclick="testWeatherAPI()">Check weather</button>
         <div class="divider"></div>
         <div class="section-title">Push Notifications</div>
         <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:14px;">Receive alerts on your phone or tablet for transplants, tasks, overdue invoices and spray reminders. Works on iPhone (iOS 16.4+ with app added to home screen) and Android.</p>
@@ -2734,7 +2753,7 @@ Please find attached your account statement..."></textarea></div>
       <div class="form-group"><label>PHI (days until harvest)</label><input type="number" id="spray-phi" placeholder="0" min="0" oninput="calcSafeHarvest()"></div>
     </div>
     <div class="form-row">
-      <div class="form-group"><label>Weather conditions</label><input type="text" id="spray-weather" placeholder="e.g. Calm, 18C, low humidity"></div>
+      <div class="form-group"><label>Weather conditions</label><input type="text" id="spray-weather" placeholder="e.g. Calm, low humidity"></div>
       <div class="form-group"><label>Operator</label><input type="text" id="spray-operator" placeholder="Name"></div>
     </div>
     <div id="spray-safe-harvest" style="font-size:var(--fs-sm);padding:8px 12px;background:var(--fw-ok-bg);border-radius:var(--radius);display:none;color:var(--forest);"></div>
@@ -3364,6 +3383,12 @@ const BRAND = { product:"FarmWise", company:"Click & Grow", invoicePrefix:"INV" 
 function fwMoney2(n){ n=Number(n)||0; var a=Math.abs(n).toLocaleString('en-NZ',{minimumFractionDigits:2,maximumFractionDigits:2}); return (n<0?'-':'')+'$'+a; }
 // One date format everywhere: 17/12/2026
 function fwDateNZ(v){ if(!v) return ''; var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(v)); if(m) return m[3]+'/'+m[2]+'/'+m[1]; var d=new Date(v); if(isNaN(d)) return String(v); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(); }
+// Service keys owned by Click & Grow (shared by every farm). Browser keys are public by design:
+// lock them to the site address in the provider's console.
+// googleMapsKey: optional, more precise address search (needs "Maps JavaScript API" + "Places API (New)").
+//   While blank, address search uses the free OpenStreetMap service (Photon), worldwide.
+// openWeatherKey: main weather source. While blank or failing, free Open-Meteo is used (no key).
+const FW_CONFIG = { googleMapsKey:"", openWeatherKey:"" };
 const firebaseConfig = {
   apiKey: "AIzaSyCDEPnvQcAzR0avXvU-2i48Hi3CvS36U0M",
   authDomain: "farmwise-1993.firebaseapp.com",
@@ -3467,6 +3492,7 @@ async function loadSettings(){
       const wkEl=document.getElementById('set-weather-key');
       if(wlEl) wlEl.value=settings.weatherLocation||'';
       if(wkEl) wkEl.value=settings.weatherKey||'';
+      fwLocLoadFromSettings();
       var asEl=document.getElementById('set-audit-scheme'); if(asEl) asEl.value=settings.auditScheme||'';
       var adEl=document.getElementById('set-audit-date'); if(adEl) adEl.value=settings.auditDate||'';
       const seasonSel=document.getElementById('set-season');
@@ -3859,7 +3885,7 @@ function renderInvoices(){
     const iid=i.id;
     const delivered=i.deliveryStatus==='delivered';
     return `<tr>
-      <td><input type="checkbox" class="inv-checkbox" data-id="${iid}" onchange="updateBulkBar()" style="width:auto;accent-color:var(--fw-gold);"></td>
+      <td><input type="checkbox" class="inv-checkbox" data-id="${iid}" onchange="updateBulkBar()" style="width:auto;accent-color:var(--fw-forest);"></td>
       <td><strong>${i.number}</strong></td>
       <td>${getBuyerName(i.buyerId)}</td>
       <td>${formatDate(i.date)}</td>
@@ -4669,7 +4695,7 @@ function renderDashboard(){
   // Always re-apply tab state after render
   switchDashTab(currentDashTab || 'accounts');
   // Refresh weather mini on accounts tab
-  if (settings.weatherKey) renderWeatherWidget().catch(()=>{});
+  if (fwWeatherReady()) renderWeatherWidget().catch(()=>{});
 }
 
 function renderCharts(){
@@ -4678,7 +4704,7 @@ function renderCharts(){
     const name=getBuyerName(i.buyerId)||'Unknown';
     outByBuyer[name]=(outByBuyer[name]||0)+(i.total||0);
   });
-  const pieColors=['#1a3a2a','#2f6b47','#c9a84c','#f2e4b5','#2f6b47','#5e4200','#6a4a2c'];
+  const pieColors=['#1e6390','#8cbf3f','#2a231e','#7fa8c6','#b8d68a','#6e645b','#cfc8c0'];
   if(pieChart)pieChart.destroy();
   pieChart=new Chart(document.getElementById('chart-pie').getContext('2d'),{
     type:'doughnut',
@@ -4695,7 +4721,7 @@ function renderCharts(){
   }
   if(revenueChart)revenueChart.destroy();
   revenueChart=new Chart(document.getElementById('chart-revenue').getContext('2d'),{
-    type:'bar',data:{labels:months,datasets:[{label:'Revenue (NZD)',data:monthRev,backgroundColor:'#2f6b47',borderRadius:6}]},
+    type:'bar',data:{labels:months,datasets:[{label:'Revenue (NZD)',data:monthRev,backgroundColor:'#1e6390',borderRadius:6}]},
     options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{callback:v=>'$'+v}}}}
   });
 
@@ -4715,7 +4741,7 @@ function renderCharts(){
   if(buyersChart)buyersChart.destroy();
   buyersChart=new Chart(document.getElementById('chart-buyers').getContext('2d'),{
     type:'bar',
-    data:{labels:sorted.map(x=>x[0]),datasets:[{label:'Revenue',data:sorted.map(x=>x[1]),backgroundColor:'#c9a84c',borderRadius:6}]},
+    data:{labels:sorted.map(x=>x[0]),datasets:[{label:'Revenue',data:sorted.map(x=>x[1]),backgroundColor:'#8cbf3f',borderRadius:6}]},
     options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,ticks:{callback:v=>'$'+v}}}}
   });
 }
@@ -5051,7 +5077,7 @@ function initSignaturePad() {
   sigCanvas = document.getElementById('signature-canvas');
   if (!sigCanvas) return;
   sigCtx = sigCanvas.getContext('2d');
-  sigCtx.strokeStyle = '#1a3a2a';
+  sigCtx.strokeStyle = '#221d19';
   sigCtx.lineWidth = 2.5;
   sigCtx.lineCap = 'round';
   sigCtx.lineJoin = 'round';
@@ -5431,7 +5457,7 @@ function renderPackingSlips() {
       : '<span class="badge fw-warn">Pending</span>';
     const iid = i.id;
     return `<tr>
-      <td><input type="checkbox" class="ps-checkbox" data-id="${iid}" onchange="updatePSBulkBar()" style="width:auto;accent-color:var(--fw-gold);"></td>
+      <td><input type="checkbox" class="ps-checkbox" data-id="${iid}" onchange="updatePSBulkBar()" style="width:auto;accent-color:var(--fw-forest);"></td>
       <td><strong>${i.number}</strong></td>
       <td>${getBuyerName(i.buyerId)}</td>
       <td>${formatDate(i.date)}</td>
@@ -5779,7 +5805,7 @@ function renderSales() {
   const mCtx = document.getElementById('sales-chart-monthly');
   if (mCtx) salesChartMonthly = new Chart(mCtx.getContext('2d'), {
     type: 'bar',
-    data: { labels: sortedMonths, datasets: [{ label: 'Revenue (NZD)', data: sortedMonths.map(k => monthlyData[k]), backgroundColor: '#2f6b47', borderRadius: 5 }] },
+    data: { labels: sortedMonths, datasets: [{ label: 'Revenue (NZD)', data: sortedMonths.map(k => monthlyData[k]), backgroundColor: '#1e6390', borderRadius: 5 }] },
     options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: v => '$' + v } } } }
   });
 
@@ -5791,7 +5817,7 @@ function renderSales() {
   const bCtx = document.getElementById('sales-chart-buyers');
   if (bCtx) salesChartBuyers = new Chart(bCtx.getContext('2d'), {
     type: 'bar',
-    data: { labels: sortedBuyers.map(x => x[0]), datasets: [{ label: 'Revenue', data: sortedBuyers.map(x => x[1]), backgroundColor: '#c9a84c', borderRadius: 5 }] },
+    data: { labels: sortedBuyers.map(x => x[0]), datasets: [{ label: 'Revenue', data: sortedBuyers.map(x => x[1]), backgroundColor: '#8cbf3f', borderRadius: 5 }] },
     options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { callback: v => '$' + v } } } }
   });
 
@@ -5932,7 +5958,7 @@ function renderExpenses() {
   const cCtx = document.getElementById('exp-chart-category');
   if (cCtx && Object.keys(catData).length) expChartCat = new Chart(cCtx.getContext('2d'), {
     type: 'doughnut',
-    data: { labels: Object.keys(catData), datasets: [{ data: Object.values(catData), backgroundColor: ['#1a3a2a','#2f6b47','#c9a84c','#f2e4b5','#b42318','#5e4200'], borderWidth: 2, borderColor: '#ffffff' }] },
+    data: { labels: Object.keys(catData), datasets: [{ data: Object.values(catData), backgroundColor: ['#1e6390','#8cbf3f','#2a231e','#7fa8c6','#b8d68a','#6e645b'], borderWidth: 2, borderColor: '#ffffff' }] },
     options: { plugins: { legend: { position: 'bottom', labels: { font: { family: 'Inter', size: 11 } } } }, cutout: '55%' }
   });
 
@@ -5946,7 +5972,7 @@ function renderExpenses() {
   if (mCtx && allMonths.length) expChartMonthly = new Chart(mCtx.getContext('2d'), {
     type: 'bar',
     data: { labels: allMonths, datasets: [
-      { label: 'Revenue', data: allMonths.map(k => monthlyRev[k]||0), backgroundColor: '#2f6b47', borderRadius: 4 },
+      { label: 'Revenue', data: allMonths.map(k => monthlyRev[k]||0), backgroundColor: '#1e6390', borderRadius: 4 },
       { label: 'Expenses', data: allMonths.map(k => monthlyExp[k]||0), backgroundColor: '#b42318', borderRadius: 4 }
     ]},
     options: { plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true, ticks: { callback: v => '$'+v } }, x: { stacked: false } } }
@@ -6040,7 +6066,7 @@ function enhanceProductPricingRows(productId) {
         + '<input type="radio" name="active-' + b.id + '" value="standard" ' + (active === 'standard' ? 'checked' : '') + ' style="width:auto;accent-color:var(--forest);" onchange="updateActivePricePreview(\'' + b.id + '\')">'
         + 'Standard</label>'
         + '<label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-xs);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;">'
-        + '<input type="radio" name="active-' + b.id + '" value="summer" ' + (active === 'summer' ? 'checked' : '') + ' style="width:auto;accent-color:var(--gold);" onchange="updateActivePricePreview(\'' + b.id + '\')">'
+        + '<input type="radio" name="active-' + b.id + '" value="summer" ' + (active === 'summer' ? 'checked' : '') + ' style="width:auto;accent-color:var(--fw-forest);" onchange="updateActivePricePreview(\'' + b.id + '\')">'
         + 'Summer</label>'
         + '<label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-xs);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;">'
         + '<input type="radio" name="active-' + b.id + '" value="winter" ' + (active === 'winter' ? 'checked' : '') + ' style="width:auto;accent-color:var(--fw-info);" onchange="updateActivePricePreview(\'' + b.id + '\')">'
@@ -6074,7 +6100,7 @@ function showInvoiceSeasonNote() {
     const labels = { summer: 'Summer', winter: 'Winter' };
     const note = document.createElement('div');
     note.id = 'inv-season-note';
-    note.style.cssText = 'background:var(--fw-warn-bg);border:1px solid var(--fw-gold);border-radius:8px;padding:8px 14px;font-size:var(--fs-sm);color:var(--fw-warn);margin-bottom:12px;';
+    note.style.cssText = 'background:var(--fw-warn-bg);border:1px solid var(--fw-warn-line);border-radius:8px;padding:8px 14px;font-size:var(--fs-sm);color:var(--fw-warn);margin-bottom:12px;';
     note.innerHTML = '<strong>Active Season: ' + (labels[season]||season) + ' rates</strong> are being applied. Change in Settings.';
     const lineItemsEl = document.getElementById('inv-line-items');
     if (lineItemsEl && lineItemsEl.parentNode) lineItemsEl.parentNode.insertBefore(note, lineItemsEl);
@@ -6541,12 +6567,16 @@ async function saveSettings() {
     logoUrl:settings.logoUrl||'',
     weatherLocation:document.getElementById('set-weather-location')?.value?.trim()||'',
     weatherKey:document.getElementById('set-weather-key')?.value?.trim()||'',
+    weatherLat:_fwLoc.weather.lat, weatherLng:_fwLoc.weather.lng, weatherCountry:_fwLoc.weather.country, weatherPrecision:_fwLoc.weather.precision||'',
+    addressLat:_fwLoc.address.lat, addressLng:_fwLoc.address.lng, addressCountry:_fwLoc.address.country, addressPrecision:_fwLoc.address.precision||'',
+    tempUnit:(document.getElementById('set-temp-unit')||{}).value||fwTempUnit(),
     timeZone:(document.getElementById('set-timezone')||{}).value||settings.timeZone||'',
     auditScheme:((document.getElementById('set-audit-scheme')||{}).value||'').trim(),
     auditDate:(document.getElementById('set-audit-date')||{}).value||''
   };
   await db.collection('settings').doc('company').set(settings);
   applyLogo(settings.logoUrl);
+  weatherLastFetched = 0;
     toast('Settings saved!');
 }
 
@@ -6995,7 +7025,7 @@ function renderTransplantAlerts() {
     });
   });
   if (!ready.length) { el.innerHTML = ''; return; }
-  el.innerHTML = '<div style="background:var(--fw-warn-bg);border:1px solid var(--fw-gold);border-radius:var(--radius);padding:12px 16px;">'
+  el.innerHTML = '<div style="background:var(--fw-warn-bg);border:1px solid var(--fw-warn-line);border-radius:var(--radius);padding:12px 16px;">'
     + '<strong style="color:var(--fw-warn);font-size:var(--fs-base);">Transplant Alerts</strong>'
     + ready.map(({ batch, line, idx, crop }) =>
       '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:var(--fs-sm);">'
@@ -7781,7 +7811,7 @@ function renderDashTasksTab() {
   const upEl = document.getElementById('dash-tasks-upcoming');
   if (!todayEl) return;
   // Show weather mini on tasks tab
-  if (settings.weatherKey) renderWeatherWidget().catch(()=>{});
+  if (fwWeatherReady()) renderWeatherWidget().catch(()=>{});
   const dueTasks = tasks.filter(t => isDueToday(t));
   if (!dueTasks.length) {
     todayEl.innerHTML = '<div class="card" style="padding:14px 18px;color:var(--text-light);font-size:var(--fs-base);">No tasks due today. Enjoy the day!</div>';
@@ -8330,7 +8360,7 @@ function renderSRView() {
     + (r.notes ? '<div style="background:var(--cream);border-radius:var(--radius);padding:14px;font-size:var(--fs-sm);line-height:1.8;white-space:pre-line;">'
       + '<strong style="display:block;margin-bottom:8px;color:var(--forest);">Mixing Instructions & Notes</strong>'
       + r.notes + '</div>' : '')
-    + '<div style="background:var(--fw-warn-bg);border:1px solid var(--fw-gold);border-radius:var(--radius);padding:10px 14px;font-size:var(--fs-sm);color:var(--fw-warn);margin-top:12px;">'
+    + '<div style="background:var(--fw-warn-bg);border:1px solid var(--fw-warn-line);border-radius:var(--radius);padding:10px 14px;font-size:var(--fs-sm);color:var(--fw-warn);margin-top:12px;">'
     + '<strong>PHI:</strong> ' + (r.phi||3) + ' days until harvest after application. '
     + '<strong>Best practice:</strong> Spray early morning or after 4PM.</div>';
 }
@@ -8803,7 +8833,7 @@ function getSprayRecommendation(temp, humidity) {
       icon: 'X',
       title: 'Avoid Spraying',
       detail: temp > 30
-        ? 'Temperature above 30C – spray may burn foliage or evaporate too fast.'
+        ? 'Temperature above ' + fwTemp(30) + ' – spray may burn foliage or evaporate too fast.'
         : 'Humidity below 35% – spray dries before absorption. Wait for better conditions.',
       bg: 'var(--fw-bad-bg)',
       color: 'var(--fw-bad)'
@@ -8827,7 +8857,7 @@ function getSprayRecommendation(temp, humidity) {
     level: 'good',
     icon: '&#10003;',
     title: 'Good to Spray',
-    detail: 'Temp ' + Math.round(temp) + 'C, humidity ' + Math.round(humidity) + '% – ideal greenhouse spray conditions.',
+    detail: 'Temp ' + fwTemp(temp) + ', humidity ' + Math.round(humidity) + '% – good spraying conditions.',
     bg: 'var(--fw-ok-bg)',
     color: 'var(--fw-ok)'
   };
@@ -8924,80 +8954,329 @@ function buildWeatherParticles(type) {
   return html;
 }
 
+// ----- Units (never assume one country) -----
+var FW_F_COUNTRIES = ['US','LR','MM','BS','KY','PW','FM','MH'];
+function fwTempUnit() {
+  if (settings.tempUnit === 'C' || settings.tempUnit === 'F') return settings.tempUnit;
+  var cc = (settings.weatherCountry || settings.addressCountry || '').toUpperCase();
+  if (!cc) { var m = String(navigator.language || '').match(/-([A-Za-z]{2})$/); cc = m ? m[1].toUpperCase() : ''; }
+  return FW_F_COUNTRIES.indexOf(cc) >= 0 ? 'F' : 'C';
+}
+// Temperatures are kept in Celsius inside the app and shown in the farm's unit.
+function fwTemp(c, plain) {
+  var u = fwTempUnit(), v = u === 'F' ? c * 9 / 5 + 32 : c;
+  return Math.round(v) + '\u00B0' + u;
+}
+
+// ----- Where the weather comes from -----
+function fwWeatherKey() { return String(settings.weatherKey || '').trim() || FW_CONFIG.openWeatherKey || ''; }
+function fwHasCoords(o) { return o && typeof o.lat === 'number' && typeof o.lng === 'number' && !isNaN(o.lat) && !isNaN(o.lng); }
+function fwWeatherReady() {
+  return fwHasCoords({ lat: settings.weatherLat, lng: settings.weatherLng }) || !!String(settings.weatherLocation || '').trim();
+}
+var _fwGeoCache = {};
+async function fwGeocodeName(name) {
+  name = String(name || '').trim();
+  if (!name) return null;
+  if (_fwGeoCache[name]) return _fwGeoCache[name];
+  var lang = String(navigator.language || 'en').slice(0, 2);
+  var res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=' + lang + '&name=' + encodeURIComponent(name.split(',')[0].trim()));
+  var j = res.ok ? await res.json() : null;
+  var r = j && j.results && j.results[0];
+  if (!r) return null;
+  _fwGeoCache[name] = { lat: r.latitude, lng: r.longitude, country: r.country_code || '' };
+  return _fwGeoCache[name];
+}
+async function fwResolveCoords() {
+  var c = { lat: settings.weatherLat, lng: settings.weatherLng };
+  if (fwHasCoords(c)) return c;
+  try { return await fwGeocodeName(settings.weatherLocation); } catch (e) { return null; }
+}
+
+async function fwFetchOpenWeather(key, coords, location) {
+  var where = coords ? 'lat=' + coords.lat + '&lon=' + coords.lng : 'q=' + encodeURIComponent(location);
+  var base = 'https://api.openweathermap.org/data/2.5/';
+  var rs = await Promise.all([
+    fetch(base + 'weather?' + where + '&appid=' + encodeURIComponent(key) + '&units=metric'),
+    fetch(base + 'forecast?' + where + '&appid=' + encodeURIComponent(key) + '&units=metric&cnt=8')
+  ]);
+  if (!rs[0].ok) {
+    var err = {}; try { err = await rs[0].json(); } catch (e) {}
+    throw new Error(err.message || 'OpenWeather error ' + rs[0].status);
+  }
+  var current = await rs[0].json();
+  var forecast = rs[1].ok ? await rs[1].json() : null;
+  return { current: current, forecast: forecast, source: 'openweather', sourceNote: 'OpenWeather' };
+}
+
+// Open-Meteo codes -> the icon codes the weather card already understands
+var FW_WMO = {
+  0:['01','clear sky'], 1:['02','mainly clear'], 2:['03','partly cloudy'], 3:['04','overcast'],
+  45:['50','fog'], 48:['50','freezing fog'], 51:['09','light drizzle'], 53:['09','drizzle'], 55:['09','heavy drizzle'],
+  56:['09','freezing drizzle'], 57:['09','freezing drizzle'], 61:['10','light rain'], 63:['10','rain'], 65:['10','heavy rain'],
+  66:['10','freezing rain'], 67:['10','freezing rain'], 71:['13','light snow'], 73:['13','snow'], 75:['13','heavy snow'],
+  77:['13','snow grains'], 80:['09','light showers'], 81:['09','showers'], 82:['09','heavy showers'],
+  85:['13','snow showers'], 86:['13','snow showers'], 95:['11','thunderstorm'], 96:['11','thunderstorm with hail'], 99:['11','thunderstorm with hail']
+};
+function fwWmo(code, isDay) { var w = FW_WMO[code] || ['03', 'cloudy']; return { icon: w[0] + (isDay === 0 ? 'n' : 'd'), description: w[1] }; }
+
+async function fwFetchOpenMeteo(coords) {
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + coords.lat + '&longitude=' + coords.lng
+    + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day'
+    + '&hourly=temperature_2m,relative_humidity_2m,weather_code,is_day&forecast_days=2&timezone=auto&timeformat=unixtime';
+  var res = await fetch(url);
+  if (!res.ok) throw new Error('Open-Meteo error ' + res.status);
+  var j = await res.json();
+  var cur = j.current || {};
+  var w = fwWmo(cur.weather_code, cur.is_day);
+  var current = { main: { temp: cur.temperature_2m, humidity: Math.round(cur.relative_humidity_2m), feels_like: cur.apparent_temperature }, weather: [w] };
+  var list = [], h = j.hourly || {}, now = Date.now() / 1000;
+  (h.time || []).forEach(function (t, i) {
+    if (t > now && list.length < 24) list.push({ dt: t, main: { temp: h.temperature_2m[i], humidity: Math.round(h.relative_humidity_2m[i]) } });
+  });
+  list = list.filter(function (x, i) { return i % 3 === 0; }).slice(0, 8);
+  return { current: current, forecast: { list: list }, timezone: j.timezone || '', source: 'open-meteo', sourceNote: 'Weather by Open-Meteo' };
+}
+
 async function fetchWeather(force) {
-  const key = settings.weatherKey;
-  const location = settings.weatherLocation || '';
-  if (!key || !location) return null;
-  const now = Date.now();
-  if (!force && weatherData && (now - weatherLastFetched) < WEATHER_CACHE_MS) {
-    return weatherData;
+  if (!fwWeatherReady()) return null;
+  var now = Date.now();
+  if (!force && weatherData && !weatherData.error && (now - weatherLastFetched) < WEATHER_CACHE_MS) return weatherData;
+  var coords = await fwResolveCoords();
+  var key = fwWeatherKey(), data = null, owError = '';
+  if (key) {
+    try { data = await fwFetchOpenWeather(key, coords, settings.weatherLocation); }
+    catch (e) { owError = e.message; console.warn('OpenWeather failed, using Open-Meteo:', e.message); }
   }
-  try {
-    const [currentRes, forecastRes] = await Promise.all([
-      fetch('https://api.openweathermap.org/data/2.5/weather?q=' + encodeURIComponent(location) + '&appid=' + key + '&units=metric'),
-      fetch('https://api.openweathermap.org/data/2.5/forecast?q=' + encodeURIComponent(location) + '&appid=' + key + '&units=metric&cnt=8')
-    ]);
-    if (!currentRes.ok) {
-      const err = await currentRes.json();
-      throw new Error(err.message || 'API error ' + currentRes.status);
-    }
-    const current = await currentRes.json();
-    const forecast = forecastRes.ok ? await forecastRes.json() : null;
-    weatherData = { current, forecast, fetchedAt: new Date() };
-    weatherLastFetched = now;
-    return weatherData;
-  } catch(e) {
-    console.error('Weather fetch error:', e);
-    return { error: e.message };
+  if (!data && coords) {
+    try { data = await fwFetchOpenMeteo(coords); }
+    catch (e) { return { error: e.message }; }
   }
+  if (!data) return { error: owError || 'We could not find that place. Pick the farm location from the list in Settings.' };
+  data.fetchedAt = new Date();
+  data.owError = owError;
+  weatherData = data;
+  weatherLastFetched = now;
+  return weatherData;
 }
 
 async function renderWeatherWidget() {
-  const widget = document.getElementById('weather-widget');
-  const errorDiv = document.getElementById('weather-error');
+  var widget = document.getElementById('weather-widget');
+  var errorDiv = document.getElementById('weather-error');
   if (!widget || !errorDiv) return;
-  // Try DOM if settings not yet saved
-  const effectiveKey = settings.weatherKey || document.getElementById('set-weather-key')?.value?.trim();
-  const effectiveLoc = settings.weatherLocation || document.getElementById('set-weather-location')?.value?.trim() || '';
-  if (!effectiveKey) {
+  if (!fwWeatherReady()) {
     widget.style.display = 'none';
     errorDiv.style.display = 'block';
     return;
   }
-  // Temporarily set for fetch
-  const _origKey = settings.weatherKey;
-  const _origLoc = settings.weatherLocation;
-  settings.weatherKey = effectiveKey;
-  settings.weatherLocation = effectiveLoc;
-  const data = await fetchWeather(false);
+  var data = await fetchWeather(false);
   if (!data || data.error) {
     widget.style.display = 'none';
     errorDiv.style.display = 'block';
-    errorDiv.innerHTML = 'Weather error: ' + (data?.error || 'Unknown') + ' – Check your API key in Settings.';
+    errorDiv.innerHTML = 'Weather is not available right now (' + fwEsc(data && data.error || 'unknown problem') + '). <button type="button" class="fw-link" onclick="showPage(\'settings\')">Check the farm location in Settings</button>';
     return;
   }
   widget.style.display = 'block';
   errorDiv.style.display = 'none';
-  const c = data.current;
-  const temp = c.main.temp;
-  const humidity = c.main.humidity;
-  const feelsLike = c.main.feels_like;
-  const desc = c.weather[0]?.description || '';
-  const iconCode = c.weather[0]?.icon || '';
-  const rec = getSprayRecommendation(temp, humidity);
-
-  // Update the ops tab weather widget with new animated card
+  var c = data.current;
+  var temp = c.main.temp, humidity = c.main.humidity, feelsLike = c.main.feels_like;
+  var desc = (c.weather[0] && c.weather[0].description) || '';
+  var iconCode = (c.weather[0] && c.weather[0].icon) || '';
+  var rec = getSprayRecommendation(temp, humidity);
   updateFullWeatherWidget('wfo', 'weather-widget', temp, humidity, feelsLike, desc, iconCode, rec, data.forecast);
-
-  // Auto-fill spray log weather field if open
-  const sprayWeatherEl = document.getElementById('spray-weather');
-  if (sprayWeatherEl && !sprayWeatherEl.value) {
-    sprayWeatherEl.value = Math.round(temp) + 'C, ' + humidity + '% humidity, ' + desc;
-  }
-  // Update weather widgets on all three tabs
+  var sprayWeatherEl = document.getElementById('spray-weather');
+  if (sprayWeatherEl && !sprayWeatherEl.value) sprayWeatherEl.value = fwTemp(temp, true) + ', ' + humidity + '% humidity, ' + desc;
   updateFullWeatherWidget('wfa', 'weather-widget-accounts', temp, humidity, feelsLike, desc, iconCode, rec, data.forecast);
   updateFullWeatherWidget('wft', 'weather-widget-tasks', temp, humidity, feelsLike, desc, iconCode, rec, data.forecast);
 }
+
+// ----- Address search (Settings): Google Places worldwide, Open-Meteo place names as backup -----
+var _fwLoc = { weather: { lat: null, lng: null, country: '' }, address: { lat: null, lng: null, country: '' } };
+var _fwGoogle = { state: FW_CONFIG.googleMapsKey ? 'idle' : 'off', waiters: [], token: null };
+window.gm_authFailure = function () { _fwGoogle.state = 'failed'; console.warn('Google Maps key was refused; address search falls back.'); fwLocHints(); };
+function fwGoogleLoad() {
+  return new Promise(function (resolve) {
+    if (_fwGoogle.state === 'ready') return resolve(true);
+    if (_fwGoogle.state === 'off' || _fwGoogle.state === 'failed') return resolve(false);
+    _fwGoogle.waiters.push(resolve);
+    if (_fwGoogle.state === 'loading') return;
+    _fwGoogle.state = 'loading';
+    var done = function (ok) { _fwGoogle.state = ok ? 'ready' : 'failed'; var w = _fwGoogle.waiters; _fwGoogle.waiters = []; w.forEach(function (f) { f(ok); }); };
+    window.fwGoogleCb = function () {
+      google.maps.importLibrary('places').then(function () { done(true); }).catch(function () { done(false); });
+    };
+    var sc = document.createElement('script');
+    sc.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(FW_CONFIG.googleMapsKey) + '&loading=async&callback=fwGoogleCb';
+    sc.async = true;
+    sc.onerror = function () { done(false); };
+    document.head.appendChild(sc);
+    setTimeout(function () { if (_fwGoogle.state === 'loading') done(false); }, 8000);
+  });
+}
+async function fwGoogleSuggest(q) {
+  var lib = await google.maps.importLibrary('places');
+  if (!_fwGoogle.token) _fwGoogle.token = new lib.AutocompleteSessionToken();
+  var r = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: q, sessionToken: _fwGoogle.token, language: navigator.language || 'en' });
+  return (r.suggestions || []).filter(function (s) { return s.placePrediction; }).map(function (s) {
+    var p = s.placePrediction;
+    return {
+      main: p.mainText ? p.mainText.toString() : p.text.toString(),
+      sub: p.secondaryText ? p.secondaryText.toString() : '',
+      pick: async function () {
+        var place = p.toPlace();
+        await place.fetchFields({ fields: ['formattedAddress', 'location', 'addressComponents'] });
+        _fwGoogle.token = null; // fetching the details ends the billing session
+        var cc = '';
+        (place.addressComponents || []).forEach(function (a) { if (a.types && a.types.indexOf('country') >= 0) cc = a.shortText || ''; });
+        return { precision: 'house', label: place.formattedAddress || p.text.toString(), lat: place.location ? place.location.lat() : null, lng: place.location ? place.location.lng() : null, country: cc };
+      }
+    };
+  });
+}
+// Free worldwide street-address search: Photon (komoot), built on OpenStreetMap. Made for search-as-you-type.
+function fwPhotonPrecision(t) { return t === 'house' ? 'house' : t === 'street' ? 'street' : 'area'; }
+async function fwAddressSuggest(q) {
+  var lg = String(navigator.language || '').slice(0, 2).toLowerCase();
+  var res = await fetch('https://photon.komoot.io/api/?limit=6' + (['en', 'de', 'fr'].indexOf(lg) >= 0 ? '&lang=' + lg : '') + '&q=' + encodeURIComponent(q));
+  if (!res.ok) throw new Error('Address search error ' + res.status);
+  var j = await res.json();
+  return (j.features || []).filter(function (f) { return f.geometry && f.geometry.coordinates; }).map(function (f) {
+    var pr = f.properties || {}, c = f.geometry.coordinates;
+    var line1 = pr.street ? ((pr.housenumber ? pr.housenumber + ' ' : '') + pr.street) : (pr.name || '');
+    if (pr.name && pr.street && pr.name !== pr.street && pr.type !== 'house') line1 = pr.name + ', ' + line1;
+    var place = [pr.district || pr.locality, pr.city || pr.county, pr.state, pr.postcode, pr.country]
+      .filter(function (x, i, a) { return x && x !== line1 && a.indexOf(x) === i; });
+    return {
+      main: line1 || place.shift() || q, sub: place.join(', '),
+      pick: function () {
+        return Promise.resolve({ label: [line1].concat(place).filter(Boolean).join(', '), lat: c[1], lng: c[0],
+          country: String(pr.countrycode || '').toUpperCase(), precision: fwPhotonPrecision(pr.type) });
+      }
+    };
+  });
+}
+async function fwPlaceNameSuggest(q) {
+  var lang = String(navigator.language || 'en').slice(0, 2);
+  var res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&format=json&language=' + lang + '&name=' + encodeURIComponent(q.split(',')[0].trim()));
+  var j = res.ok ? await res.json() : {};
+  return (j.results || []).map(function (r) {
+    var sub = [r.admin1, r.country].filter(Boolean).join(', ');
+    return { main: r.name, sub: sub, pick: function () { return Promise.resolve({ label: r.name + (sub ? ', ' + sub : ''), lat: r.latitude, lng: r.longitude, country: r.country_code || '' }); } };
+  });
+}
+function fwAutocomplete(input, opts) {
+  if (!input || input._fwAc) return;
+  input._fwAc = true;
+  var list = document.createElement('ul');
+  list.className = 'fw-ac-list'; list.setAttribute('role', 'listbox'); list.style.display = 'none';
+  input.parentNode.appendChild(list);
+  input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-expanded', 'false');
+  var items = [], active = -1, timer = null, seq = 0;
+  function close() { list.style.display = 'none'; input.setAttribute('aria-expanded', 'false'); active = -1; }
+  function paint(foot) {
+    if (!items.length) { close(); return; }
+    list.innerHTML = items.map(function (it, i) {
+      return '<li role="option" data-i="' + i + '"' + (i === active ? ' class="on"' : '') + '>' + fwEsc(it.main) + (it.sub ? '<small>' + fwEsc(it.sub) + '</small>' : '') + '</li>';
+    }).join('') + (foot ? '<li class="fw-ac-foot" aria-hidden="true">' + foot + '</li>' : '');
+    list.style.display = 'block'; input.setAttribute('aria-expanded', 'true');
+  }
+  var lastFoot = '';
+  function choose(i) {
+    var it = items[i]; if (!it) return;
+    close();
+    it.pick().then(function (loc) { input.value = loc.label; opts.onPick(loc); })
+      .catch(function (e) { console.warn('Address lookup failed', e); });
+  }
+  input.addEventListener('input', function () {
+    opts.onType();
+    clearTimeout(timer);
+    var q = input.value.trim(), my = ++seq;
+    if (q.length < 3) { items = []; close(); return; }
+    timer = setTimeout(async function () {
+      var found = [], foot = '';
+      try {
+        if (await fwGoogleLoad()) { found = await fwGoogleSuggest(q); foot = 'Powered by Google'; }
+      } catch (e) { console.warn('Google address search failed', e); }
+      if (!found.length) {
+        try { found = await fwAddressSuggest(q); foot = 'Addresses &copy; OpenStreetMap contributors'; }
+        catch (e) { console.warn('Free address search failed', e); }
+      }
+      if (!found.length && opts.placeNames) {
+        try { found = await fwPlaceNameSuggest(q); foot = 'Places from Open-Meteo'; } catch (e) {}
+      }
+      if (my !== seq) return;
+      items = found; active = -1; lastFoot = foot; paint(foot);
+    }, 300);
+  });
+  input.addEventListener('keydown', function (e) {
+    if (list.style.display === 'none') return;
+    if (e.key === 'ArrowDown') { active = Math.min(items.length - 1, active + 1); paint(lastFoot); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { active = Math.max(0, active - 1); paint(lastFoot); e.preventDefault(); }
+    else if (e.key === 'Enter' && active >= 0) { choose(active); e.preventDefault(); }
+    else if (e.key === 'Escape') close();
+  });
+  list.addEventListener('mousedown', function (e) {
+    var li = e.target.closest ? e.target.closest('li[data-i]') : null;
+    if (li) { e.preventDefault(); choose(parseInt(li.getAttribute('data-i'), 10)); }
+  });
+  input.addEventListener('blur', function () { setTimeout(close, 150); });
+}
+function fwFmtCoord(o) { return o.lat.toFixed(4) + ', ' + o.lng.toFixed(4); }
+var FW_PRECISION = { house: 'Matched to the exact address.', street: 'Matched to the road, not the exact gate.', area: 'Matched to the town or area only.' };
+function fwLocHints() {
+  var ah = document.getElementById('set-address-hint'), wh = document.getElementById('set-weather-hint');
+  var a = _fwLoc.address, w = _fwLoc.weather;
+  if (ah) ah.textContent = fwHasCoords(a) ? (FW_PRECISION[a.precision] || 'Address found on the map.') : 'Pick your address from the list to fill it in.';
+  if (wh) wh.textContent = fwHasCoords(w) ? 'Forecast is set for ' + fwFmtCoord(w) + '.' + (w.precision && w.precision !== 'house' ? ' ' + FW_PRECISION[w.precision] + ' Close enough for weather; for the exact spot, tap "Use where I am now" at the farm.' : '')
+    : 'Pick the farm from the list so the forecast is for the right place.';
+}
+function fwLocLoadFromSettings() {
+  _fwLoc.weather = { lat: settings.weatherLat, lng: settings.weatherLng, country: settings.weatherCountry || '', precision: settings.weatherPrecision || '' };
+  _fwLoc.address = { lat: settings.addressLat, lng: settings.addressLng, country: settings.addressCountry || '', precision: settings.addressPrecision || '' };
+  var tu = document.getElementById('set-temp-unit'); if (tu) tu.value = fwTempUnit();
+  fwLocHints();
+}
+function fwSetWeatherLoc(loc) {
+  _fwLoc.weather = { lat: loc.lat, lng: loc.lng, country: loc.country || '', precision: loc.precision || '' };
+  var tu = document.getElementById('set-temp-unit');
+  if (tu && !settings.tempUnit && loc.country) tu.value = FW_F_COUNTRIES.indexOf(loc.country.toUpperCase()) >= 0 ? 'F' : 'C';
+  fwLocHints();
+}
+function fwLocFromAddress() {
+  var a = document.getElementById('set-address'), w = document.getElementById('set-weather-location');
+  if (!a || !w || !a.value.trim()) { toast('Add the company address first.'); return; }
+  w.value = a.value.trim();
+  if (fwHasCoords(_fwLoc.address)) fwSetWeatherLoc(_fwLoc.address);
+  else { _fwLoc.weather = { lat: null, lng: null, country: '' }; fwLocHints(); }
+}
+function fwLocFromDevice() {
+  if (!navigator.geolocation) { toast('This device cannot share its location.'); return; }
+  navigator.geolocation.getCurrentPosition(function (p) {
+    var loc = { lat: p.coords.latitude, lng: p.coords.longitude, country: (_fwLoc.address.country || ''), precision: 'house' };
+    var w = document.getElementById('set-weather-location');
+    if (w) w.value = 'Farm (' + fwFmtCoord(loc) + ')';
+    fwSetWeatherLoc(loc);
+  }, function () { toast('Location was not shared. You can type the address instead.'); }, { enableHighAccuracy: true, timeout: 10000 });
+}
+function fwInitAddressSearch() {
+  fwAutocomplete(document.getElementById('set-address'), {
+    placeNames: true,
+    onType: function () { _fwLoc.address = { lat: null, lng: null, country: '' }; fwLocHints(); },
+    onPick: function (loc) {
+      _fwLoc.address = { lat: loc.lat, lng: loc.lng, country: loc.country || '', precision: loc.precision || '' };
+      var w = document.getElementById('set-weather-location');
+      if (w && !w.value.trim() && fwHasCoords(loc)) { w.value = loc.label; fwSetWeatherLoc(loc); }
+      fwLocHints();
+    }
+  });
+  fwAutocomplete(document.getElementById('set-weather-location'), {
+    placeNames: true,
+    onType: function () { _fwLoc.weather = { lat: null, lng: null, country: '' }; fwLocHints(); },
+    onPick: fwSetWeatherLoc
+  });
+  fwLocHints();
+}
+fwInitAddressSearch();
 
 function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike, desc, iconCode, rec, forecast) {
   var container = document.getElementById(containerId);
@@ -9022,10 +9301,10 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
       var ampm = fHour >= 12 ? 'pm' : 'am';
       var h12 = fHour % 12 || 12;
       var fRec = getSprayRecommendation(f.main.temp, f.main.humidity);
-      var dotColor = fRec.level === 'good' ? '#5dde8a' : fRec.level === 'caution' ? 'var(--fw-gold)' : 'var(--fw-bad)';
+      var dotColor = fRec.level === 'good' ? '#5dde8a' : fRec.level === 'caution' ? 'var(--fw-warn-line)' : 'var(--fw-bad)';
       return '<div class="forecast-item">'
         + '<div class="f-time">' + h12 + ampm + '</div>'
-        + '<div class="f-temp">' + Math.round(f.main.temp) + 'C</div>'
+        + '<div class="f-temp">' + fwTemp(f.main.temp) + '</div>'
         + '<div class="f-hum">' + f.main.humidity + '%</div>'
         + '<div class="f-dot" style="background:' + dotColor + ';"></div>'
         + '</div>';
@@ -9033,7 +9312,7 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
   }
 
   var conditionWord = desc.charAt(0).toUpperCase() + desc.slice(1);
-  var locationText = settings.weatherLocation || '';
+  var locationText = fwEsc(settings.weatherLocation || '') + (weatherData && weatherData.sourceNote ? ' &middot; ' + weatherData.sourceNote : '');
 
   container.innerHTML = '<div class="weather-card" style="background:' + theme.gradient + ';">'
     + particles
@@ -9043,9 +9322,9 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
     + '<div style="display:flex;align-items:flex-start;gap:14px;">'
     + '<div style="font-size:3rem;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.2));">' + icon + '</div>'
     + '<div>'
-    + '<div class="w-temp">' + Math.round(temp) + '&deg;C</div>'
+    + '<div class="w-temp">' + fwTemp(temp) + '</div>'
     + '<div class="w-desc">' + conditionWord + '</div>'
-    + '<div class="w-meta">Feels ' + Math.round(feelsLike) + '&deg;C &bull; ' + humidity + '% humidity</div>'
+    + '<div class="w-meta">Feels ' + fwTemp(feelsLike) + ' &bull; ' + humidity + '% humidity</div>'
     + '<div class="w-location">' + locationText + '</div>'
     + '</div></div>'
     // Right: spray badge
@@ -9059,28 +9338,37 @@ function updateFullWeatherWidget(prefix, containerId, temp, humidity, feelsLike,
     + '</div></div>';
 }
 
+function fwUseTz(tz, btn) {
+  var s = document.getElementById('set-timezone'); if (!s) return;
+  if (![].some.call(s.options, function (o) { return o.value === tz; })) { var o = document.createElement('option'); o.value = tz; o.textContent = tz.replace(/_/g, ' '); s.insertBefore(o, s.firstChild); }
+  s.value = tz;
+  if (btn && btn.parentNode) btn.parentNode.textContent = 'Time zone changed. Save settings to keep it.';
+}
 async function testWeatherAPI() {
-  const key = document.getElementById('set-weather-key')?.value?.trim();
-  const loc = document.getElementById('set-weather-location')?.value?.trim() || '';
-  const resultEl = document.getElementById('weather-test-result');
+  var resultEl = document.getElementById('weather-test-result');
   if (!resultEl) return;
-  if (!key) { resultEl.style.display='block'; resultEl.style.background='var(--fw-bad-bg)'; resultEl.style.color='var(--fw-bad)'; resultEl.textContent='Please enter an API key first.'; return; }
-  resultEl.style.display='block'; resultEl.style.background='var(--cream)'; resultEl.style.color='var(--text-mid)'; resultEl.textContent='Testing...';
-  try {
-    const res = await fetch('https://api.openweathermap.org/data/2.5/weather?q=' + encodeURIComponent(loc) + '&appid=' + key + '&units=metric');
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || 'Error ' + res.status);
-    // Update settings in memory immediately so widget works without saving
-    settings.weatherKey = key;
-    settings.weatherLocation = loc;
-    weatherLastFetched = 0; // Force refresh
-    resultEl.style.background='var(--fw-ok-bg)'; resultEl.style.color='var(--fw-ok)';
-    resultEl.textContent = 'Connected! ' + loc + ': ' + Math.round(data.main.temp) + 'C, ' + data.main.humidity + '% humidity, ' + (data.weather[0]?.description||'');
-    resultEl.innerHTML += '<br><small>Save Settings to make permanent. Go to <strong>Operations tab</strong> on dashboard to see the weather widget.</small>';
-  } catch(e) {
-    resultEl.style.background='var(--fw-bad-bg)'; resultEl.style.color='var(--fw-bad)';
-    resultEl.textContent = 'Error: ' + e.message + '. Check your API key and location.';
+  // Use what is on the form now, so it can be checked before saving
+  settings.weatherKey = (document.getElementById('set-weather-key') || {}).value ? document.getElementById('set-weather-key').value.trim() : '';
+  settings.weatherLocation = ((document.getElementById('set-weather-location') || {}).value || '').trim();
+  settings.weatherLat = _fwLoc.weather.lat; settings.weatherLng = _fwLoc.weather.lng; settings.weatherCountry = _fwLoc.weather.country;
+  var tu = document.getElementById('set-temp-unit'); if (tu) settings.tempUnit = tu.value;
+  resultEl.style.display = 'block';
+  if (!fwWeatherReady()) { resultEl.style.background = 'var(--fw-bad-bg)'; resultEl.style.color = 'var(--fw-bad)'; resultEl.textContent = 'Add the farm location first.'; return; }
+  resultEl.style.background = 'var(--cream)'; resultEl.style.color = 'var(--text-mid)'; resultEl.textContent = 'Checking...';
+  var d = await fetchWeather(true);
+  if (!d || d.error) {
+    resultEl.style.background = 'var(--fw-bad-bg)'; resultEl.style.color = 'var(--fw-bad)';
+    resultEl.textContent = 'Could not get the weather: ' + (d && d.error || 'unknown problem') + '.';
+    return;
   }
+  var c = d.current;
+  resultEl.style.background = 'var(--fw-ok-bg)'; resultEl.style.color = 'var(--fw-ok)';
+  var html = '<strong>Working.</strong> ' + fwTemp(c.main.temp) + ', ' + c.main.humidity + '% humidity, ' + fwEsc((c.weather[0] && c.weather[0].description) || '') + '. Source: ' + (d.source === 'openweather' ? 'OpenWeather' : 'Open-Meteo (free)') + '.';
+  if (d.owError) html += '<br><small>OpenWeather key not working yet (' + fwEsc(d.owError) + '), so the free service is being used. New OpenWeather keys can take a few hours to switch on.</small>';
+  var tzSel = document.getElementById('set-timezone');
+  if (d.timezone && tzSel && tzSel.value !== d.timezone && /^[A-Za-z0-9_\/+-]+$/.test(d.timezone)) html += '<br><small>This place is in the ' + d.timezone.replace(/_/g, ' ') + ' time zone. <button type="button" class="fw-link" onclick="fwUseTz(\'' + d.timezone + '\', this)">Use it</button></small>';
+  html += '<br><small>Save Settings to keep these changes.</small>';
+  resultEl.innerHTML = html;
 }
 
 // Auto-fill weather when spray modal opens
@@ -9092,7 +9380,7 @@ function openSprayModal() {
     setTimeout(() => {
       const el = document.getElementById('spray-weather');
       if (el && !el.value) {
-        el.value = Math.round(c.main.temp) + 'C, ' + c.main.humidity + '% humidity, ' + (c.weather[0]?.description || '');
+        el.value = fwTemp(c.main.temp, true) + ', ' + c.main.humidity + '% humidity, ' + (c.weather[0]?.description || '');
       }
     }, 100);
   }
@@ -10248,7 +10536,7 @@ function showImportPreview() {
     var hasPrice = (d.total || 0) > 0;
 
     var isDupe = r.isDuplicate;
-    return '<div style="background:' + (isDupe ? 'var(--fw-surface-2)' : 'white') + ';border:1px solid ' + (isDupe ? 'var(--fw-gold)' : 'var(--cream-dark)') + ';border-radius:var(--radius);padding:14px;' + (isDupe ? 'opacity:0.8;' : '') + '">'
+    return '<div style="background:' + (isDupe ? 'var(--fw-surface-2)' : 'white') + ';border:1px solid ' + (isDupe ? 'var(--fw-warn-line)' : 'var(--cream-dark)') + ';border-radius:var(--radius);padding:14px;' + (isDupe ? 'opacity:0.8;' : '') + '">'
       + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;flex-wrap:wrap;">'
       + '<div>'
       + '<div style="font-weight:700;color:var(--forest);font-size:var(--fs-md);">' + (d.invoiceNumber || 'Unknown #') + (isDupe ? ' <span style="font-size:var(--fs-xs);background:var(--fw-gold);color:var(--fw-warn);padding:2px 7px;border-radius:10px;font-weight:700;">ALREADY EXISTS</span>' : '') + '</div>'
@@ -10591,7 +10879,7 @@ function initVisitorSigPad() {
   visitorSigCanvas = canvas;
   visitorSigCtx = canvas.getContext('2d');
   visitorSigCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
-  visitorSigCtx.strokeStyle = '#1a3a2a';
+  visitorSigCtx.strokeStyle = '#221d19';
   visitorSigCtx.lineWidth = 2;
   visitorSigCtx.lineCap = 'round';
   visitorSigCtx.lineJoin = 'round';
@@ -10755,7 +11043,7 @@ function renderTodayVisitors(visitors) {
     // Robust signedOut check - only true if signedOutAt is a non-empty string
     var signedOut = v.signedOutAt && typeof v.signedOutAt === 'string' && v.signedOutAt.length > 0;
     var statusBg = signedOut ? 'var(--fw-ok-bg)' : 'var(--fw-warn-bg)';
-    var statusBorder = signedOut ? 'var(--fw-ok-strong)' : 'var(--fw-gold)';
+    var statusBorder = signedOut ? 'var(--fw-ok-strong)' : 'var(--fw-warn-line)';
     var statusText = signedOut ? 'Signed out' : 'On site';
     var statusColor = signedOut ? 'var(--fw-ok-strong)' : 'var(--fw-warn)';
     var bioOk = v.biosecurity;
@@ -13495,7 +13783,7 @@ function showImportPreview(){
   var html='';
   Object.keys(IP_STATE.newBuyers).forEach(function(k){
     var n=IP_STATE.newBuyers[k], cnt=items.filter(function(i){return i.nbKey===k;}).length;
-    html+='<div style="background:var(--fw-warn-bg);border:1px solid var(--fw-gold);border-radius:var(--radius);padding:14px;">'
+    html+='<div style="background:var(--fw-warn-bg);border:1px solid var(--fw-warn-line);border-radius:var(--radius);padding:14px;">'
       +'<div style="font-weight:700;color:var(--fw-warn);margin-bottom:2px;">New buyer detected</div>'
       +'<div style="font-size:var(--fs-sm);color:var(--text-mid);margin-bottom:10px;">This buyer is not in your buyer list yet ('+cnt+' invoice'+(cnt!==1?'s':'')+'). Details below came from the invoice, so please check them.</div>'
       +'<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:8px;"><div><label style="font-size:var(--fs-xs);">Company name</label><input value="'+fwEsc(n.name)+'" oninput="ipNbSet(\''+k+'\',\'name\',this.value)"></div>'
@@ -13512,7 +13800,7 @@ function showImportPreview(){
     var d=it.data, mb=it.buyerId?buyers.find(function(b){return b.id===it.buyerId;}):null, nb=IP_STATE.newBuyers[it.nbKey];
     var who=mb?fwEsc(mb.name)+' <span style="color:var(--green-pay);">matched</span>':(nb?fwEsc(nb.name)+' <span style="color:var(--fw-warn);">new buyer</span>':fwEsc(d.buyerName||'?'));
     var skipped=!ipImportable(it);
-    html+='<div style="background:'+(it.dupe?'var(--fw-surface-2)':'white')+';border:1px solid '+(it.dupe?'var(--fw-gold)':'var(--cream-dark)')+';border-radius:var(--radius);padding:14px;'+(skipped?'opacity:0.65;':'')+'">'
+    html+='<div style="background:'+(it.dupe?'var(--fw-surface-2)':'white')+';border:1px solid '+(it.dupe?'var(--fw-warn-line)':'var(--cream-dark)')+';border-radius:var(--radius);padding:14px;'+(skipped?'opacity:0.65;':'')+'">'
       +'<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><div><div style="font-weight:700;color:var(--forest);">'+fwEsc(d.invoiceNumber||'No number')+(it.dupe?' <span style="font-size:var(--fs-xs);background:var(--fw-gold);color:var(--fw-warn);padding:2px 7px;border-radius:10px;">'+(it.dupeInFile?'DUPLICATE IN THIS BATCH':'ALREADY EXISTS')+'</span>':'')+'</div>'
       +'<div style="font-size:var(--fs-sm);color:var(--text-mid);margin-top:2px;">'+who+' | '+fwEsc(d.date||'no date')+'</div></div>'
       +'<div style="text-align:right;"><div style="font-weight:700;color:var(--forest);">'+d.total.toFixed(2)+'</div>'
@@ -14011,14 +14299,14 @@ function renderDashboard() {
     salesEl.style.display = '';
     salesEl.innerHTML = '<div class="fw-card-head"><h2>Sales, last 30 days</h2><button type="button" class="fw-link" onclick="showPage(\'sales\')">View sales report</button></div><div style="padding:12px 16px 14px">'
       + '<div><span style="font-size:var(--fs-xl);font-weight:700">' + fwMoney(tot) + '</span> ' + (change === null ? '' : '<span style="font-size:var(--fs-sm);font-weight:600;color:' + (change >= 0 ? 'var(--fw-ok-strong)' : 'var(--fw-bad)') + '">' + (change >= 0 ? 'Up ' : 'Down ') + Math.abs(change) + '% on the 30 days before</span>') + '</div>'
-      + '<svg viewBox="0 0 600 150" preserveAspectRatio="none" width="100%" height="140" role="img" aria-label="Daily sales for the last 30 days" style="display:block;margin-top:8px"><path d="M0 50H600M0 100H600" stroke="#eef0ed" vector-effect="non-scaling-stroke"></path><path d="M' + pts.join('L') + 'L600 150L0 150Z" fill="#ddf3e4"></path><path d="M' + pts.join('L') + '" fill="none" stroke="#2f6b47" stroke-width="2" vector-effect="non-scaling-stroke"></path></svg>'
+      + '<svg viewBox="0 0 600 150" preserveAspectRatio="none" width="100%" height="140" role="img" aria-label="Daily sales for the last 30 days" style="display:block;margin-top:8px"><path d="M0 50H600M0 100H600" stroke="#eeeae5" vector-effect="non-scaling-stroke"></path><path d="M' + pts.join('L') + 'L600 150L0 150Z" fill="#dce8f1"></path><path d="M' + pts.join('L') + '" fill="none" stroke="#1e6390" stroke-width="2" vector-effect="non-scaling-stroke"></path></svg>'
       + '<div style="display:flex;justify-content:space-between" class="fw-muted"><span>' + fwShortDate(days[0]) + '</span><span>' + fwShortDate(days[15]) + '</span><span>Today</span></div></div>';
   } else salesEl.style.display = 'none';
 
   fwRenderTasks();
   fwRenderActivity(fin, ops);
   renderSidebar();
-  if (settings.weatherKey) renderWeatherWidget().catch(function(){});
+  if (fwWeatherReady()) renderWeatherWidget().catch(function(){});
   else { var we = document.getElementById('weather-error'); if (we) we.style.display = 'block'; }
 }
 function fwLocalDate(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }

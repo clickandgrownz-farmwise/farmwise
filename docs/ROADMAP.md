@@ -3,11 +3,12 @@
 Order is a suggestion; Chintan decides. "Now" items block selling to a second farm.
 
 ## Now (before any second farm)
-1. **Per-farm multi-tenancy and security rules.** Move data to `farms/{farmId}/...`, add `farmId` to each user, write Firestore rules so a user can only read/write their own farm and roles are enforced on the server (admin, manager, driver). Add a once-off migration for the existing test farm. Test with the Firebase emulator.
+1. **Per-farm separation and database rules.** Built 22 Dec 2026 (`firestore.rules`, set-up screen, tests). Still to do: let one person open several farms and switch between them, and remove the old top-level copies once Chintan has checked the move.
 2. **Signup flow.** Create account, create farm, choose country and time zone (a country with several zones asks which), set currency, tax name and rate, date format, weather location. Free to start.
 3. **Remove the farm-specific leftovers.** Spray reminder days, bays 1-4, starter crops, task and email templates; make them per-farm settings.
 4. **Demo data seed.** A script or a button for admins that loads made-up buyers, products, invoices, logs and one example recipe.
-5. **Fix or hide broken pieces.** `uploadDocument()` undefined `path`; remove the browser-side AI importers (or rebuild behind a backend); lock down the "bulk mark delivered" (unsigned) action.
+5. **Privacy policy and terms.** Needed before other farms join. A lawyer should check them.
+6. **Decide on the "bulk mark delivered" (unsigned) action**: keep, limit to admins, or remove.
 
 ## UI/UX redesign (priority)
 Chintan wants a premium, polished look and said the design work will happen in Claude Code. Questions to ask him first: a reference app he likes, keep or change the forest/cream/gold palette, redesign everything vs bug pass first. Mobile-first for the spray calculator and packing slips (used in the field). Keep one file unless he agrees otherwise.

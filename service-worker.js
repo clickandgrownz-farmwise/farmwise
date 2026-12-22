@@ -2,11 +2,13 @@
 // - The app page is fetched fresh when there is signal (so updates arrive), and the saved copy is used when there is not.
 // - Scripts, fonts and icons are served from the saved copy and refreshed in the background.
 // - Database and login traffic is never touched here.
-const CACHE = 'farmwise-v8';
-const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './favicon.svg', './favicon-32.png'];
+const CACHE = 'farmwise-v9';
+const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './favicon.svg', './favicon-32.png',
+  './vendor/fonts.css', './vendor/fonts/inter-latin-400-normal.woff2', './vendor/fonts/inter-latin-600-normal.woff2',
+  './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-firestore-compat.js', './vendor/chart.umd.js'];
 const SKIP_HOSTS = ['firestore.googleapis.com', 'identitytoolkit.googleapis.com', 'securetoken.googleapis.com', 'www.googleapis.com',
   'firebaseinstallations.googleapis.com', 'api.openweathermap.org', 'api.open-meteo.com', 'geocoding-api.open-meteo.com',
-  'photon.komoot.io', 'maps.googleapis.com', 'places.googleapis.com', 'maps.gstatic.com', 'accounts.google.com', 'gmail.googleapis.com', 'api.anthropic.com'];
+  'photon.komoot.io', 'maps.googleapis.com', 'places.googleapis.com', 'maps.gstatic.com', 'accounts.google.com', 'gmail.googleapis.com'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

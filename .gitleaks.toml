@@ -1,0 +1,8 @@
+# The Firebase web key is public by design: it only says which project to talk to. firestore.rules decides who gets in.
+[extend]
+useDefault = true
+[[allowlists]]
+description = "Public Firebase web key"
+condition = "AND"
+paths = ['''^index\.html$''']
+regexes = ['''AIzaSyCDEPnv[0-9A-Za-z_-]+''']

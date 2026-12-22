@@ -173,7 +173,7 @@ a { color: var(--blue); }
   .t-b { grid-template-columns: minmax(0, 1fr); }
   .asks li { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
   .proof, .feat, .story, .who, .faq { padding: var(--s8) 0; }
-  .nav-act .link { display: none; }
+  .nav-act .is-off { display: none; } .nav-act .link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s4); border-radius: var(--r-s); background: var(--sprout); font-weight: 600; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -234,3 +234,5 @@ a { color: var(--blue); }
 .m-tag span { display: block; white-space: nowrap; }
 @media (max-width: 44rem) { .m-shade { background: linear-gradient(to bottom, var(--shade-soft) 0%, var(--shade-0) 30%), linear-gradient(to top, var(--shade-l) 0%, var(--shade-soft) 55%, var(--shade-0) 80%); } }
 .is-off { opacity: .55; cursor: not-allowed; }
+.menu-login { display: none; }
+@media (max-width: 68rem) { .nav nav#mnav a.menu-login { display: block; font-weight: 600; color: var(--blue); } }

@@ -1,0 +1,15 @@
+{
+  "name": "farmwise-browser-libraries",
+  "version": "1.0.0",
+  "private": true,
+  "description": "List of the outside libraries index.html loads from CDNs, so GitHub can warn about known problems in them. Nothing is installed or built from this file. Keep the versions the same as in index.html; tests/libraries/check.js compares them.",
+  "dependencies": {
+    "chart.js": "4.4.1",
+    "firebase": "10.12.0",
+    "jspdf": "2.5.1",
+    "jspdf-autotable": "3.6.0",
+    "mammoth": "1.8.0",
+    "pdfjs-dist": "3.11.174",
+    "xlsx": "0.18.5"
+  }
+}

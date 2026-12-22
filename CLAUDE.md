@@ -20,6 +20,7 @@ manifest.json, icon-192.png, icon-512.png, favicon.svg, favicon-32.png, logo-mar
 templates/SOP-template.docx   Word template users download for SOP import
 docs/ROADMAP.md       decisions, backlog, known issues
 tests/firebase-stub.js   in-memory fake of firebase auth + firestore for browser tests
+tests/libraries/   list of the CDN libraries in index.html so GitHub Dependabot can warn about them. Change a version in index.html and package.json together, then run `node tests/libraries/check.js`
 ```
 Keep it a single `index.html` and no bundler unless Chintan asks. If you change cached files, bump the cache name in `service-worker.js`.
 

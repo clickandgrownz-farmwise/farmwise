@@ -3771,7 +3771,8 @@ async function loadSettings(){
 
 
 function applyLogoUrl() {
-  const url = document.getElementById('set-logo-url').value.trim();
+  // Quotes, spaces and brackets are encoded; codes already in the link (such as %20) are kept.
+  const url = encodeURI(document.getElementById('set-logo-url').value.trim()).replace(/%25/g, '%');
   if (!url) { toast('Please paste a logo URL first', true); return; }
   if (!/^https:\/\/[^\s"'<>]+$/i.test(url)) { toast('The logo link must start with https://', true); return; }
   settings.logoUrl = url;

@@ -23,6 +23,10 @@ let failed = 0; async function step(name, fn) { const t = Date.now(); try { awai
     const r = await page.evaluate(() => { let u; const o = window.open; window.open = (x) => { u = x; }; viewDoc(docs.find(d => d.name === 'good.pdf').id); window.open = o; return u; }); assert(/^blob:/.test(r), r);
   });
   await step('settings save', async () => { await page.evaluate(async () => { showPage('settings'); document.getElementById('set-company').value = 'Renamed Co'; document.getElementById('set-bank-acc').value = '99-9'; const b = [...document.querySelectorAll('#page-settings button')].find(b => /save/i.test(b.textContent) && /saveSettings/.test(b.getAttribute('onclick') || '')); if (b) b.click(); else await saveSettings(); }); await page.waitForTimeout(1200); assert.equal((await L.get(F('settings/company'))).company, 'Renamed Co'); assert.equal((await L.get(F('settings/finance'))).bankAcc, '99-9'); assert(!('bankAcc' in await L.get(F('settings/company')))); });
+  await step('logo link: only a web link is kept, and it cannot carry code', async () => {
+    const put = v => page.evaluate(async v => { document.getElementById('set-logo-url').value = v; applyLogoUrl(); await new Promise(r => setTimeout(r, 300)); return settings.logoUrl || ''; }, v);
+    assert.equal(await put('javascript:alert(1)'), ''); assert.equal(await put('https://example.com/a%20b.png'), 'https://example.com/a%20b.png'); assert(!/["<>]/.test(await put('https://example.com/"><img src=x>')));
+  });
   await step('demo data can be removed', async () => { await page.evaluate(async () => { const f = window.fwRemoveDemoData || window.fwClearDemoData; await f(); }); await page.waitForTimeout(500); assert.equal((await L.list(F('buyers'))).length, 0); assert.equal((await L.list(F('invoices'))).length, 0); });
   await step('no errors, nothing blocked', async () => assert.deepEqual([...new Set(page.problems)], []));
   await browser.close(); server.close(); console.log(failed ? failed + ' failed' : 'All file checks passed'); process.exit(failed ? 1 : 0);

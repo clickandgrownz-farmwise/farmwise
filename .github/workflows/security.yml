@@ -15,7 +15,7 @@ concurrency:
 jobs:
   app-and-database:
     name: Database lock and app checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -46,7 +46,7 @@ jobs:
         run: npm run app
   secrets:
     name: No passwords or keys in the code
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -61,7 +61,7 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git . --redact --no-banner
   code-scan:
     name: Code scan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read

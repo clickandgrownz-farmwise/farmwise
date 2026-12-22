@@ -15,11 +15,13 @@ The product started from a private farm dashboard. **No data, name, logo, addres
 ## Files
 ```
 index.html            the whole app (~13.6k lines: HTML, CSS, JS inline). This IS the source. No build step.
-service-worker.js     caching worker (cache name farmwise-v8). Network-first for html/js/json, stale-while-revalidate for the rest. Skips Firebase/Google hosts.
+service-worker.js     caching worker (cache name farmwise-v9). Network-first for html/js/json, stale-while-revalidate for the rest. Skips Firebase/Google hosts.
 manifest.json, icon-192.png, icon-512.png, favicon.svg, favicon-32.png, logo-mark.svg   branding
 templates/SOP-template.docx   Word template users download for SOP import
 docs/ROADMAP.md       decisions, backlog, known issues
-tests/firebase-stub.js   in-memory fake of firebase auth + firestore for browser tests
+firestore.rules       the database lock (farm separation and roles). firebase.json is only for local tests
+vendor/               copies of the libraries and fonts the app uses, with versions and checksums (see vendor/README.md)
+tests/                database rules tests, browser tests on local Firebase emulators, escaping check (see tests/README.md)
 ```
 Keep it a single `index.html` and no bundler unless Chintan asks. If you change cached files, bump the cache name in `service-worker.js`.
 
@@ -27,11 +29,12 @@ Keep it a single `index.html` and no bundler unless Chintan asks. If you change 
 `const BRAND = { product:"FarmWise", company:"Click & Grow", invoicePrefix:"INV" }` near the top of the script (search `const BRAND`). The product name is **tentative and must stay changeable from that one place** plus the favicon/logo files. Customers upload their own logo in Settings (shown in sidebar and documents only). Login footer: "(c) <year> Click & Grow. All rights reserved. FarmWise is a Click & Grow product."
 
 ## Stack
-Firebase compat SDK 10.12.0 via script tags (Firestore + Auth), Chart.js, jsPDF + autotable, SheetJS, PDF.js 3.11.174 (lazy, cdnjs), mammoth.js 1.8.0 (lazy, jsDelivr, for .docx). Fonts: Inter (Playfair Display only on printed documents). Palette "Soil and water" (tokens in the first `:root`): soil #2A231E top bar, irrigation blue #1E6390 for actions and links (kept in the older `--fw-forest` names), sprout #8CBF3F brand mark, stone #F4F2EF page, loam ink #221D19 text. Status colours stay green, amber and red.
+All libraries are served from `vendor/`, never a CDN: Firebase compat SDK 10.12.0 (Firestore + Auth), Chart.js, jsPDF + autotable, SheetJS (writing files only, never reading), PDF.js 3.11.174 (lazy, keep `isEvalSupported:false`), mammoth.js 1.13.1 (lazy, for .docx). A Content-Security-Policy tag at the top of `index.html` lists the only outside hosts allowed. Fonts: Inter (Playfair Display only on printed documents). Palette "Soil and water" (tokens in the first `:root`): soil #2A231E top bar, irrigation blue #1E6390 for actions and links (kept in the older `--fw-forest` names), sprout #8CBF3F brand mark, stone #F4F2EF page, loam ink #221D19 text. Status colours stay green, amber and red.
 The user's old laptop is a 2014 MacBook Pro (max macOS 12), so local tooling on it is limited; prefer GitHub plus Claude Code on the web. Avoid regex lookbehind and other very new syntax (old Safari).
 
 ## Data model (Firestore)
-Collections: buyers, products, invoices, documents, germBatches, transplantLogs, sprayLogs, nutrientLogs, ipmLogs, sprayRegister (recipes), sops, tasks, expenses, rebates, commLogs, visitors, harvest, settings, users. Settings are in `settings/company`. `settings/_clock` is a scratch doc used to read the server time.
+Each farm is separate: every record lives in `farms/{farmId}/<collection>/{id}`, and `farms/{farmId}/members/{uid}` holds that person's `role`, `permissions` and `active` (removing someone sets `active:false`). `users/{uid}` only says which farm to open and gives no access. `platformAdmins/{uid}` is added by hand in the Firebase Console and lets that person set up a new farm. In code, `db.collection(name)` always points inside the current farm (`'users'` maps to `members`); `fdb` is the raw database and is for those top-level items only. Records from before farm separation are copied in by the set-up screen (`fwMoveIntoFarm`) and the originals are kept.
+Collections: buyers, products, invoices, documents, germBatches, transplantLogs, sprayLogs, nutrientLogs, ipmLogs, sprayRegister (recipes), sops, tasks, expenses, rebates, commLogs, visitors, harvest, settings, users. Settings are in `settings/company` (every member can read it), `settings/finance` (bank details) and `settings/secrets` (service keys, admin only); save through `fwSaveCompany()`, which splits them. `settings/_clock` is a scratch doc used to read the server time.
 - Invoice: `{buyerId,date,number,dueDate,category,notes,lines:[{productId,description,crates,unitsPerCrate,qty,price,lineTotal}],subtotal,gstAmt,total,status,...}`. Paid: `amountPaid, amountReceived, paidAt`; if received < total a `rebates` doc is created. Number format `{prefix}-{BUYERCODE}{YEAR}-{SEQ}`; prefix from Settings (`invoicePrefix`, default INV) via `invPrefix()`. Buyer `invStart` is the next sequence.
 - Spray recipe (`sprayRegister`): `{name,phi,version,approvedBy,approvedAt,sprayVolPerHa,rateSets:[{name,ingredients:[{name,form:'liquid'|'powder',rateType:'perL'|'perHa'|'percent',rate}]}],history:[]}`. Everything is normalised to per litre (mL/L liquids, g/L powders; 1% = 10 mL/L or 10 g/L; per-ha uses spray volume L/ha). Spray logs store `recipeSnapshot` (rates used at the time). Old-format recipes show "Needs update" until an admin edits them.
 - Farm settings (in `settings/company`): `farmStyle` ('hydro' | 'field' | 'mixed', default hydro; styles live in `FW_FARM_STYLES`, add dairy etc. there), `farmSize` + `farmSizeUnit` (ha, acre, m2, ft2), `areas:[{name,size}]` (bays/blocks; empty means the style's defaults), `harvestUnit`.
@@ -41,7 +44,7 @@ Collections: buyers, products, invoices, documents, germBatches, transplantLogs,
 
 ## Features and where they live
 - App frame and Home (v2 design): the last `<script>` block in `index.html` (search `FarmWise v2`) defines the top bar search, `renderSidebar()` (grouped `FW_NAV` with icons and counts) and the new `renderDashboard()`. It replaces the older sidebar/dashboard functions of the same name earlier in the file (the old Accounts/Operations/Tasks tab code is now unused). Styles: the `FarmWise v2 look` block at the end of the main `<style>`. Next audit date/scheme are in Settings (`auditScheme`, `auditDate`).
-- Permissions: `currentUserRole`, `hasPermission(key)`, `PAGE_PERMISSIONS`, `MENU_CONFIG` + `renderSidebar()`. First user without a users doc becomes `admin`.
+- Permissions: `currentUserRole`, `hasPermission(key)`, `PAGE_PERMISSIONS`, `MENU_CONFIG` + `renderSidebar()`. These only decide what is shown. `firestore.rules` decides what is allowed, so change both together. A login with no member record gets no access.
 - Spray page (Calculator / Recipes / Spray Log): functions prefixed `sp` (`spCompute`, `spPerLitre`, `spRound`, `openSprayRegModal`, `saveSprayReg`, `spLogFromCalc`). Top-up maths: only dose for (tank - litres left). Rounding step is a setting (`sprayRoundStep`), small amounts round finer and never to zero. Offline via Firestore persistence + service worker; "recipes last synced" stamp in localStorage `farmwise_recipes_synced`.
 - SOP import (.docx via mammoth, or CSV) with preview: `sopParseText`, `sopImportFiles`, `sopImportConfirm`. SOPs have `nextReview` with overdue/due-soon badges.
 - CSV import centre: `IMP_TYPES` (products, expenses, spray/nutrient/IPM logs, invoices) with downloadable templates. Buyers have no import on purpose.
@@ -62,8 +65,13 @@ Collections: buyers, products, invoices, documents, germBatches, transplantLogs,
 - Never commit secrets or customer data. Never add the previous farm's name, logo, bank or address.
 - Before changing security-sensitive behaviour (rules, roles, billing) explain the plan to Chintan first.
 - He prefers to talk through big changes before building, then asks for "build it now". Confirm scope in one short message for anything large.
-- Test before reporting done: syntax check the inline scripts, then run browser tests with `tests/firebase-stub.js` (Playwright; route CDN scripts to local copies or stubs). State plainly what was and was not tested.
+- Test before reporting done: syntax check the inline scripts, then run the checks in `tests/README.md` that the change can affect. State plainly what was and was not tested.
 - Write plain English in answers; Chintan is not a developer.
 
+## Security (read before changing the app)
+Use the `farmwise-security` skill on every change, and `security-code-review` when login, roles, rules, money, signatures, files or typed text are involved. `.github/workflows/security.yml` runs the checks on every pull request, every push to `main` and weekly.
+- `firestore.rules` is the lock. It goes live only when Chintan publishes it in the Firebase Console, so say so whenever it changes.
+- Do not describe an open hole in a commit, pull request, issue or doc (the repo is public). Tell Chintan in the project thread.
+
 ## Known issues / not done (see docs/ROADMAP.md)
-Security rules are only "any signed-in user"; roles are enforced in the browser only. `uploadDocument()` references an undefined `path`. The AI-based importer (`importBuyerFromFile` and similar) calls the Anthropic API from the browser with no key and is broken, so it should be removed or moved behind a backend. Gmail sending needs a new OAuth client (`GMAIL_CLIENT_ID` is blank). Spray reminder days, bays 1-4 in the spray modal and some crop/template starter data are still farm-specific and need to become per-farm settings.
+Gmail sending needs a new OAuth client (`GMAIL_CLIENT_ID` is blank). Spray reminder days, bays 1-4 in the spray modal and some crop/template starter data are still farm-specific and need to become per-farm settings. Two people saving at the same moment can still give two invoices the same number (the app checks, the database does not).

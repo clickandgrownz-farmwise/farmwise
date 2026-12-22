@@ -1,0 +1,267 @@
+rules_version = '2';
+// FarmWise database rules. This file is the lock: the app only hides buttons, these rules decide.
+//
+// platformAdmins/{uid}      people who run FarmWise. Added by hand in the Firebase Console only.
+// users/{uid}               a pointer: which farm this login opens. Holds no permissions.
+// farms/{farmId}            one farm
+// farms/{farmId}/members/*  who may enter that farm, with their role and permissions
+// farms/{farmId}/...        all of that farm's records
+//
+// Anything not matched below is refused. Test before publishing (see tests/README.md).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- who is asking ----------
+    function signedIn() { return request.auth != null; }
+    function isPlatformAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid));
+    }
+    function memberDoc(farmId) {
+      return get(/databases/$(database)/documents/farms/$(farmId)/members/$(request.auth.uid)).data;
+    }
+    function isMember(farmId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/farms/$(farmId)/members/$(request.auth.uid))
+        && memberDoc(farmId).active == true;
+    }
+    function isAdmin(farmId) { return isMember(farmId) && memberDoc(farmId).role == 'admin'; }
+    // Admins can do everything; everyone else needs one of the listed permissions.
+    function can(farmId, keys) {
+      return isMember(farmId)
+        && (memberDoc(farmId).role == 'admin' || memberDoc(farmId).permissions.hasAny(keys));
+    }
+    // Only true while old records are being moved into a new farm by the person who runs FarmWise.
+    function moving(farmId) {
+      return isAdmin(farmId) && isPlatformAdmin()
+        && get(/databases/$(database)/documents/farms/$(farmId)).data.migrating == true;
+    }
+
+    // ---------- what is being written ----------
+    function incoming() { return request.resource.data; }
+    function changed() { return incoming().diff(resource.data).affectedKeys(); }
+    function onlyChanges(keys) { return changed().hasOnly(keys); }
+    function safeId(id) { return id.matches('^[A-Za-z0-9_-]{1,80}$'); }
+    function isDemo() { return resource.data.get('demo', false) == true; }
+    function notNegative(field) {
+      return !(field in incoming()) || incoming()[field] == null
+        || (incoming()[field] is number && incoming()[field] >= 0);
+    }
+
+    // ---------- people who run FarmWise ----------
+    match /platformAdmins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ---------- which farm a login opens ----------
+    // Pointing at a farm gives no access: the farm's own members list decides.
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isPlatformAdmin());
+      allow list: if isPlatformAdmin();
+      allow create: if signedIn() && (request.auth.uid == uid || isPlatformAdmin())
+        && incoming().keys().hasOnly(['farmId', 'updatedAt']);
+      allow update: if signedIn() && (request.auth.uid == uid || isPlatformAdmin())
+        && onlyChanges(['farmId', 'updatedAt']);
+    }
+
+    // ---------- farms ----------
+    match /farms/{farmId} {
+      allow get: if isMember(farmId);
+      allow create: if isPlatformAdmin() && safeId(farmId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().name is string && incoming().name.size() <= 200;
+      // "migrating" can be switched off but never back on.
+      allow update: if isAdmin(farmId)
+        && onlyChanges(['name', 'migrating', 'updatedAt'])
+        && (!('migrating' in changed()) || incoming().migrating == false);
+
+      match /members/{uid} {
+        function validMember() {
+          return incoming().role in ['admin', 'manager', 'accounts', 'driver', 'custom']
+            && incoming().permissions is list && incoming().permissions.size() <= 80
+            && incoming().active is bool;
+        }
+        // The first admin is written together with the farm itself, once.
+        function firstAdmin() {
+          return isPlatformAdmin() && uid == request.auth.uid
+            && !exists(/databases/$(database)/documents/farms/$(farmId))
+            && getAfter(/databases/$(database)/documents/farms/$(farmId)).data.createdBy == request.auth.uid
+            && incoming().role == 'admin' && incoming().active == true;
+        }
+        allow get: if (signedIn() && request.auth.uid == uid) || isMember(farmId);
+        allow list: if isMember(farmId);
+        allow create: if safeId(uid) && validMember() && (isAdmin(farmId) || firstAdmin());
+        allow update: if validMember() && (
+          (isAdmin(farmId) && (uid != request.auth.uid || !changed().hasAny(['role', 'active', 'permissions'])))
+          || (isMember(farmId) && uid == request.auth.uid && onlyChanges(['name', 'phone', 'updatedAt']))
+        );
+        // People are switched off (active: false), not deleted, so the history keeps their name.
+      }
+
+      match /settings/{docId} {
+        function noPrivateFields() {
+          return !incoming().keys().hasAny(['bankName', 'bank', 'bankAcc', 'swift', 'weatherKey']);
+        }
+        allow get: if docId in ['company', 'emailTemplates', '_clock'] && isMember(farmId);
+        allow get: if docId == 'finance' && can(farmId, ['inv_create', 'inv_edit', 'inv_pay', 'inv_send', 'stmt_view', 'stmt_send']);
+        allow get: if docId == 'secrets' && isAdmin(farmId);
+        allow write: if docId in ['finance', 'secrets'] && isAdmin(farmId) && request.method != 'delete';
+        allow create, update: if docId == 'company' && isAdmin(farmId) && noPrivateFields();
+        allow update: if docId == 'company' && can(farmId, ['ops_edit']) && onlyChanges(['defaultHolesPerSlab', 'batchFormat']);
+        allow create, update: if docId == 'emailTemplates' && can(farmId, ['comms_send']);
+        // Scratch document used to read the server's clock.
+        allow create, update: if docId == '_clock' && isMember(farmId)
+          && incoming().keys().hasOnly(['t']) && incoming().t == request.time;
+      }
+
+      match /invoices/{id} {
+        function validInvoice() {
+          return incoming().number is string && incoming().number.size() > 0 && incoming().number.size() <= 80
+            && incoming().lines is list && incoming().lines.size() <= 500
+            && incoming().total is number && incoming().total >= 0
+            && notNegative('subtotal') && notNegative('gstAmt')
+            && notNegative('amountPaid') && notNegative('amountReceived') && notNegative('rebateAmount')
+            && incoming().status in ['draft', 'unpaid', 'partial', 'paid'];
+        }
+        function deliveryKeys() {
+          return ['deliveryStatus', 'deliveredAt', 'deliveredAtServer', 'deliveryTz', 'signedAt', 'deliveryNotes',
+                  'receiverName', 'receivedBy', 'receiverRole', 'signatureData'];
+        }
+        function amountKeys() { return ['number', 'date', 'buyerId', 'lines', 'subtotal', 'gstAmt', 'total']; }
+        function payKeys() {
+          return ['status', 'amountPaid', 'amountReceived', 'remainingBalance', 'rebateAmount', 'rebatePct', 'rebateNotes',
+                  'paidAt', 'lastPaymentRef', 'lastPaymentAt', 'paymentHistory', 'updatedAt'];
+        }
+        function isSigned(d) {
+          return d.get('deliveryStatus', '') == 'delivered' && d.get('receiverName', '') != 'Bulk confirmed';
+        }
+        // A signed slip can still have its prices filled in once, if it was made without prices.
+        function signedStaysLocked() {
+          return !isSigned(resource.data)
+            || (!changed().hasAny(deliveryKeys())
+                && !changed().hasAny(['number', 'date', 'buyerId', 'demo'])
+                && (!changed().hasAny(['lines', 'subtotal', 'gstAmt', 'total'])
+                    || (resource.data.get('isDraftPS', false) == true && incoming().lines.size() == resource.data.lines.size())));
+        }
+        function paidStaysLocked() {
+          return resource.data.status != 'paid' || !changed().hasAny(amountKeys());
+        }
+        // The delivery time must be the server's own clock at the moment of signing.
+        function deliveryTimeIsReal() {
+          return !changed().hasAny(['deliveryStatus', 'deliveredAt', 'deliveredAtServer', 'signatureData', 'receiverName'])
+            || incoming().get('deliveryStatus', '') != 'delivered'
+            || incoming().deliveredAtServer == request.time;
+        }
+        allow read: if can(farmId, ['inv_view', 'ps_view', 'sales_view', 'stmt_view', 'aging_view', 'inv_delete']);
+        allow create: if safeId(id) && (moving(farmId) || (validInvoice() && (
+          (can(farmId, ['inv_create']) && !isSigned(incoming()))
+          || (isAdmin(farmId) && incoming().get('demo', false) == true))));
+        allow update: if moving(farmId) || (validInvoice() && signedStaysLocked() && paidStaysLocked() && deliveryTimeIsReal() && (
+          can(farmId, ['inv_edit'])
+          || (can(farmId, ['inv_pay']) && onlyChanges(payKeys()))
+          || (can(farmId, ['ps_deliver']) && onlyChanges(deliveryKeys().concat(['updatedAt'])))
+          || (can(farmId, ['ps_view']) && onlyChanges(['packingSlipCreated']))
+        ));
+        allow delete: if isAdmin(farmId) || (can(farmId, ['inv_delete']) && !isSigned(resource.data));
+      }
+
+      match /buyers/{id} {
+        allow read: if can(farmId, ['buy_view', 'inv_view', 'ps_view', 'sales_view', 'stmt_view', 'aging_view', 'comms_view', 'ops_view', 'harvest_view']);
+        allow create: if safeId(id) && (can(farmId, ['buy_add', 'inv_create']) || moving(farmId));
+        allow update: if can(farmId, ['buy_edit']) || (can(farmId, ['inv_create', 'inv_delete']) && onlyChanges(['invStart']));
+        allow delete: if can(farmId, ['buy_delete']);
+      }
+      match /products/{id} {
+        allow read: if can(farmId, ['prod_view', 'inv_view', 'ps_view', 'sales_view', 'stmt_view', 'ops_view', 'harvest_view']);
+        allow create: if safeId(id) && can(farmId, ['prod_add']);
+        allow update: if can(farmId, ['prod_edit']);
+        allow delete: if can(farmId, ['prod_delete']);
+      }
+      match /rebates/{id} {
+        allow read: if can(farmId, ['sales_view', 'inv_pay', 'inv_delete']);
+        allow create: if safeId(id) && (moving(farmId) || (can(farmId, ['inv_pay', 'inv_create', 'inv_edit'])
+          && notNegative('rebateAmount') && notNegative('amountReceived')));
+        allow update: if moving(farmId);
+        allow delete: if can(farmId, ['inv_delete']);
+      }
+      match /expenses/{id} {
+        function validExpense() { return notNegative('amount') && notNegative('gstAmt') && notNegative('total'); }
+        allow read: if can(farmId, ['exp_view', 'exp_edit']);
+        allow create: if safeId(id) && (moving(farmId) || (can(farmId, ['exp_edit']) && validExpense()));
+        allow update: if moving(farmId) || (can(farmId, ['exp_edit']) && validExpense());
+        allow delete: if can(farmId, ['exp_edit']);
+      }
+      match /documents/{id} {
+        allow read: if can(farmId, ['docs_view', 'docs_upload']);
+        allow create: if safeId(id) && (moving(farmId) || (can(farmId, ['docs_upload'])
+          && incoming().get('mimeType', '') in ['application/pdf', 'image/jpeg', 'image/png']));
+        allow update: if moving(farmId);
+        allow delete: if can(farmId, ['docs_upload']);
+      }
+      match /commLogs/{id} {
+        allow read: if can(farmId, ['comms_view', 'comms_send', 'inv_send', 'ps_send', 'stmt_send']);
+        allow create: if safeId(id) && can(farmId, ['comms_send', 'inv_send', 'ps_send', 'stmt_send']);
+        allow update: if moving(farmId);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+
+      // ---------- growing records ----------
+      match /{col}/{id} {
+        function growing() { return col in ['crops', 'germBatches', 'transplantLogs', 'sprayLogs', 'nutrientLogs', 'ipmLogs', 'harvest']; }
+        // The permission that lets someone add to each log without being able to rewrite or delete it.
+        function addKey() {
+          return {'crops': 'ops_edit', 'germBatches': 'ops_germ', 'transplantLogs': 'ops_transplant', 'sprayLogs': 'ops_spray',
+                  'nutrientLogs': 'ops_nutrient', 'ipmLogs': 'ops_ipm', 'harvest': 'harvest_view'}[col];
+        }
+        allow read: if growing() && can(farmId, ['ops_view', 'ops_edit', 'harvest_view', addKey()]);
+        allow create: if growing() && safeId(id) && (moving(farmId) || (notNegative('qty') && notNegative('kg') && notNegative('crates')
+          && can(farmId, ['ops_edit', addKey()])));
+        allow update: if growing() && moving(farmId);
+        allow update: if growing() && notNegative('qty') && notNegative('kg') && notNegative('crates')
+          && (can(farmId, ['ops_edit'])
+            || (col == 'germBatches' && can(farmId, ['ops_transplant']) && onlyChanges(['lines', 'updatedAt']))
+            || (col == 'harvest' && can(farmId, ['harvest_view']))
+            || (col == 'harvest' && can(farmId, ['inv_create']) && onlyChanges(['packingSlipCreated', 'invoiceRef', 'updatedAt'])));
+        allow delete: if growing() && can(farmId, ['ops_edit']);
+      }
+      // Spray recipes: only an admin approves or changes one.
+      match /sprayRegister/{id} {
+        allow read: if can(farmId, ['ops_spray', 'ops_view', 'ops_edit']);
+        allow create: if safeId(id) && isAdmin(farmId);
+        allow update, delete: if isAdmin(farmId);
+      }
+      match /sops/{id} {
+        allow read: if can(farmId, ['ops_sops', 'ops_view', 'ops_edit']);
+        allow create: if safeId(id) && can(farmId, ['ops_edit']);
+        allow update, delete: if can(farmId, ['ops_edit']);
+      }
+      // Signatures: added once with the server's time, never edited, never deleted.
+      match /sopSignoffs/{id} {
+        allow read: if can(farmId, ['ops_sops', 'ops_view', 'ops_edit']);
+        allow create: if safeId(id) && (moving(farmId) || (can(farmId, ['ops_sops', 'ops_view', 'ops_edit'])
+          && incoming().signedByUid == request.auth.uid && incoming().signedAtServer == request.time));
+        allow update: if moving(farmId);
+      }
+      match /tasks/{id} {
+        allow read: if isMember(farmId);
+        allow create: if safeId(id) && isAdmin(farmId);
+        allow update: if isAdmin(farmId) || (isMember(farmId) && onlyChanges(['lastDone', 'updatedAt']));
+        allow delete: if isAdmin(farmId);
+      }
+      match /visitors/{id} {
+        allow read: if isMember(farmId);
+        allow create: if safeId(id) && isMember(farmId);
+        allow update: if isAdmin(farmId) || (isMember(farmId) && onlyChanges(['signedOutAt', 'timeOut', 'signOutDate', 'signedOutBy']));
+        allow delete: if can(farmId, ['visitor_records']);
+      }
+    }
+
+    // ---------- records from before farms were separated ----------
+    // Readable only by the person who runs FarmWise, so they can be moved into a farm. Never writable.
+    match /{oldCollection}/{id} {
+      allow read: if isPlatformAdmin()
+        && oldCollection in ['settings', 'buyers', 'products', 'invoices', 'documents', 'crops', 'germBatches', 'transplantLogs',
+          'sprayLogs', 'nutrientLogs', 'ipmLogs', 'sprayRegister', 'sops', 'sopSignoffs', 'tasks', 'expenses', 'rebates',
+          'commLogs', 'visitors', 'harvest'];
+    }
+  }
+}

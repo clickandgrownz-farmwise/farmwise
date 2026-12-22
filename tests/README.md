@@ -1,6 +1,20 @@
-# Browser tests
+# Checks
 
-`firebase-stub.js` is a small in-memory fake of Firebase Auth and Firestore. Load it instead of the real
-`firebase-*-compat.js` scripts (route those CDN URLs to it in Playwright) so the app starts as a signed-in
-admin with an empty database. Seed data with `window.__seed(collection, id, data)`, read it back from `window.__DB`.
-Also route `pdf.min.js` / `pdf.worker.min.js` (pdfjs-dist 3.11.174) and mammoth to local copies when testing imports.
+These run the real app and the real database rules on a private copy of Firebase on your own computer. They never touch the live database.
+They also run by themselves on GitHub on every change and every Monday (see `.github/workflows/security.yml`).
+
+Needs Node 22 and Java 11 or newer. In this folder:
+
+```
+npm ci --ignore-scripts
+npx playwright install chromium
+npm run escaping     typed or stored text is never put in the page unescaped
+npm run rules        the database lock: strangers, other farms, removed people and each role
+npm run app          the app in a browser: login, moving old records, every page, deliveries, exports, imports, uploads
+```
+
+- `rules.test.js`: who is allowed and who is refused, for each kind of record.
+- `app.test.js`, `files.test.js`: use the app the way a person would. `lib.js` holds the shared set-up.
+- `check-escaping.js`: reads `index.html`. `escaping-allowed.json` lists the few expressions a person read and judged safe.
+
+When adding a new invoice layout to the PDF import, add a made-up example of it here. Never use a real customer's invoice.

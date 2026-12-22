@@ -1,0 +1,12 @@
+# Security updates only for the libraries (no weekly noise). Library files in vendor/ are swapped by hand, see vendor/README.md.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ['/vendor', '/tests']
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 0
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ['*'] }

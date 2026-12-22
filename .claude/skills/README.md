@@ -8,3 +8,9 @@ Only the website and growth skills FarmWise needs are included. Their helper scr
 Included: copywriting, copy-editing, ai-seo, schema, cro, product-marketing, site-architecture, content-strategy, customer-research, pricing, signup, lead-magnets, onboarding, ads, social.
 
 To update: copy the same folders again from the latest commit of that repo and change the commit above.
+
+## Security skills
+
+- `security-code-review`: by Sentry, copied from https://github.com/getsentry/skills (commit 6bc9c0e). Apache-2.0, with
+  OWASP-based reference notes under CC BY-SA 4.0. See the licence files in its folder. Guidance only, no scripts.
+- `farmwise-security`: our own rules and checks for this app. Used on every change.

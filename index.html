@@ -1830,6 +1830,13 @@ td .gap-8{align-items:center;}
           <div class="form-group"><label>Audit or certification</label><input type="text" id="set-audit-scheme" placeholder="e.g. NZ GAP"></div>
           <div class="form-group"><label>Audit date</label><input type="date" id="set-audit-date"></div>
         </div>
+        <div class="section-title">Your certificate</div>
+        <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:14px;">Printed on invoices and packing slips, only for crops marked as certified under Products and only until it expires.</p>
+        <div class="form-row">
+          <div class="form-group"><label for="set-cert-scheme">Scheme</label><input type="text" id="set-cert-scheme" maxlength="80" placeholder="Name of the scheme"></div>
+          <div class="form-group"><label for="set-cert-number">Certificate or grower number</label><input type="text" id="set-cert-number" maxlength="60"></div>
+          <div class="form-group"><label for="set-cert-expires">Expires on</label><input type="date" id="set-cert-expires"></div>
+        </div>
         <div class="divider"></div>
         <div class="section-title">Weather</div>
         <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:14px;">Shows local weather and spray conditions on Home and fills in the weather on spray logs. Pick the farm from the list so the forecast is for the exact spot.</p>
@@ -2010,6 +2017,17 @@ Please find attached your account statement..."></textarea></div>
       </div>
     </div>
 
+    <!-- TRACE AND RECALL -->
+    <div class="page" id="page-trace">
+      <div class="page-header-row page-header">
+        <div><h1>Trace and recall</h1><p>Where every crate came from and where it went.</p></div>
+        <div class="gap-8" id="tr-actions"></div>
+      </div>
+      <div class="sp-tabs" id="tr-tabs"></div>
+      <div id="tr-note" class="sp-muted" style="margin-bottom:12px;"></div>
+      <div id="tr-body"></div>
+    </div>
+
     <!-- PEOPLE AND SAFETY: staff, contractors, safety reports, hazards, first aid, visitors -->
     <div class="page" id="page-people">
       <div class="page-header-row page-header">
@@ -2166,7 +2184,8 @@ Please find attached your account statement..."></textarea></div>
         <div class="form-group"><label for="p-harvest-unit">Harvest unit</label><select id="p-harvest-unit"></select></div>
         <div class="form-group"><label for="p-harvest-unit-kg">Weight of one crate, bunch or tray (kg)</label><input type="number" id="p-harvest-unit-kg" min="0" step="any" placeholder="optional"></div>
       </div>
-      <div class="fw-hint" style="margin-top:-6px;">Used to fill in new harvest entries and to turn crates or bunches into kg for yield.</div>
+      <label class="ce-check" style="display:flex;gap:8px;align-items:center;margin-bottom:12px;"><input type="checkbox" id="p-certified" style="width:auto;">Certified crop. Print our certificate number for it.</label>
+      <div class="fw-hint" style="margin-top:-6px;">The harvest unit fills in new harvest entries and to turn crates or bunches into kg for yield.</div>
     </div>
     <div class="divider"></div>
     <div class="section-title" style="margin-top:0;">Pricing Per Buyer</div>
@@ -2211,6 +2230,7 @@ Please find attached your account statement..."></textarea></div>
     </div>
     <div id="inv-line-items"></div>
     <button class="btn btn-outline btn-sm mt-12" onclick="addLineItem()">+ Add line item</button>
+    <div id="tr-pick-inv"></div>
     <div class="divider"></div>
     <div style="border-top:1px solid var(--cream-dark);padding-top:12px;margin-top:8px;">
       <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:var(--fs-base);"><span style="color:var(--text-mid);">Subtotal</span><span id="inv-subtotal" style="font-weight:600;">$0.00</span></div>
@@ -2245,7 +2265,8 @@ Please find attached your account statement..."></textarea></div>
           <button class="btn btn-primary btn-sm" onclick="confirmPaymentWithRebate()">Save payment</button>
         </div>
       </div>
-      <button class="btn btn-outline btn-sm" onclick="printDoc('invoice')">Invoice PDF</button>
+      <button class="btn btn-outline btn-sm" id="inv-lots-btn" onclick="trLotsForm(currentInvoiceId)">Lots</button>
+        <button class="btn btn-outline btn-sm" onclick="printDoc('invoice')">Invoice PDF</button>
         <button class="btn btn-outline btn-sm" onclick="printDoc('packing')">Packing slip PDF</button>
         <button class="btn btn-green btn-sm" onclick="openDeliveryModal(currentInvoiceId)">Deliver</button>
         <button class="btn btn-gold btn-sm" onclick="openSendEmailModal()">Send email</button>
@@ -2331,6 +2352,7 @@ Please find attached your account statement..."></textarea></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
       <h2 style="margin:0;" id="ps-view-title">Packing slip</h2>
       <div class="gap-8">
+        <button class="btn btn-outline btn-sm" id="ps-lots-btn" onclick="trLotsForm(currentPSInvoiceId)">Lots</button>
         <button class="btn btn-outline btn-sm" onclick="downloadSignedSlipFromModal()">Download PDF</button>
         <button class="btn btn-green btn-sm" onclick="openDeliveryFromPSView()">Sign / deliver</button>
         <button class="btn btn-gold btn-sm" onclick="openPSSendModal()">Send email</button>
@@ -2404,6 +2426,7 @@ Please find attached your account statement..."></textarea></div>
     <div class="section-title" style="margin-top:8px;">LINE ITEMS <span style="font-size:var(--fs-xs);font-weight:400;color:var(--text-light);">(quantities only  prices added later)</span></div>
     <div id="ps-line-items"></div>
     <button class="btn btn-outline btn-sm" style="margin-top:8px;" onclick="addPSLine()">+ Add line item</button>
+    <div id="tr-pick-ps"></div>
 
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('new-ps-modal')">Cancel</button>
@@ -3326,6 +3349,7 @@ Please find attached your account statement..."></textarea></div>
     <h2 id="harvest-modal-title">New harvest entry</h2>
     <input type="hidden" id="harvest-id">
     <div class="ce-hold" id="harvest-hold" role="alert" hidden></div>
+    <div id="harvest-lot" hidden></div>
 
     <div class="form-row">
       <div class="form-group">
@@ -3833,6 +3857,7 @@ async function loadSettings(){
       if(typeof fwDemoStatus==='function') fwDemoStatus();
       var asEl=document.getElementById('set-audit-scheme'); if(asEl) asEl.value=settings.auditScheme||'';
       var adEl=document.getElementById('set-audit-date'); if(adEl) adEl.value=settings.auditDate||'';
+      [['scheme','certScheme'],['number','certNumber'],['expires','certExpires']].forEach(function(x){ var ce=document.getElementById('set-cert-'+x[0]); if(ce) ce.value=settings[x[1]]||''; });
       const seasonSel=document.getElementById('set-season');
       if(seasonSel&&settings.season) seasonSel.value=settings.season;
       updateSeasonBanner();
@@ -4278,6 +4303,7 @@ function openInvoiceModal(id){
     setDueDate();
   }
   renderLineItems();calcTotals();
+  trPickStart('inv',((invoices.find(x=>x.id===id)||{}).lots));
   openModal('invoice-modal');
 }
 
@@ -4531,13 +4557,16 @@ async function saveInvoice(){
     updatedAt:firebase.firestore.FieldValue.serverTimestamp()
   };
   const id=editId;
+  try{Object.assign(data,trPickData('inv'));}catch(e){toast(e.message,true);return;}
   if(before&&(before.status==='paid'||(fwIsSigned(before)&&!before.isDraftPS))){
     const same=before.buyerId===buyerId&&before.date===date&&before.number===number&&JSON.stringify((before.lines||[]).map(l=>[l.productId||'',l.description||'',+l.qty||0,+l.price||0]))===JSON.stringify(lineItems.map(l=>[l.productId||'',l.description||'',+l.qty||0,+l.price||0]));
     if(!same){toast(fwIsSigned(before)?'This delivery has been signed, so its lines, amounts, buyer and date are locked.':'This invoice is paid, so its amounts are locked. Set it back to unpaid first if it needs a correction.',true);return;}
     ['lines','subtotal','gstAmt','total'].forEach(k=>delete data[k]);
   }
+  try{
   if(id){await db.collection('invoices').doc(id).update(data);}
   else{data.status='unpaid';data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await db.collection('invoices').add(data);}
+  }catch(e){toast(fwDenied(e)?'Not saved. You do not have permission, or one of the lots has just been put on hold.':'Not saved: '+e.message,true);return;}
   closeModal('invoice-modal');await loadInvoices();renderInvoices();renderDashboard();toast('Invoice saved!');
 }
 
@@ -4586,6 +4615,7 @@ function viewInvoice(id){
   document.getElementById('view-modal-title').textContent=inv.number;
   document.getElementById('view-status-select').value=inv.status||'unpaid';
   document.getElementById('invoice-doc-preview').innerHTML=buildDocHTML(inv,'invoice');
+  document.getElementById('inv-lots-btn').hidden=!trPicks();
   openModal('invoice-view-modal');
 }
 
@@ -4693,7 +4723,7 @@ function buildDocHTML(inv, type){
   html+='</div>';
 
   // Line items
-  html+=catHTML;
+  html+=catHTML+trDocHtml(inv);
 
   // Totals
   html+=totalsHTML;
@@ -5205,6 +5235,7 @@ function _origShowPage(name){
   if(name==='settings'){updateSettingsGmailUI();if(currentUserRole==='admin')loadUsersList();updateNotifUI();loadNotifSettings();}
   if(name==='my-profile'){loadMyProfile();}
   if(name==='people'){ppRender();}
+  if(name==='trace'){trRender();}
   if(name==='harvestlog'){loadHarvestLog();}
   if(name==='users-manage'){
     if(currentUserRole==='admin'||hasPermission('settings_access')){
@@ -5524,6 +5555,8 @@ function openDeliveryModal(invoiceId) {
   if (inv) inv.packingSlipCreated = true; // Update local array immediately
   if (!inv) return;
   const buyer = buyers.find(b => b.id === inv.buyerId) || {};
+  const onHold = trHeldOn(inv);
+  if (onHold.length && !confirm('Stop. ' + (onHold.length === 1 ? 'Lot ' + onHold[0] + ' is' : 'Lots ' + onHold.join(', ') + ' are') + ' on hold and should not be handed over. Record the delivery anyway?')) return;
   document.getElementById('delivery-invoice-id').value = invoiceId;
   document.getElementById('delivery-modal-title').textContent = 'Confirm delivery: ' + inv.number;
 
@@ -5767,6 +5800,7 @@ function generateSignedPackingSlipPDF(inv, delivery) {
     columnStyles: { 0: { cellWidth: 'auto' }, 1: { halign: 'right', cellWidth: 25 }, 2: { halign: 'right', cellWidth: 25 } }
   });
 
+  trDocPdf(doc, inv, margin);
   y = doc.lastAutoTable.finalY + 10;
 
   // Delivery confirmation box
@@ -6032,7 +6066,7 @@ function buildPackingSlipPreviewHTML(inv){
   html+='<div style="font-weight:700;font-size:var(--fs-base);color:var(--fw-forest);">'+(fwEsc(buyer.name||''))+'</div>';
   html+='<div style="font-size:var(--fs-sm);color:var(--fw-text-2);">'+(fwEsc(buyer.address||buyer.city||''))+'</div>';
   html+='</div>';
-  html+=catHTML;
+  html+=catHTML+trDocHtml(inv);
   // Signature section - show actual signature if signed, blank line if not
   if (inv.signatureData) {
     var sigTime = (inv.signedAt || inv.deliveredAt) ? new Date((inv.signedAt || inv.deliveredAt)).toLocaleString('en-NZ', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
@@ -6057,6 +6091,7 @@ function openPSViewModal(invoiceId) {
   if (!inv) return;
   document.getElementById('ps-view-title').textContent = 'Packing slip ' + inv.number;
   document.getElementById('ps-view-content').innerHTML = buildPackingSlipPreviewHTML(inv);
+  document.getElementById('ps-lots-btn').hidden = !trPicks();
   openModal('ps-view-modal');
 }
 
@@ -6663,13 +6698,17 @@ const ALL_PERMISSIONS = [
   { key: 'staff_edit',   label: 'Add/Edit Staff, Contractors & Certificates', group: 'People & Safety' },
   { key: 'safety_view',  label: 'View All Safety Reports & First Aid', group: 'People & Safety' },
   { key: 'safety_edit',  label: 'Manage Safety Reports, Hazards & First Aid', group: 'People & Safety' },
+  { key: 'concern_view', label: 'Read & Handle Private Staff Concerns', group: 'People & Safety' },
+  { key: 'trace_view',   label: 'View Trace, Lots, Recalls & Complaints', group: 'Trace & Recall' },
+  { key: 'trace_edit',   label: 'Record Waste, Holds, Recalls & Complaints', group: 'Trace & Recall' },
+  { key: 'trace_approve', label: 'Release or Dump Held Lots & Finish Recalls', group: 'Trace & Recall' },
   { key: 'visitor_records', label: 'View & Export Visitor Records', group: 'Admin' },
   { key: 'harvest_view', label: 'View & Add Harvest Log', group: 'Crop Management' },
 ];
 
 const ROLE_PRESETS = {
   admin: ALL_PERMISSIONS.map(p => p.key),
-  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit','staff_view','staff_edit','safety_view','safety_edit'],
+  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit','staff_view','staff_edit','safety_view','safety_edit','trace_view','trace_edit','trace_approve'],
   accounts: ['inv_view','inv_pay','inv_send','ps_view','buy_view','sales_view','exp_view','exp_edit','stmt_view','stmt_send','aging_view','docs_view'],
   driver: ['ps_view','ps_deliver','inv_view','ops_view','ops_transplant'],
   custom: []
@@ -7106,6 +7145,7 @@ const MENU_CONFIG = [
   },
   { type: 'standalone', label: 'Users', page: 'users-manage', permission: 'settings_access', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
   { type: 'standalone', label: 'My Profile', page: 'my-profile', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>' },
+  { type: 'standalone', label: 'Trace and recall', page: 'trace', icon: '<path d="M9 15l6-6"/>' },
   { type: 'standalone', label: 'People and safety', page: 'people', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><line x1="19" y1="8" x2="23" y2="8"/>' },
 ];
 
@@ -7117,13 +7157,14 @@ const PAGE_PERMISSIONS = {
   'aging':'aging_view','comms':'comms_view','documents':'docs_view',
   'germination':'ops_view','transplant':'ops_view','spraylog':'ops_spray',
   'nutrientlog':'ops_nutrient','ipmlog':'ops_ipm','sprayregister':'ops_spray','spray':'ops_spray',
-  'chemicals':'chem_view','equipment':'chem_view','sops':'ops_sops','cropregister':'ops_view','tasks':'admin_tasks','settings':'settings_access','my-profile':'dashboard','users-manage':'settings_access'
+  'chemicals':'chem_view','equipment':'chem_view','trace':'trace_view','sops':'ops_sops','cropregister':'ops_view','tasks':'admin_tasks','settings':'settings_access','my-profile':'dashboard','users-manage':'settings_access'
 };
 function canSeePage(page) {
   if (!page || page==='dashboard' || page==='my-profile' || page==='people' || page==='visitor-register') return true;
   if (page==='harvestlog') return currentUserRole==='admin' || hasPermission('harvest_view') || hasPermission('ops_view');
   if (page==='users-manage') return currentUserRole==='admin' || hasPermission('settings_access');
   if (page==='chemicals' || page==='equipment') return currentUserRole==='admin' || hasPermission('chem_view') || hasPermission('chem_add') || hasPermission('chem_edit');
+  if (page==='trace') return currentUserRole==='admin' || trSees();
   if (currentUserRole==='admin') return true;
   const perm = PAGE_PERMISSIONS[page];
   if (!perm) return true;
@@ -8191,6 +8232,7 @@ async function saveProduct(){
     pricing,
     ...cropData,
     harvestUnit: isCrop ? ((document.getElementById('p-harvest-unit')||{}).value || '') : '',
+    certified: isCrop && !!(document.getElementById('p-certified')||{}).checked,
     harvestUnitKg: isCrop ? (parseFloat((document.getElementById('p-harvest-unit-kg')||{}).value) || 0) : 0,
     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
   };
@@ -10203,7 +10245,7 @@ function openNewPackingSlipModal() {
       buyerSel.innerHTML = '<option value="">-- Select buyer --</option>'
         + buyers.map(function(b) { return '<option value="' + fwEsc(b.id) + '">' + fwEsc(b.name) + '</option>'; }).join('');
     }
-    renderPSLines();
+    renderPSLines(); trPickStart('ps');
     openModal('new-ps-modal');
   } catch(e) {
     console.error('openNewPackingSlipModal error:', e);
@@ -10362,6 +10404,8 @@ async function saveNewPackingSlip() {
     createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
   };
+
+  try { Object.assign(invoiceData, trPickData('ps')); } catch(e) { toast(e.message, true); return; }
 
   try {
     var docRef = await db.collection('invoices').add(invoiceData);
@@ -11759,7 +11803,7 @@ async function createPSFromHarvest(harvestId) {
   // Pre-fill the new packing slip modal with harvest data
   psLineItems = [{
     description: h.crop || 'Fresh produce',
-    productId: '',
+    productId: (fwProductByName(h.crop) || {}).id || '',
     crates: h.crates || 0,
     unitsPerCrate: h.unitsPerCrate || 0,
     qty: h.units || 0
@@ -11789,7 +11833,7 @@ async function createPSFromHarvest(harvestId) {
     onPSBuyerChange();
   }
 
-  renderPSLines();
+  renderPSLines(); trPickStart('ps', [{ id:h.id, qty:Math.max(0, (trLot(h.id) || {}).left || 0) }]);
   openModal('new-ps-modal');
 }
 
@@ -12138,6 +12182,7 @@ function generateInvoicePDFBytes(inv, type) {
       : { 0: { cellWidth: 'auto' }, 1: { halign: 'right', cellWidth: 18 }, 2: { halign: 'right', cellWidth: 18 }, 3: { halign: 'right', cellWidth: 25 }, 4: { halign: 'right', cellWidth: 28 } }
   });
 
+  trDocPdf(doc, inv, margin);
   y = doc.lastAutoTable.finalY + 8;
 
   // Totals (invoice only)
@@ -14332,7 +14377,7 @@ var FW_ICONS = {
   book:'M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z', msg:'M21 12a8 8 0 0 1-12 7l-6 2 2-5a8 8 0 1 1 16-4',
   folder:'M3 6h6l2 2h10v11H3z', task:'M4 4h16v16H4zM8 12l3 3 5-6', badge:'M5 3h14v18H5zM12 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6M8 17a4 4 0 0 1 8 0',
   gear:'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4', person:'M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8M4 21c0-4 3.6-7 8-7s8 3 8 7',
-  lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', wrench:'M14.5 6.5a4 4 0 0 1 5-3.8l-2.6 2.6 1.8 1.8 2.6-2.6a4 4 0 0 1-5.4 4.9L7 18.3a2 2 0 1 1-2.8-2.8L13 6.6',
+  link:'M9 15l6-6M10.5 6.5l1.8-1.8a4.2 4.2 0 0 1 6 6l-1.8 1.8M13.500 17.500l-1.800 1.800a4.200 4.200 0 0 1-6-6l1.800-1.800', lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', wrench:'M14.5 6.5a4 4 0 0 1 5-3.8l-2.6 2.6 1.8 1.8 2.6-2.6a4 4 0 0 1-5.4 4.9L7 18.3a2 2 0 1 1-2.8-2.8L13 6.6',
   flag:'M5 21V4h11l-1.5 4L16 12H5'
 };
 function fwIcon(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (FW_ICONS[k] || '') + '"></path></svg>'; }
@@ -14347,7 +14392,7 @@ var FW_NAV = [
   { title:'Sales', items:[ ['invoices','Invoices','inv'], ['packingslips','Packing slips','truck'], ['buyers','Buyers','users'], ['products','Products','box'], ['statements','Statements','list'], ['aging','Aging report','clock'] ] },
   { title:'Money', items:[ ['sales','Sales report','chart'], ['expenses','Expenses','wallet'], ['rebates','Rebates','pct'] ] },
   { title:'Growing', items:[ ['cropregister','Crop list','list'], ['germination','Germination','sprout'], ['transplant','Transplant','move'], ['spray','Spray','drop'], ['chemicals','Chemicals','lock'], ['equipment','Equipment','wrench'], ['nutrientlog','Nutrients','flask'], ['ipmlog','Pest control (IPM)','bug'], ['harvestlog','Harvest','basket'], ['sops','SOPs','book'] ] },
-  { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['people','People and safety','badge'] ] },
+  { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['people','People and safety','badge'], ['trace','Trace and recall','link'] ] },
   { title:'Admin', items:[ ['users-manage','Users','users'], ['settings','Settings','gear'], ['my-profile','My profile','person'] ] }
 ];
 
@@ -14428,6 +14473,7 @@ function fwSearch(q) {
   });
   if (canSeePage('chemicals')) chemicals.forEach(function(x){ if ((x.name + ' ' + (x.active || '')).toLowerCase().indexOf(q) > -1) res.push({ kind:'Chemical', label:x.name, go:"fwCloseSearch();ceProductView('" + fwJs(x.id) + "')" }); });
   if (ppSeesStaff()) [['Person', staff, 'ppStaffView'], ['Contractor', contractors, 'ppFirmView']].forEach(function(g){ g[1].forEach(function(x){ if (String(x.name).toLowerCase().indexOf(q) > -1) res.push({ kind:g[0], label:x.name, go:'fwCloseSearch();' + g[2] + "('" + fwJs(x.id) + "')" }); }); });
+  if (trSees()) trLots().forEach(function(l){ if (l.lot.toLowerCase().indexOf(q) > -1) res.push({ kind:'Lot', label:l.lot + ', ' + l.crop, go:"fwCloseSearch();trGo('lot','" + fwJs(l.id) + "','" + fwJs(l.lot) + "')" }); });
   if (canSeePage('germination') && typeof germBatches !== 'undefined') germBatches.forEach(function(b){
     if (String(b.batchNumber || '').toLowerCase().indexOf(q) > -1) res.push({ kind:'Batch', label:b.batchNumber, go:"fwCloseSearch();showPage('germination')" });
   });
@@ -14513,7 +14559,7 @@ function renderDashboard() {
     att.push({ ic:'truck', cls:'fw-info', t:c.slips.length + ' packing slip' + (c.slips.length === 1 ? '' : 's') + ' waiting for a signature', s:getBuyerName(s0.buyerId) + (s0.number ? ', ' + s0.number : '') + (c.slips.length > 1 ? ' and ' + (c.slips.length - 1) + ' more' : ''), a:'Open slips', go:"showPage('packingslips')" });
   }
   if (ops) fwHarvestHolds(today).forEach(function(hh){ att.push(hh); });
-  ceAttention(today).concat(ppAttention(today)).forEach(function(x){ att.push(x); });
+  ceAttention(today).concat(ppAttention(today), trAttention(today)).forEach(function(x){ att.push(x); });
   if (canSeePage('sops') && c.sops.length) {
     att.push({ ic:'book', cls:'fw-none', t:c.sops.length + ' SOP review' + (c.sops.length === 1 ? ' is' : 's are') + ' overdue', s:(c.sops[0].title || c.sops[0].name || 'SOP') + (c.sops.length > 1 ? ' and ' + (c.sops.length - 1) + ' more' : ''), a:'Review', go:"showPage('sops')" });
   }
@@ -14733,7 +14779,7 @@ function fwRenderActivity(fin, ops) {
 // ===== DEMO DATA =====
 // Loads a made-up farm (buyers, crops, invoices, growing records, sprays, SOPs and more) so every page has something to show.
 // Every record is tagged demo:true, and "Remove demo data" deletes only records with that tag. Admins only.
-var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','history'];
+var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','lotMoves','boughtIn','holds','recalls','complaints','concerns','history'];
 
 function fwDemoDay(offset) { var d = new Date(); d.setDate(d.getDate() + offset); return fwLocalDate(d); }
 // A simple drawn line used as the demo signature (an SVG picture, no real person's signature).
@@ -14821,9 +14867,11 @@ function fwDemoBuild() {
     { cropId:P.butter.id, slabs:4, holesPerSlab:100, totalSown:400, expectedTransplant:D(18), status:'germinating' }] }, g3);
   add('transplantLogs', { batchId:g1, batchNumber:g1n, cropId:P.butter.id, cropName:P.butter.name, dateSown:D(-60), dateTransplanted:D(-38), bays:['Bay 1'], bay:'Bay 1', beds:'1-4', qtyTransplanted:372, qtySown:400, successRate:93, notes:'' });
   add('transplantLogs', { batchId:g1, batchNumber:g1n, cropId:P.spinach.id, cropName:P.spinach.name, dateSown:D(-60), dateTransplanted:D(-41), bays:['Bay 2'], bay:'Bay 2', beds:'1-2', qtyTransplanted:176, qtySown:200, successRate:88, notes:'Some damping off on one slab.' });
-  add('harvest', { date:D(-9), crop:P.butter.name, batchRef:g1n, buyerId:B.glg, crates:12, unitsPerCrate:12, units:144, plantsConsumed:150, plantsPerUnit:1, grade:'A', harvestedBy:'Jane Smith', harvestedByName:'Jane Smith', invoiceId:i4.id, notes:'6 plants culled for tip burn.' });
-  add('harvest', { date:D(-2), crop:P.butter.name, batchRef:g1n, buyerId:B.hsm, crates:6, unitsPerCrate:12, units:72, plantsConsumed:72, plantsPerUnit:1, grade:'A', harvestedBy:'Jane Smith', harvestedByName:'Jane Smith', invoiceId:i5.id, notes:'' });
-  add('harvest', { date:D(-2), crop:P.spinach.name, batchRef:g1n, buyerId:'', crates:2, unitsPerCrate:10, units:20, plantsConsumed:40, plantsPerUnit:2, grade:'B', harvestedBy:'Sam Lee', harvestedByName:'Sam Lee', invoiceId:'', notes:'B grade, sold at the gate.' });
+  var H = {}; [['b1', P.butter.name, -9], ['b2', P.butter.name, -2], ['spin', P.spinach.name, -2]].forEach(function (x) { var id = newId('harvest'); H[x[0]] = { id:id, lot:trCode(x[1], D(x[2]), id) }; });
+  [[i4, 'b1', 12], [i5, 'b2', 6]].forEach(function (x) { x[0].data.lots = [{ id:H[x[1]].id, lot:H[x[1]].lot, crop:P.butter.name, qty:x[2], unit:'crates', src:'harvest' }]; x[0].data.lotIds = [H[x[1]].id]; });
+  add('harvest', { lot:H.b1.lot, date:D(-9), crop:P.butter.name, batchRef:g1n, buyerId:B.glg, crates:12, unitsPerCrate:12, units:144, plantsConsumed:150, plantsPerUnit:1, grade:'A', harvestedBy:'Jane Smith', harvestedByName:'Jane Smith', invoiceId:i4.id, notes:'6 plants culled for tip burn.' }, H.b1.id);
+  add('harvest', { lot:H.b2.lot, date:D(-2), crop:P.butter.name, batchRef:g1n, buyerId:B.hsm, crates:6, unitsPerCrate:12, units:72, plantsConsumed:72, plantsPerUnit:1, grade:'A', harvestedBy:'Jane Smith', harvestedByName:'Jane Smith', invoiceId:i5.id, notes:'' }, H.b2.id);
+  add('harvest', { lot:H.spin.lot, date:D(-2), crop:P.spinach.name, batchRef:g1n, buyerId:'', crates:2, unitsPerCrate:10, units:20, plantsConsumed:40, plantsPerUnit:2, grade:'B', harvestedBy:'Sam Lee', harvestedByName:'Sam Lee', invoiceId:'', notes:'B grade, sold at the gate.' }, H.spin.id);
 
   // Chemicals, stock, store checks, disposal and equipment
   var C = {}, who = 'Jane Smith';
@@ -14935,6 +14983,16 @@ function fwDemoBuild() {
   [['Vehicles reversing in the yard', 'Yard', 'high', 'Drivers wait for a guide. Walk on the marked path. Wear a bright vest.', 11], ['Mixing chemicals', 'Chemical store', 'medium', 'Trained people only. Gloves, goggles and apron on. Eye wash is by the door.', 150], ['Wet packhouse floor', 'Packhouse', 'low', 'Non-slip boots. Squeegee after every wash down.', 210]].forEach(function (z) {
     add('hazards', { name:z[0], place:z[1], harm:'Anyone working nearby', level:z[2], controls:z[3], owner:'Jane Smith', reviewedDate:D(z[4] - 365), reviewDate:D(z[4]), archived:false }); });
   add('firstAidChecks', stamp({ kit:'Main first aid kit', date:D(-30), items:PP_KIT_ITEMS.map(function (t) { return { text:t, ok:true, note:'' }; }), problems:0 }));
+
+  // Trace and recall: lots on two deliveries, some waste, a released hold, a practice recall, a complaint
+  add('lotMoves', stamp({ lotId:H.spin.id, lot:H.spin.lot, crop:P.spinach.name, src:'harvest', type:'waste', qty:-1, unit:'crates', date:D(-1), reason:'Wilted, composted' }));
+  var bought = newId('boughtIn'), boughtLot = 'BI-' + trCode(P.cos.name, D(-10), bought);
+  add('boughtIn', stamp({ lot:boughtLot, supplier:'Example Neighbour Growers', supplierLot:'ENG-771', crop:P.cos.name, qty:10, unit:'crates', date:D(-10), certified:true, certNumber:'DEMO-4410', notes:'Short of cos that week.' }), bought);
+  i4.data.lots.push({ id:bought, lot:boughtLot, crop:P.cos.name, qty:8, unit:'crates', src:'boughtIn' }); i4.data.lotIds.push(bought);
+  add('holds', stamp({ lotId:H.b2.id, lot:H.b2.lot, crop:P.butter.name, src:'harvest', date:D(-2), reason:'Waiting for the residue result', outcome:'released', closedAt:ts, closedBy:who, closedByUid:ceUid(), closedNote:'Result came back clear' }));
+  add('recalls', stamp({ practice:true, date:D(-8), reason:'Yearly practice', lots:[{ id:H.b1.id, lot:H.b1.lot, crop:P.butter.name }], lotIds:[H.b1.id], buyers:[{ id:B.glg, name:'Greenleaf Grocers', contact:'Jane Smith, 555 0101', sent:[{ lot:H.b1.lot, number:i4.data.number, date:D(-9), amount:'12 crates' }] }], contacts:(function(){ var c = {}; c[B.glg] = { at:ts, by:who, byUid:ceUid(), how:'Phone', note:'All 12 crates found in the chiller' }; return c; })(), lastContact:B.glg,
+    closedAt:ts, closedBy:who, closedByUid:ceUid(), closedNote:'All produce found. Add a second phone number for each buyer.', accounted:[{ lot:H.b1.lot, crop:P.butter.name, unit:'crates', made:12, sent:12, waste:0, left:0 }] }));
+  add('complaints', stamp({ from:'Greenleaf Grocers', date:D(-7), invoiceNumber:i4.data.number, invoiceId:i4.id, crop:P.butter.name, what:'Two heads had brown edges.', cause:'Tip burn missed at packing.', action:'Check inner leaves when packing.', actionOwner:'Sam Lee', actionDue:D(5) }));
 
   // Visitors
   var v1 = new Date(); v1.setDate(v1.getDate() - 7); v1.setHours(10, 5, 0, 0);
@@ -15153,6 +15211,26 @@ body:not(.fw-has-hydro) .fw-hydro-only{display:none!important}
 .ce-hist ul{margin:4px 0 0 18px;padding:0;font-size:var(--fs-sm);}
 .ce-hold{background:var(--fw-bad-bg);color:var(--fw-bad);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px;}
 .ce-hold label{color:var(--fw-bad);margin-top:10px;}
+/* ===== FarmWise v6: trace and recall ===== */
+.tr-find{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px;}
+.tr-find input[type=search]{flex:1 1 280px;max-width:520px;}
+.tr-find input[type=date]{width:auto;}
+.tr-find label{margin:0;}
+.tr-find label.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
+.tr-head{display:flex;gap:12px;align-items:baseline;margin:0 0 12px;}
+.tr-head h2{font-size:var(--fs-lg);margin:0;}
+.tr-lot{background:var(--fw-surface,#fff);border:1px solid var(--fw-line);border-radius:var(--radius);margin-bottom:14px;}
+.tr-lot header{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--fw-line);}
+.tr-lot header>div{flex:1;min-width:0;}
+.tr-step{display:grid;grid-template-columns:130px 1fr;gap:12px;padding:10px 16px;border-bottom:1px solid var(--fw-line);}
+.tr-step:last-child{border-bottom:0;}
+.tr-label{color:var(--fw-text-3);font-size:var(--fs-sm);padding-top:1px;}
+.tr-line{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;padding:1px 0;overflow-wrap:anywhere;}
+#tr-pick-fix,#tr-pick-inv,#tr-pick-ps{margin-bottom:14px;}
+.tr-pick{display:grid;grid-template-columns:minmax(0,1fr) 100px auto auto;gap:8px;align-items:center;margin-bottom:8px;}
+.tr-pick .tr-stop{grid-column:1/-1;color:var(--fw-bad);font-size:var(--fs-sm);}
+.tr-lotline{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px;}
+@media (max-width:640px){.tr-step{grid-template-columns:1fr;gap:2px;}.tr-pick{grid-template-columns:1fr 90px;}.tr-pick select{grid-column:1/-1;}}
 @media (max-width:640px){
   .ce-form{grid-template-columns:1fr;}
   .ce-used-row{grid-template-columns:1fr 1fr;}
@@ -15297,7 +15375,7 @@ async function saveSettings() {
       weatherLat:_fwLoc.weather.lat, weatherLng:_fwLoc.weather.lng, weatherCountry:_fwLoc.weather.country || '', weatherPrecision:_fwLoc.weather.precision || '',
       addressLat:_fwLoc.address.lat, addressLng:_fwLoc.address.lng, addressCountry:_fwLoc.address.country || '', addressPrecision:_fwLoc.address.precision || '',
       tempUnit:val('set-temp-unit') || fwTempUnit(), timeZone:val('set-timezone') || settings.timeZone || '',
-      auditScheme:String(val('set-audit-scheme')).trim(), auditDate:val('set-audit-date'),
+      auditScheme:String(val('set-audit-scheme')).trim(), auditDate:val('set-audit-date'), certScheme:String(val('set-cert-scheme')).trim(), certNumber:String(val('set-cert-number')).trim(), certExpires:val('set-cert-expires'),
       farmStyle:FW_FARM_STYLES[val('set-farm-style')] ? val('set-farm-style') : fwFarmStyle(),
       farmSize:Math.max(0, parseFloat(val('set-farm-size')) || 0),
       farmSizeUnit:FW_AREA_UNITS[val('set-farm-size-unit')] ? val('set-farm-size-unit') : 'ha',
@@ -15348,6 +15426,10 @@ function fwOpenRow(kind, id) {
   else if (kind === 'firm') ppFirmView(id);
   else if (kind === 'incident') ppReportView(id);
   else if (kind === 'hazard') ppHazardView(id);
+  else if (kind === 'lot') trLotView(id);
+  else if (kind === 'recall') trRecallView(id);
+  else if (kind === 'complaint') trComplaintView(id);
+  else if (kind === 'concern') trConcernView(id);
 }
 document.addEventListener('click', function(e){
   var tr = e.target.closest && e.target.closest('tr.fw-click-row');
@@ -15558,7 +15640,7 @@ openHarvestModal = function(id) {
     if (p && p.upc && !document.getElementById('harvest-upc').value) document.getElementById('harvest-upc').value = p.upc;
     fwHarvestUnitChange(true);
   };
-  fwHarvestUnitChange(false);
+  fwHarvestUnitChange(false); trHarvestBox(h);
   if (!id) document.getElementById('harvest-date').value = fwLocalToday();
   var box = document.getElementById('harvest-hold'); box.hidden = true; box.innerHTML = '';
   if (h && h.phiOverride) { box.hidden = false; box.innerHTML = '<strong>Harvested inside a withholding period.</strong><div>Allowed by ' + fwEsc(h.phiOverride.by) + ': ' + fwEsc(h.phiOverride.reason) + '</div>'; }
@@ -15618,11 +15700,10 @@ async function saveHarvestEntry() {
   if (override) data.phiOverride = override;
   try {
     if (btn) { btn.textContent = 'Saving...'; btn.disabled = true; }
-    if (id) await db.collection('harvest').doc(id).update(data);
-    else { data.createdAt = firebase.firestore.FieldValue.serverTimestamp(); await db.collection('harvest').add(data); }
+    var saved = await trSaveHarvest(id, data);
     closeModal('harvest-modal');
     await loadHarvestLog();
-    toast('Harvest saved');
+    ceSaid(saved, 'Harvest saved' + (data.lot ? '. Lot ' + data.lot : ''));
   } catch (e) { toast('Harvest not saved: ' + e.message, true); }
   finally { if (btn) { btn.textContent = 'Save harvest entry'; btn.disabled = false; } }
 }
@@ -15699,7 +15780,7 @@ function renderHarvestLog() {
     var q = fwHarvestQty(h), kg = fwHarvestKg(h), def = FW_HARVEST_UNITS[q.unit] || { label:q.unit };
     var gradeColor = h.grade === 'A' ? 'var(--fw-ok-strong)' : h.grade === 'B' ? 'var(--fw-gold)' : 'var(--fw-bad)';
     var ps = !h.packingSlipCreated ? '<button data-id="' + fwEsc(h.id) + '" data-action="harvest-to-ps" class="btn btn-ghost btn-sm">Create packing slip</button>' : '';
-    var where = [h.batchRef, h.block].filter(Boolean).join(', ');
+    var where = [h.lot ? 'Lot ' + h.lot : '', h.batchRef, h.block].filter(Boolean).join(', ');
     return '<tr class="fw-click-row" data-open="harvest" data-id="' + fwEsc(h.id) + '" tabindex="0" title="Open harvest entry">'
       + '<td>' + fwH(formatDate(h.date) || '\u2013') + '</td>'
       + '<td><strong>' + fwH(h.crop || '\u2013') + '</strong>' + (where ? '<div class="fw-muted" style="font-size:var(--fs-xs)">' + fwH(where) + '</div>' : '') + '</td>'
@@ -15716,10 +15797,10 @@ function renderHarvestLog() {
 }
 function exportHarvestCSV() {
   if (!harvestRecords.length) { toast('No harvest records to export', true); return; }
-  var headers = ['Date','Crop','Batch','Block or area','Buyer','Amount','Unit','Weight (kg)','Area harvested','Area unit','Crates','Units per crate','Total units','Plants used','Plants per unit','Grade','Notes'];
+  var headers = ['Date','Lot','Crop','Batch','Block or area','Buyer','Amount','Unit','Weight (kg)','Area harvested','Area unit','Crates','Units per crate','Total units','Plants used','Plants per unit','Grade','Notes'];
   var rows = harvestRecords.map(function(h){
     var q = fwHarvestQty(h), kg = fwHarvestKg(h);
-    return [h.date || '', h.crop || '', h.batchRef || '', h.block || '', getBuyerName(h.buyerId), q.qty, q.unit, kg == null ? '' : Math.round(kg * 100) / 100,
+    return [h.date || '', h.lot || '', h.crop || '', h.batchRef || '', h.block || '', getBuyerName(h.buyerId), q.qty, q.unit, kg == null ? '' : Math.round(kg * 100) / 100,
       h.areaHarvested || '', h.areaHarvested ? (h.areaUnit || '') : '', h.crates || 0, h.unitsPerCrate || '', h.units || 0, h.plantsConsumed || '', h.plantsPerUnit || 1, h.grade || 'A', h.notes || '']
       .map(function(c){ return '"' + fwCell(c).replace(/"/g, '""') + '"'; }).join(',');
   });
@@ -15732,6 +15813,7 @@ openProductModal = function(id) {
   var p = id ? products.find(function(x){ return x.id === id; }) : null;
   var hu = document.getElementById('p-harvest-unit');
   if (hu) { hu.innerHTML = '<option value="">Same as the farm (' + fwEsc(FW_HARVEST_UNITS[fwFarmHarvestUnit()].label) + ')</option>' + fwHarvestUnitOptions(); hu.value = p && p.harvestUnit ? p.harvestUnit : ''; }
+  var pc = document.getElementById('p-certified'); if (pc) pc.checked = !!(p && p.certified);
   var hk = document.getElementById('p-harvest-unit-kg'); if (hk) hk.value = p && p.harvestUnitKg ? p.harvestUnitKg : '';
 };
 
@@ -16130,6 +16212,7 @@ function ceFormDraw() {
       return '<div class="ce-ask"><span id="cek-t' + i + '">' + fwEsc(t) + '</span><div class="ce-ask-opts" role="radiogroup" aria-labelledby="cek-t' + i + '"><label><input type="radio" name="cek-' + i + '" value="ok">OK</label><label><input type="radio" name="cek-' + i + '" value="bad" onchange="document.getElementById(\'cek-n' + i + '\').hidden=false">Problem</label></div>'
         + '<input type="text" id="cek-n' + i + '" maxlength="300" aria-label="What is wrong" placeholder="What is wrong, and what will be done" hidden></div>';
     }).join('') + '</div>';
+    if (x.type === 'pick') return '<div class="ce-wide" id="tr-pick-fix"></div>';
     if (x.type === 'check') return '<div class="form-group ce-wide"><label class="ce-check"><input type="checkbox" id="' + fwEsc(id) + '"' + (val ? ' checked' : '') + '>' + fwEsc(x.label) + '</label></div>';
     if (x.type === 'select') box = '<select id="' + fwEsc(id) + '"' + (x.redraw ? ' onchange="ceFormRedraw()"' : '') + (x.off ? ' disabled' : '') + '>' + x.opts.map(function(o){ return '<option value="' + fwEsc(o[0]) + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + fwEsc(o[1]) + '</option>'; }).join('') + '</select>';
     else if (x.type === 'textarea') box = '<textarea id="' + fwEsc(id) + '" rows="' + (x.rows > 0 ? Number(x.rows) : 2) + '" maxlength="4000" placeholder="' + fwEsc(x.ph || '') + '">' + fwEsc(val) + '</textarea>';
@@ -16154,7 +16237,7 @@ async function ceFormSave() {
   var v = ceFormValues(); err.hidden = true;
   try {
     f.fields.forEach(function(x){
-      if (x.req && (v[x.k] == null || v[x.k] === '')) throw new Error('Fill in: ' + x.label + '.');
+      if (x.req && (v[x.k] == null || v[x.k] === '')) throw new Error('Fill in: ' + x.label.replace(/\?$/, '') + '.');
       if (x.type === 'number' && v[x.k] != null && !(v[x.k] >= 0)) throw new Error(x.label + ' must be 0 or more.');
     });
     btn.disabled = true; btn.textContent = 'Saving...';
@@ -16166,7 +16249,7 @@ async function ceFormSave() {
   finally { btn.disabled = false; btn.textContent = f.save || 'Save'; }
 }
 function ceRefresh() {
-  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
+  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'trace') trRender(); else if (currentPage === 'invoices') renderInvoices(); else if (currentPage === 'packingslips') renderPackingSlips(); else if (currentPage === 'harvestlog') renderHarvestLog(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
   renderSidebar();
 }
 
@@ -16282,7 +16365,7 @@ async function ceWithFiles(r, files) {
   for (var i = 0; i < files.length; i++) { var fb = db.batch(); fb.set(db.collection('farmFiles').doc(), files[i]); if (await ceCommit(fb) === 'later') r = 'later'; }
   return r;
 }
-function ceListOf(col) { return { chemicals:chemicals, equipment:equipment, staff:staff, contractors:contractors, hazards:hazards }[col] || []; }
+function ceListOf(col) { return { chemicals:chemicals, equipment:equipment, staff:staff, contractors:contractors, hazards:hazards, boughtIn:boughtIn }[col] || []; }
 async function ceArchive(col, id) {
   var x = ceListOf(col).find(function(c){ return c.id === id; }); if (!x) return;
   if (!x.archived && col === 'chemicals' && ceStock(id).total > 0 && !confirm(x.name + ' still has stock. Archive it anyway?')) return;
@@ -16462,11 +16545,13 @@ function eqCsv() {
 var CE_WORDS = { date:'Date', time:'Start time', finishTime:'Finish time', product:'Product or mix', rate:'Rate', volume:'Volume applied (L)', mixed:'New mix made (L)', bays:'Area treated', areaTreated:'Area sprayed', crop:'Crop', target:'Target', phi:'Days until harvest', safeHarvestDate:'Safe harvest date', reentryHours:'Hours until re-entry', weather:'Weather', windSpeed:'Wind speed', windDir:'Wind from', operator:'Sprayed by', applicatorCert:'Certificate no.', contractor:'Contractor', stockFrom:'Products came from', equipmentName:'Sprayer', notes:'Notes', used:'Products used',
   name:'Name', active:'Active ingredient', approvalNo:'Registration number', form:'Form', crops:'Allowed crops', supplier:'Supplier', minStock:'Low stock level', archived:'Archived', kind:'Type', serial:'Serial number', location:'Kept in', calibrateDays:'Calibrate every (days)', serviceDays:'Service every (days)', startDate:'In use since',
   job:'Job', contractorName:'Works for', starts:'Started on', ends:'Left on', work:'Work', contact:'Contact', phone:'Phone', email:'Email', title:'Name on it', number:'Number', issuer:'Issued by', issued:'Start date', expires:'Expiry date',
-  place:'Where', what:'What happened', who:'Who was hurt', injury:'Injury', treatment:'Treatment', immediate:'Done straight away', regulator:'Regulator told', action:'Follow-up', actionOwner:'Person in charge', actionDue:'Due date', harm:'Who could be hurt', level:'Risk', controls:'How we stay safe', owner:'Person in charge', reviewedDate:'Reviewed on', reviewDate:'Review due' };
+  place:'Where', what:'What happened', who:'Who was hurt', injury:'Injury', treatment:'Treatment', immediate:'Done straight away', regulator:'Regulator told', action:'Follow-up', actionOwner:'Person in charge', actionDue:'Due date', harm:'Who could be hurt', level:'Risk', controls:'How we stay safe', owner:'Person in charge', reviewedDate:'Reviewed on', reviewDate:'Review due',
+  lot:'Lot code', qty:'Amount', unit:'Unit', batchRef:'Seed or transplant batch', block:'Block', grade:'Grade', harvestedByName:'Harvested by', supplierLot:'Their lot code', certified:'Certified', certNumber:'Certificate number', from:'From', invoiceNumber:'Delivery number', cause:'Cause', lots:'Lots' };
 function ceWord(k, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return 'empty';
   if (k === 'used') return v.map(function(u){ return u.name + ' ' + ceAmount(Number(u.qty) || 0, u.unit) + (u.batch ? ' (batch ' + u.batch + ')' : ''); }).join('; ');
   if (k === 'bays') return v.map(fwAreaLabel).join(', ');
+  if (k === 'lots') return v.map(function(l){ return l.lot + ' ' + trAmount(Number(l.qty) || 0, l.unit); }).join('; ');
   if (/date$|^(starts|ends|issued|expires|actionDue)$/i.test(k)) return formatDate(String(v));
   if (k === 'kind') return PP_STAFF[v] || PP_REPORTS[v] || String(v);
   if (k === 'regulator') return PP_TOLD[v] || String(v);
@@ -16768,7 +16853,7 @@ function ppHarvestBy(h) {
 function ppHarvesterName() { var s = document.getElementById('harvest-harvested-by'); return s.value ? s.options[s.selectedIndex].text : ''; }
 
 // ---------- the page
-var PP_TABS = [['staff', 'Staff', ppSeesStaff], ['contractors', 'Contractors', ppSeesStaff], ['incidents', 'Safety reports', function(){ return true; }], ['hazards', 'Hazards', function(){ return true; }], ['firstaid', 'First aid', ppSeesSafety], ['visitors', 'Visitors', function(){ return true; }]];
+var PP_TABS = [['staff', 'Staff', ppSeesStaff], ['contractors', 'Contractors', ppSeesStaff], ['incidents', 'Safety reports', function(){ return true; }], ['hazards', 'Hazards', function(){ return true; }], ['firstaid', 'First aid', ppSeesSafety], ['concerns', 'Staff concerns', function(){ return true; }], ['visitors', 'Visitors', function(){ return true; }]];
 function ppGo(t) { _ppTab = t; ppRender(); }
 function ppBadge(s) { return '<span class="badge ' + fwEsc(s.cls) + '">' + fwEsc(s.t) + '</span>'; }
 function ppShort(t, n) { t = String(t || ''); return t.length > n ? t.slice(0, n - 1).trim() + '\u2026' : t; }
@@ -16826,6 +16911,12 @@ function ppRender() {
       return ppRow('hazard', z.id, 'Open hazard') + ['<strong>' + fwEsc(z.name) + '</strong>' + (z.archived ? ' <span class="badge">Archived</span>' : '') + (z.place ? '<div class="sp-muted">' + fwEsc(z.place) + '</div>' : ''), ppBadge(PP_RISK[z.level] || PP_RISK.low), fwEsc(ppShort(z.controls, 140)), z.reviewDate ? fwEsc(formatDate(z.reviewDate)) + (z.reviewDate < today ? '<br><span class="badge fw-warn">Overdue</span>' : '') : '\u2013'].join('</td><td>') + PP_ACTS
         + ppAct('Open', 'ppHazardView', z.id) + (safe ? ppAct('Edit', 'ppHazardForm', z.id) + ppArchiveBtn('hazards', z) : '') + PP_END;
     }).join('') || ceEmpty(5, 'No hazards listed yet. Start with vehicles, chemicals, wet floors, machinery and working at height.');
+  } else if (_ppTab === 'concerns') {
+    acts = ceBtn('Raise a concern', 'trConcernForm()', 1);
+    note = trHears() ? 'Private. Only admins and people chosen to handle concerns see this list.' : 'Only your own concerns show here. They are read only by admins and the people chosen to handle them.';
+    head = ['Date', 'Concern', 'Raised by', 'Status', 'Actions'];
+    rows = concerns.map(function(c){ return ppRow('concern', c.id, 'Open concern') + [fwEsc(formatDate(c.date)), fwEsc(ppShort(c.what, 140)), fwEsc(c.by), ppBadge(trCaseState(c, today)) + (c.closedAt ? '<div class="sp-muted">' + fwEsc(c.closedNote) + '</div>' : '')].join('</td><td>') + PP_ACTS + ppAct('Open', 'trConcernView', c.id) + (trHears() && !c.closedAt ? ppAct('Plan', 'trConcernPlan', c.id) + ppAct('Close', 'trConcernClose', c.id) : '') + PP_END; }).join('')
+      || ceEmpty(5, trHears() ? 'No concerns raised.' : 'You have not raised any concerns.');
   } else {
     acts = (spIsAdmin() ? ceBtn('Edit kits and checklist', 'ppKitSettings()') : '') + (safe ? ceBtn('Check a kit', 'ppKitForm()', 1) : '');
     note = ppKitsDue().map(function(k){ return k.kit + ': ' + (k.due ? 'next check ' + formatDate(k.due) : 'not checked yet'); }).join('. ') + '.';
@@ -17070,6 +17161,527 @@ function ppAttention(today) {
   var rev = hazards.filter(function(z){ return !z.archived && z.reviewDate && z.reviewDate <= today; }); if (rev.length) a.push({ ic:'flag', cls:'fw-warn', t:n(rev.length, 'hazard needs', 'hazards need') + ' a review', s:names(rev.map(function(z){ return z.name; })), a:'Open', go:go('hazards') });
   var fix = firstAidChecks.filter(function(k){ return k.problems > 0 && !k.fixedAt; }); if (fix.length) a.push({ ic:'flag', cls:'fw-bad', t:'First aid kit has problems to fix', s:names(fix.map(function(k){ return k.kit; })), a:'Open', go:go('firstaid') });
   var due = firstAidChecks.length || settings.firstAidKits ? ppKitsDue().filter(function(k){ return !k.due || k.due <= today; }) : []; if (due.length) a.push({ ic:'flag', cls:'fw-warn', t:n(due.length, 'first aid check is', 'first aid checks are') + ' due', s:names(due.map(function(k){ return k.kit; })), a:'Open', go:go('firstaid') });
+  return a;
+}
+</script>
+<script>
+// ===================================================================
+// FarmWise v6: Trace and recall. Every harvest gets a lot code, deliveries record which lots went out,
+// and from those two links a lot can be followed back to its seed and sprays, and forward to its buyers.
+// What is left of a lot is never typed in: it is harvested, less sent, plus or minus lotMoves.
+// Lots on hold are listed in lotStatus/held, so firestore.rules can refuse them on a delivery.
+// Staff concerns (a tab of People and safety) live here too.
+// ===================================================================
+var transplants = [], lotMoves = [], boughtIn = [], holds = [], recalls = [], complaints = [], concerns = [];
+var _trHeld = [], _trTab = 'trace', _trQ = '', _trStart = null, _trAll = false, _trFrom = '', _trTo = '', _trPick = { inv:[], ps:[], fix:[] }, _trFix = null;
+
+function trSees() { return ['trace_view', 'trace_edit', 'trace_approve'].some(hasPermission); }
+function trEdits() { return hasPermission('trace_edit'); }
+function trPicks() { return hasPermission('trace_edit') || hasPermission('inv_create') || hasPermission('inv_edit'); }
+function trHears() { return hasPermission('concern_view'); }
+async function trLoad() {
+  var read = async function(ok, query) { if (!ok) return []; try { return (await query()).docs.map(function(d){ return Object.assign({}, d.data(), { id:d.id }); }); } catch (e) { console.error('trace:', e); return []; } };
+  var all = function(n){ return function(){ return db.collection(n).get(); }; }, see = trSees(), lots = see || trPicks();
+  var got = await Promise.all([ read(see, all('transplantLogs')), read(lots, all('lotMoves')), read(lots, all('boughtIn')), read(lots, all('holds')), read(see, all('recalls')), read(see, all('complaints')),
+    read(true, function(){ return trHears() ? db.collection('concerns').get() : db.collection('concerns').where('byUid', '==', ceUid()).get(); }), read(true, all('lotStatus')) ]);
+  var newest = function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')) || ceMs(b.atServer) - ceMs(a.atServer); };
+  transplants = got[0]; lotMoves = got[1].sort(newest); boughtIn = got[2].sort(newest); holds = got[3].sort(newest); recalls = got[4].sort(newest); complaints = got[5].sort(newest); concerns = got[6].sort(newest);
+  _trHeld = (got[7].find(function(x){ return x.id === 'held'; }) || {}).ids || [];
+}
+var _fw6LoadOps = loadOpsData;
+loadOpsData = async function() { await Promise.all([_fw6LoadOps(), trLoad()]); };
+var _fw6LoadHarvest = loadHarvestLog;
+loadHarvestLog = async function() { await _fw6LoadHarvest(); if (currentPage === 'trace') trRender(); };
+
+// ---------- lots
+// The end of the code comes from the record's own id, so two phones without signal can never make the same one.
+function trCode(crop, date, id) { return (String(crop || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || 'LOT') + '-' + String(date || '').replace(/-/g, '').slice(2) + '-' + String(id).slice(-4).toUpperCase(); }
+function trRound(n) { return Math.round(n * 1000) / 1000; }
+function trAmount(n, unit) { var u = FW_HARVEST_UNITS[unit] || { label:unit || '' }; return fwFmtNum(n, 2) + ' ' + (Math.abs(n) === 1 && u.word ? u.word : u.label); }
+function trLots() {
+  var sent = {}, moved = {}, open = {}, byId = {}, byNo = {}, out = [];
+  (invoices || []).forEach(function(i){ byId[i.id] = i; if (i.number) byNo[i.number] = i; (i.lots || []).forEach(function(l){ (sent[l.id] = sent[l.id] || []).push({ inv:i, qty:Number(l.qty) || 0 }); }); });
+  lotMoves.forEach(function(m){ (moved[m.lotId] = moved[m.lotId] || []).push(m); });
+  holds.forEach(function(h){ if (!h.closedAt || h.outcome === 'dumped') open[h.lotId] = h; });
+  var add = function(rec, src, code, q, linked) {
+    var s = sent[rec.id] || [], m = moved[rec.id] || [], total = function(l){ return l.reduce(function(n, x){ return n + (Number(x.qty) || 0); }, 0); };
+    var l = { id:rec.id, src:src, rec:rec, lot:code, crop:rec.crop || '', date:rec.date || '', unit:q.unit, made:q.qty, sent:s, sentQty:trRound(total(s)), moves:m, moved:trRound(total(m)), hold:open[rec.id] || null, tracked:!!rec.lot || s.length > 0 };
+    l.left = trRound(l.made - l.sentQty + l.moved); l.dumped = !!(l.hold && l.hold.outcome === 'dumped'); l.held = !l.dumped && (!!l.hold || _trHeld.indexOf(rec.id) >= 0);
+    // Linked by hand before lots were recorded: we know where it went, but not how much.
+    l.linked = linked && !s.some(function(x){ return x.inv.id === linked.id; }) ? linked : null;
+    out.push(l);
+  };
+  harvestRecords.forEach(function(h){ add(h, 'harvest', h.lot || trCode(h.crop, h.date, h.id), fwHarvestQty(h), byId[h.invoiceId] || byNo[h.invoiceRef]); });
+  boughtIn.forEach(function(b){ add(b, 'boughtIn', b.lot, { qty:Number(b.qty) || 0, unit:b.unit }); });
+  return out.sort(function(a, b){ return b.date.localeCompare(a.date); });
+}
+function trLot(id) { return trLots().find(function(l){ return l.id === id; }) || null; }
+function trState(l) {
+  if (l.dumped) return { cls:'', t:'Dumped' }; if (l.held) return { cls:'fw-bad', t:'On hold' }; if (!l.tracked) return { cls:'', t:'Before lot records' };
+  return l.left < 0 ? { cls:'fw-warn', t:'Count needed' } : l.left === 0 ? { cls:'', t:'All gone' } : { cls:'fw-ok', t:'In store' };
+}
+function trFromText(l) { return l.src === 'boughtIn' ? 'Bought from ' + (l.rec.supplier || 'another grower') : [l.rec.batchRef, l.rec.block].filter(Boolean).join(', ') || 'No batch or block recorded'; }
+// Is this record part of a delivery, a hold or a store count? Then it cannot just be deleted.
+function trUsed(id) { var l = trLot(id); return !l ? '' : l.sent.length ? 'delivery ' + l.sent[0].inv.number : l.hold ? 'a hold' : l.moves.length ? 'waste or a store count' : ''; }
+
+// ---------- following a lot back
+function trPlanted(l) {
+  if (l.src !== 'harvest' || !l.rec.batchRef) return [];
+  var all = transplants.filter(function(t){ return t.batchNumber === l.rec.batchRef; }), mine = all.filter(function(t){ return ceKey(t.cropName) === ceKey(l.crop); });
+  return mine.length ? mine : all;
+}
+function trSown(l) { return l.src === 'harvest' && l.rec.batchRef ? germBatches.find(function(b){ return b.batchNumber === l.rec.batchRef; }) || null : null; }
+function trSince(l) { var d = trPlanted(l).map(function(t){ return t.dateTransplanted || ''; }).filter(Boolean).sort(); return d[0] || fwAddDays(l.date, -180); }
+// Sprays on the same ground, between planting and harvest. When either place was not recorded the spray is shown, marked as not certain.
+function trSprays(l) {
+  if (l.src !== 'harvest' || !l.date) return [];
+  var from = trSince(l), areas = [], push = function(v){ String(v || '').split(/[,;]/).forEach(function(x){ x = ceKey(fwAreaLabel(x.trim())); if (x) areas.push(x); }); };
+  if (l.rec.block) push(l.rec.block); else trPlanted(l).forEach(function(t){ if (Array.isArray(t.bays) && t.bays.length) t.bays.forEach(push); else push(t.bay); });
+  return sprayLogs.map(function(s){
+    if (!(s.date >= from && s.date <= l.date)) return null;
+    var b = s.bays || []; if (b.indexOf('all') >= 0 || (areas.length && b.some(function(x){ return areas.indexOf(ceKey(fwAreaLabel(x))) >= 0; }))) return { s:s, sure:true };
+    return !areas.length || !b.length ? { s:s, sure:false } : null;
+  }).filter(Boolean).sort(function(a, b){ return String(a.s.date).localeCompare(String(b.s.date)); });
+}
+function trFind(q) {
+  var k = ceKey(q), out = [], has = function(v){ return ceKey(v).indexOf(k) >= 0; }; if (k.length < 2) return out;
+  trLots().forEach(function(l){ if (has(l.lot) || (l.rec.supplierLot && has(l.rec.supplierLot))) out.push({ kind:'lot', id:l.id, t:l.lot, s:l.crop + ', ' + formatDate(l.date), exact:ceKey(l.lot) === k }); });
+  (invoices || []).forEach(function(i){ if (i.number && has(i.number)) out.push({ kind:'delivery', id:i.id, t:i.number, s:getBuyerName(i.buyerId) + ', ' + formatDate(i.date), exact:ceKey(i.number) === k }); });
+  germBatches.forEach(function(b){ if (b.batchNumber && has(b.batchNumber)) out.push({ kind:'seed', id:b.id, t:b.batchNumber, s:'Seed batch, sown ' + formatDate(b.dateSown), exact:ceKey(b.batchNumber) === k }); });
+  sprayLogs.forEach(function(s){ var u = s.used || []; if (has(s.product) || u.some(function(x){ return has(x.name) || (x.batch && has(x.batch)); })) out.push({ kind:'spray', id:s.id, t:s.product || 'Spray', s:'Sprayed ' + formatDate(s.date) + ' on ' + ((s.bays || []).map(fwAreaLabel).join(', ') || 'an area that was not recorded'), exact:false }); });
+  var ex = out.filter(function(x){ return x.exact; }); return ex.length ? ex : out;
+}
+function trLotsOf(start) {
+  var all = trLots();
+  if (start.kind === 'lot') return all.filter(function(l){ return l.id === start.id; });
+  if (start.kind === 'delivery') return all.filter(function(l){ return l.sent.some(function(s){ return s.inv.id === start.id; }) || (l.linked && l.linked.id === start.id); });
+  if (start.kind === 'seed') { var b = germBatches.find(function(x){ return x.id === start.id; }); return b ? all.filter(function(l){ return l.src === 'harvest' && l.rec.batchRef === b.batchNumber; }) : []; }
+  return all.filter(function(l){ return trSprays(l).some(function(x){ return x.s.id === start.id; }); });
+}
+function trGo(kind, id, label) { closeModal('ce-view-modal'); _trTab = 'trace'; _trStart = { kind:kind, id:id, t:label || '' }; _trQ = label || ''; showPage('trace'); }
+
+// ---------- the page
+var TR_TABS = [['trace', 'Trace'], ['lots', 'Lots in store'], ['balance', 'Balance'], ['holds', 'Holds and recalls'], ['complaints', 'Complaints']];
+function trTab(t) { _trTab = t; trRender(); }
+function trHead(head) { return '<div class="table-wrap"><table><thead><tr>' + head.map(function(h){ return '<th>' + fwEsc(h) + '</th>'; }).join('') + '</tr></thead><tbody>'; }
+var TR_END = '</tbody></table></div>';
+function trRender() {
+  var body = document.getElementById('tr-body'); if (!body || !trSees()) return;
+  document.getElementById('tr-tabs').innerHTML = TR_TABS.map(function(t){ var on = t[0] === _trTab; return '<button type="button" class="sp-tab' + (on ? ' active' : '') + '" aria-pressed="' + on + '" onclick="trTab(\'' + fwEsc(t[0]) + '\')">' + fwEsc(t[1]) + '</button>'; }).join('');
+  var out = { trace:trTracePage, lots:trLotsPage, balance:trBalancePage, holds:trHoldsPage, complaints:trComplaintsPage }[_trTab]();
+  var html = out.html, foot = out.acts || ''; // built with fwEsc by the functions above
+  document.getElementById('tr-actions').innerHTML = foot;
+  document.getElementById('tr-note').textContent = out.note + (canSeePage('invoices') ? '' : ' You cannot see invoices, so deliveries are missing here.');
+  body.innerHTML = html;
+}
+
+// ---------- Trace
+function trTracePage() {
+  var html = '<form class="tr-find" onsubmit="trSearch();return false"><label for="tr-q" class="sr-only">Lot code, delivery number, seed batch or spray product</label><input type="search" id="tr-q" list="tr-codes" value="' + fwEsc(_trQ) + '" placeholder="Lot code, delivery number, seed batch or spray product" autocomplete="off"><datalist id="tr-codes">' + trCodes().map(function(c){ return '<option value="' + fwEsc(c) + '"></option>'; }).join('') + '</datalist><button type="submit" class="btn btn-primary">Trace</button></form>';
+  var note = 'Follow produce back to its seed and sprays, and forward to every buyer who got it.';
+  if (!_trStart && !_trQ) return { note:note, html:html + '<div class="table-wrap">' + trNothing(harvestRecords.length ? 'Type a code above, or open a lot from Lots in store.' : 'Each harvest gets a lot code when you save it. Record a harvest first.') + '</div>' };
+  if (!_trStart) {
+    var hits = trFind(_trQ);
+    if (hits.length === 1) _trStart = hits[0];
+    else return { note:note, html:html + (hits.length ? '<div class="table-wrap">' + hits.slice(0, 40).map(trHit).join('') + '</div>' : '<div class="table-wrap">' + trNothing('Nothing found for "' + _trQ + '". Check the code on the crate label or the packing slip.') + '</div>') };
+  }
+  var lots = trLotsOf(_trStart), what = { lot:'Lot', delivery:'Delivery', seed:'Seed batch', spray:'Spray' }[_trStart.kind], edit = trEdits(), free = lots.filter(function(l){ return !l.held && !l.dumped; });
+  html += '<div class="tr-head"><h2>' + fwEsc(what + ' ' + (_trStart.t || '')) + '</h2><span class="fw-muted">' + fwEsc(lots.length + (lots.length === 1 ? ' lot' : ' lots')) + '</span></div>';
+  if (_trStart.kind === 'delivery') {
+    var inv = (invoices || []).find(function(i){ return i.id === _trStart.id; });
+    if (inv && !(inv.lots || []).length) html += '<div class="ce-lock fw-warn"><div><strong>No lots are recorded on this delivery.</strong><div>Add them while you still know which ones went out.</div></div>' + (trPicks() ? '<button type="button" class="btn btn-ghost btn-sm" onclick="trLotsForm(\'' + fwJs(inv.id) + '\')">Add lots</button>' : '') + '</div>';
+  }
+  if (!lots.length && _trStart.kind !== 'delivery') html += '<div class="table-wrap">' + trNothing(_trStart.kind === 'seed' ? 'Nothing has been harvested from this seed batch yet.' : _trStart.kind === 'spray' ? 'No harvest was picked from this area after the spray.' : 'This lot no longer exists.') + '</div>';
+  html += lots.slice(0, 60).map(trCard).join('') + (lots.length > 60 ? '<p class="sp-muted">Showing 60 of ' + lots.length + ' lots. The CSV has them all.</p>' : '');
+  return { note:note, html:html, acts:lots.length ? ceBtn('CSV', 'trCsv()') + ceBtn('Print', 'trPrint()') + (edit && free.length ? ceBtn('Put on hold', 'trHoldForm()') : '') + (edit ? ceBtn('Start a recall', 'trRecallForm()', 1) : '') : '' };
+}
+function trNothing(t) { return '<div class="empty-state"><p>' + fwEsc(t) + '</p></div>'; }
+function trCodes() { return trLots().slice(0, 150).map(function(l){ return l.lot; }).concat((invoices || []).slice(0, 100).map(function(i){ return i.number; })).filter(Boolean); }
+function trSearch() { _trQ = ceTrim(document.getElementById('tr-q').value); _trStart = null; trRender(); }
+function trHit(h) { return '<div class="fw-row"><div class="fw-row-text"><span class="fw-row-title">' + fwEsc(h.t) + '</span><span class="fw-muted">' + fwEsc(h.s) + '</span></div><button type="button" class="btn btn-ghost btn-sm" onclick="trGo(\'' + fwEsc(h.kind) + '\',\'' + fwJs(h.id) + '\',\'' + fwJs(h.t) + '\')">Trace</button></div>'; }
+function trStep(label, html) { return '<div class="tr-step"><div class="tr-label">' + fwEsc(label) + '</div><div>' + html + '</div></div>'; }
+function trLine(main, more, badge) { return '<div class="tr-line">' + (main ? '<span>' + fwEsc(main) + '</span>' : '') + (more ? '<span class="sp-muted">' + fwEsc(more) + '</span>' : '') + (badge ? ppBadge(badge) : '') + '</div>'; }
+var TR_GAP = { cls:'fw-warn', t:'Not recorded' };
+// One lot from seed to buyer. Every link that is missing says so.
+function trCard(l) {
+  var steps = '', r = l.rec, sown = trSown(l), planted = trPlanted(l), sprays = trSprays(l), p = fwProductByName(l.crop) || {};
+  if (l.src === 'boughtIn') steps += trStep('Bought in', trLine(r.supplier, [formatDate(r.date), r.supplierLot ? 'their lot ' + r.supplierLot : '', r.certified ? 'certified' + (r.certNumber ? ', no. ' + r.certNumber : '') : 'not certified'].filter(Boolean).join(', ')) + trLine(trAmount(l.made, l.unit), 'recorded by ' + r.by));
+  else {
+    steps += trStep('Seed', sown ? trLine(sown.batchNumber, ['sown ' + formatDate(sown.dateSown), p.seedBrand].filter(Boolean).join(', ')) : trLine(r.batchRef || 'No seed batch', '', TR_GAP));
+    if (planted.length || fwVocab().field !== true) steps += trStep('Planted', planted.length ? planted.map(function(t){ return trLine(((t.bays || []).map(fwAreaLabel).join(', ') || t.bay || 'Place not recorded'), [formatDate(t.dateTransplanted), t.beds ? 'beds ' + t.beds : ''].filter(Boolean).join(', ')); }).join('') : trLine('No planting record', '', TR_GAP));
+    steps += trStep('Sprays', (sprays.length ? sprays.map(function(x){ return trLine(x.s.product || 'Spray', [formatDate(x.s.date), x.s.operator, (x.s.used || []).filter(function(u){ return u.batch; }).map(function(u){ return u.name + ' batch ' + u.batch; }).join('; ')].filter(Boolean).join(', '), x.sure ? (x.s.safeHarvestDate && x.s.safeHarvestDate > l.date ? { cls:'fw-bad', t:'Inside withholding period' } : null) : { cls:'fw-warn', t:'Area not certain' }); }).join('') : trLine('None recorded between ' + formatDate(trSince(l)) + ' and harvest', '')) + (planted.length ? '' : trLine('', 'No planting date, so these are from the 180 days before harvest.')));
+    steps += trStep('Harvested', trLine(trAmount(l.made, l.unit), [formatDate(l.date), r.block ? fwAreaLabel(r.block) : '', r.harvestedByName, r.grade ? 'grade ' + r.grade : ''].filter(Boolean).join(', '), r.phiOverride ? { cls:'fw-bad', t:'Allowed early by ' + r.phiOverride.by } : null));
+  }
+  if (l.moves.length) steps += trStep('Waste and counts', l.moves.map(function(m){ return trLine((m.qty > 0 ? '+' : '') + trAmount(m.qty, l.unit), [TR_MOVES[m.type], formatDate(m.date), m.reason, m.by].filter(Boolean).join(', ')); }).join(''));
+  if (canSeePage('invoices') || canSeePage('packingslips')) steps += trStep('Sent to', (l.sent.map(function(s){ return trLine(getBuyerName(s.inv.buyerId) + ', ' + trAmount(s.qty, l.unit), [s.inv.number, formatDate(s.inv.date), s.inv.deliveryStatus === 'delivered' ? 'received by ' + (s.inv.receiverName || 'buyer') : 'not signed for yet'].join(', ')); }).join('') + (l.linked ? trLine(getBuyerName(l.linked.buyerId), l.linked.number + ', ' + formatDate(l.linked.date), { cls:'fw-warn', t:'Amount not recorded' }) : '')) || trLine('No deliveries recorded', ''));
+  if (l.tracked) steps += trStep('Still in store', trLine(trAmount(l.left, l.unit), l.hold ? (l.dumped ? 'Dumped: ' + l.hold.closedNote : 'On hold: ' + l.hold.reason) : ''));
+  return '<section class="tr-lot"><header><div><strong>' + fwEsc(l.lot) + '</strong> <span>' + fwEsc(l.crop) + '</span></div>' + ppBadge(trState(l)) + '<button type="button" class="btn btn-ghost btn-sm" onclick="trLotView(\'' + fwJs(l.id) + '\')">Open lot</button></header>' + steps + '</section>';
+}
+function trPrint() { openPrintWindow('<h1 style="font-size:20px">' + fwEsc(settings.company || '') + ': trace of ' + fwEsc((_trStart || {}).t || '') + '</h1><p>Printed ' + fwEsc(fmtInTz(new Date())) + ' by ' + fwEsc(spWho()) + '</p>' + trLotsOf(_trStart).map(trCard).join(''), 'trace'); }
+function trCsv() {
+  var rows = [['Lot', 'Crop', 'Step', 'Date', 'Who or where', 'Amount', 'Unit', 'Details']];
+  trLotsOf(_trStart).forEach(function(l){
+    var r = l.rec, put = function(step, date, who, qty, more){ rows.push([l.lot, l.crop, step, date, who, qty, qty === '' ? '' : l.unit, more]); }, sown = trSown(l);
+    if (l.src === 'boughtIn') put('Bought in', r.date, r.supplier, l.made, r.supplierLot ? 'Their lot ' + r.supplierLot : '');
+    else {
+      put('Seed', sown ? sown.dateSown : '', '', '', sown ? sown.batchNumber : 'Not recorded');
+      trPlanted(l).forEach(function(t){ put('Planted', t.dateTransplanted, (t.bays || []).map(fwAreaLabel).join('; ') || t.bay, '', t.beds ? 'Beds ' + t.beds : ''); });
+      trSprays(l).forEach(function(x){ put('Spray', x.s.date, x.s.operator, '', (x.s.product || '') + (x.sure ? '' : ' (area not certain)') + (x.s.used || []).map(function(u){ return '; ' + u.name + (u.batch ? ' batch ' + u.batch : ''); }).join('')); });
+      put('Harvested', l.date, r.harvestedByName || '', l.made, r.block || '');
+    }
+    l.moves.forEach(function(m){ put(TR_MOVES[m.type], m.date, m.by, m.qty, m.reason); });
+    l.sent.forEach(function(s){ put('Sent', s.inv.date, getBuyerName(s.inv.buyerId), s.qty, s.inv.number); });
+    if (l.linked) put('Sent', l.linked.date, getBuyerName(l.linked.buyerId), '', l.linked.number + ', amount not recorded');
+    put('Still in store', '', '', l.tracked ? l.left : '', trState(l).t);
+  });
+  trSave('trace', rows);
+}
+function trSave(name, rows) { fwDownload(name + '-' + fwLocalToday() + '.csv', rows.map(function(r){ return r.map(fwCsvEscape).join(','); }).join('\n')); }
+
+// ---------- Lots in store
+var TR_MOVES = { waste:'Wasted or given away', count:'Store count', dumped:'Dumped' };
+function trLotRow(l) {
+  var id = fwJs(l.id), edit = trEdits() && !l.dumped;
+  return ppRow('lot', l.id, 'Open lot') + ['<strong>' + fwEsc(l.lot) + '</strong><div class="sp-muted">' + fwEsc(formatDate(l.date)) + '</div>', fwEsc(l.crop), fwEsc(trFromText(l)), fwEsc(trAmount(l.made, l.unit)), fwEsc(l.tracked ? trAmount(l.left, l.unit) : '\u2013'), ppBadge(trState(l))].join('</td><td>') + PP_ACTS
+    + '<button class="btn btn-ghost btn-sm" onclick="trGo(\'lot\',\'' + id + '\',\'' + fwJs(l.lot) + '\')">Trace</button>' + ppAct('Open', 'trLotView', l.id) + (edit ? ppAct('Record waste', 'trWasteForm', l.id) + ppAct('Count', 'trCountForm', l.id) + (l.held ? '' : ppAct('Put on hold', 'trHoldForm', l.id)) : '') + PP_END;
+}
+function trLotsPage() {
+  var all = trLots(), list = _trAll ? all : all.filter(function(l){ return l.held || (l.tracked && l.left !== 0 && !l.dumped); });
+  return { note:'What is left of each lot, worked out from harvests, deliveries, waste and counts.', acts:ceBtn(_trAll ? 'Show only what is left' : 'Show all lots', '_trAll=!_trAll;trRender()') + (all.length ? ceBtn('CSV', 'trLotsCsv()') : '') + (trEdits() ? ceBtn('+ Bought-in produce', 'trBuyForm()', 1) : ''),
+    html:trHead(['Lot', 'Crop', 'From', 'Started with', 'In store', 'Status', 'Actions']) + (list.slice(0, 300).map(trLotRow).join('') || ceEmpty(7, all.length ? 'Nothing in store. Show all lots to see earlier ones.' : 'No lots yet. Each harvest gets a lot code when you save it.')) + TR_END + (list.length > 300 ? '<p class="sp-muted">Showing the latest 300 of ' + list.length + '. The CSV has them all.</p>' : '') };
+}
+function trLotsCsv() { trSave('lots', [['Lot', 'Date', 'Crop', 'From', 'Started with', 'Sent', 'Waste and counts', 'In store', 'Unit', 'Status']].concat(trLots().map(function(l){ return [l.lot, l.date, l.crop, trFromText(l), l.made, l.sentQty, l.moved, l.tracked ? l.left : '', l.unit, trState(l).t]; }))); }
+function trLotView(id) {
+  var l = trLot(id); if (!l) return;
+  var jid = fwJs(id), shut = "closeModal('ce-view-modal');", past = holds.filter(function(h){ return h.lotId === id; }), r = l.rec, s = trState(l), edit = trEdits() && !l.dumped;
+  ceView('Lot ' + l.lot, '<div class="ce-lock ' + fwEsc(s.cls) + '"><div><strong>' + fwEsc(s.t) + '</strong>' + (l.tracked && !l.dumped ? '<div>' + fwEsc(trAmount(l.left, l.unit)) + ' left of ' + fwEsc(trAmount(l.made, l.unit)) + '</div>' : '') + '</div></div>'
+    + ceFacts([['Crop', l.crop], [l.src === 'boughtIn' ? 'Bought on' : 'Harvested on', formatDate(l.date)], ['From', trFromText(l)], ['Their lot code', r.supplierLot], ['Certified', l.src === 'boughtIn' ? (r.certified ? 'Yes' + (r.certNumber ? ', no. ' + r.certNumber : '') : 'No') : ''], ['Notes', r.notes]])
+    + '<h3 class="ce-h">Deliveries</h3>' + (l.sent.map(function(x){ return trLine(getBuyerName(x.inv.buyerId) + ', ' + trAmount(x.qty, l.unit), x.inv.number + ', ' + formatDate(x.inv.date)); }).join('') || '<p class="sp-muted">None recorded.</p>')
+    + '<h3 class="ce-h">Waste and counts</h3>' + (l.moves.map(function(m){ return trLine((m.qty > 0 ? '+' : '') + trAmount(m.qty, l.unit), [TR_MOVES[m.type], formatDate(m.date), m.reason, m.by].join(', ')); }).join('') || '<p class="sp-muted">None recorded.</p>')
+    + (past.length ? '<h3 class="ce-h">Holds</h3>' + past.map(function(h){ return trLine(h.reason, [formatDate(h.date), h.by, h.closedAt ? (h.outcome === 'dumped' ? 'dumped' : 'released') + ' by ' + h.closedBy + ': ' + h.closedNote : 'still on hold'].join(', ')); }).join('') : '')
+    + (l.src === 'boughtIn' ? PP_FILES : '') + PP_HIST,
+    (l.src === 'boughtIn' && trEdits() ? ceBtn('Edit', shut + "trBuyForm('" + jid + "')") : '') + (edit ? ceBtn('Record waste', shut + "trWasteForm('" + jid + "')") + ceBtn('Count', shut + "trCountForm('" + jid + "')") + (l.held ? '' : ceBtn('Put on hold', shut + "trHoldForm('" + jid + "')")) : '') + (trSees() ? ceBtn('Trace', "trGo('lot','" + jid + "','" + fwJs(l.lot) + "')", 1) : ''));
+  if (l.src === 'boughtIn') ceShowFiles([id], 'trace'); ceShowHistory(l.src, r);
+}
+function trMove(l, type, qty, date, reason) { var m = ceStamp({ lotId:l.id, lot:l.lot, crop:l.crop, src:l.src, type:type, qty:trRound(qty), unit:l.unit, date:date, reason:reason }); if (l.rec.demo) m.demo = true; return m; }
+function trWasteForm(id) {
+  var l = trLot(id); if (!l) return;
+  ceForm({ title:'Record waste: ' + l.lot, done:'Waste recorded', intro:l.crop + '. ' + trAmount(l.left, l.unit) + ' in store.', fields:[{ k:'qty', label:'Amount (' + (FW_HARVEST_UNITS[l.unit] || {}).label + ')', type:'number', req:1 }, { k:'date', label:'Date', type:'date', v:fwLocalToday(), req:1 },
+    { k:'reason', label:'Why, and where did it go?', wide:1, req:1, list:['Damaged, composted', 'Past its best, composted', 'Fed to stock', 'Given to staff', 'Donated', 'Kept as a sample'] }], onSave:function(v){
+      ceNotFuture(v.date); if (!(v.qty > 0)) throw new Error('The amount must be more than 0.'); if (v.reason.length < 3) throw new Error('Give a reason.');
+      if (v.qty > trLot(id).left) throw new Error('The records show only ' + trAmount(l.left, l.unit) + ' of this lot. Count it first if that is wrong.');
+      var b = db.batch(); b.set(db.collection('lotMoves').doc(), trMove(l, 'waste', -v.qty, v.date, v.reason)); return ceCommit(b);
+    } });
+}
+function trCountForm(id) {
+  var l = trLot(id); if (!l) return;
+  ceForm({ title:'Count: ' + l.lot, done:'Count saved', intro:l.crop + '. The records say ' + trAmount(l.left, l.unit) + '.', fields:[{ k:'qty', label:'Counted in store (' + (FW_HARVEST_UNITS[l.unit] || {}).label + ')', type:'number', req:1 }, { k:'reason', label:'If it is different, why?', wide:1, ph:'e.g. Trimmed in the packhouse, miscounted at harvest' }], onSave:function(v){
+    var diff = trRound(v.qty - trLot(id).left); if (diff && v.reason.length < 3) throw new Error('The count is ' + trAmount(Math.abs(diff), l.unit) + (diff > 0 ? ' more' : ' less') + ' than the records. Say why.');
+    var b = db.batch(); b.set(db.collection('lotMoves').doc(), trMove(l, 'count', diff, fwLocalToday(), v.reason || 'Counted, same as the records')); return ceCommit(b);
+  } });
+}
+function trBuyForm(id) {
+  var r = id ? ppById(boughtIn, id) : null, used = r && trUsed(id), crops = (products || []).filter(function(p){ return p.isCrop; }).map(function(p){ return p.name; });
+  ceForm({ title:r ? 'Edit bought-in produce: ' + r.lot : 'Bought-in produce', done:'Bought-in lot saved', intro:'It gets its own lot code, so it is never mixed up with what you grew.', fields:[ { k:'supplier', label:'Bought from', v:r && r.supplier, req:1 }, { k:'date', label:'Date received', type:'date', v:r ? r.date : fwLocalToday(), req:1 },
+    { k:'crop', label:'Crop', v:r && r.crop, req:1, list:crops }, { k:'supplierLot', label:'Their lot code', v:r && r.supplierLot, hint:'From the crate label or their packing slip.' }, { k:'qty', label:'Amount', type:'number', v:r && r.qty, req:1 }, { k:'unit', label:'Unit', type:'select', opts:Object.keys(FW_HARVEST_UNITS).map(function(k){ return [k, FW_HARVEST_UNITS[k].label]; }), v:r ? r.unit : fwFarmHarvestUnit(), off:!!used },
+    { k:'certified', label:'This grower is certified for this crop', type:'check', v:r && r.certified }, { k:'certNumber', label:'Their certificate number', v:r && r.certNumber }, { k:'file', label:'Certificate or packing slip (PDF or photo)', type:'file' }, { k:'notes', label:'Notes', type:'textarea', wide:1, v:r && r.notes } ].concat(used ? [{ k:'reason', label:'Why is this being changed?', wide:1, req:1, hint:'It is already part of ' + used + '.' }] : []),
+    onSave:async function(v){
+      ceNotFuture(v.date); if (!(v.qty > 0)) throw new Error('The amount must be more than 0.');
+      var newId = id || db.collection('boughtIn').doc().id, data = { supplier:v.supplier, date:v.date, crop:v.crop, supplierLot:v.supplierLot, qty:v.qty, unit:v.unit, certified:!!v.certified, certNumber:v.certNumber, notes:v.notes, updatedAt:ceNow() }, files = v.file ? [await ceFile(v.file, newId, 'Certificate or packing slip', 'trace')] : [], b;
+      if (r) { var k = await ceKeptBatch('boughtIn', id, 'changed', v.reason || ''); b = k.batch; data.historyId = k.historyId; b.update(k.ref, data); }
+      else { b = db.batch(); b.set(db.collection('boughtIn').doc(newId), ceStamp(Object.assign(data, { lot:'BI-' + trCode(v.crop, v.date, newId) }))); }
+      return ceWithFiles(await ceCommit(b), files);
+    } });
+}
+
+// ---------- Balance
+function trBalance(from, to) {
+  var by = {}, get = function(l){ var k = ceKey(l.crop) + '|' + l.unit; return by[k] = by[k] || { crop:l.crop, unit:l.unit, open:0, grown:0, bought:0, sent:0, waste:0, count:0, end:0 }; };
+  trLots().forEach(function(l){
+    if (!l.tracked) return; var g = get(l), put = function(date, key, qty){ if (date > to) return; g.end += qty; if (date < from) g.open += qty; else g[key] += qty; };
+    put(l.date, l.src === 'boughtIn' ? 'bought' : 'grown', l.made); l.sent.forEach(function(s){ put(s.inv.date || '', 'sent', -s.qty); }); l.moves.forEach(function(m){ put(m.date || '', m.type === 'count' ? 'count' : 'waste', m.qty); });
+  });
+  return Object.keys(by).map(function(k){ var g = by[k]; ['open', 'grown', 'bought', 'sent', 'waste', 'count', 'end'].forEach(function(x){ g[x] = trRound(g[x]); }); return g; }).filter(function(g){ return g.open || g.grown || g.bought || g.sent || g.waste || g.count || g.end; }).sort(function(a, b){ return a.crop.localeCompare(b.crop) || a.unit.localeCompare(b.unit); });
+}
+// Crops on a delivery that have no lot recorded.
+function trMissing(inv) {
+  var have = (inv.lots || []).map(function(l){ return ceKey(l.crop); }), out = [];
+  (inv.lines || []).forEach(function(x){ var p = trLineProduct(x), name = p ? p.name : x.description; if ((!p || p.isCrop) && name && ((Number(x.qty) || 0) > 0 || (Number(x.crates) || 0) > 0) && have.indexOf(ceKey(name)) < 0 && out.indexOf(name) < 0) out.push(name); });
+  return out;
+}
+function trLineProduct(x) { return (products || []).find(function(p){ return p.id === x.productId; }) || (products || []).find(function(p){ return ceKey(p.name) === ceKey(x.description); }) || null; }
+function trDates() { var g = function(k, was){ var el = document.getElementById(k); return el ? el.value || was : was; }; _trFrom = g('tr-from', _trFrom); _trTo = g('tr-to', _trTo); trRender(); }
+function trBalancePage() {
+  if (!_trTo) _trTo = fwLocalToday(); if (!_trFrom) _trFrom = fwAddDays(_trTo, -90);
+  var rows = trBalance(_trFrom, _trTo), began = trLots().filter(function(l){ return l.tracked; }).map(function(l){ return l.date; }).sort()[0];
+  var gaps = began ? (invoices || []).filter(function(i){ return i.date >= began && i.date >= _trFrom && i.date <= _trTo && trMissing(i).length; }) : [];
+  var html = '<div class="tr-find"><label for="tr-from">From</label><input type="date" id="tr-from" value="' + fwEsc(_trFrom) + '" onchange="trDates()"><label for="tr-to">to</label><input type="date" id="tr-to" value="' + fwEsc(_trTo) + '" onchange="trDates()"></div>'
+    + trHead(['Crop', 'At the start', 'Harvested', 'Bought in', 'Sent', 'Waste', 'Count differences', 'Should be in store']) + (rows.map(function(g){ return '<tr><td>' + ['<strong>' + fwEsc(g.crop) + '</strong>', ['open', 'grown', 'bought', 'sent', 'waste', 'count'].map(function(x){ return g[x] ? fwEsc(trAmount(g[x], g.unit)) : '\u2013'; }).join('</td><td>'), '<strong>' + fwEsc(trAmount(g.end, g.unit)) + '</strong>' + (g.end < 0 ? '<br><span class="badge fw-bad">More sent than recorded</span>' : '')].join('</td><td>') + '</td></tr>'; }).join('') || ceEmpty(8, 'No lots in this period.')) + TR_END
+    + (gaps.length ? '<h3 class="ce-h">' + gaps.length + (gaps.length === 1 ? ' delivery has' : ' deliveries have') + ' no lot for something sent</h3><p class="sp-muted">Until these are filled in, the balance shows too much in store.</p>'
+      + trHead(['Delivery', 'Buyer', 'Date', 'No lot for', 'Actions']) + (gaps.slice(0, 50).map(function(i){ return '<tr><td>' + ['<strong>' + fwEsc(i.number) + '</strong>', fwEsc(getBuyerName(i.buyerId)), fwEsc(formatDate(i.date)), fwEsc(trMissing(i).join(', ')), trPicks() ? '<button type="button" class="btn btn-ghost btn-sm" onclick="trLotsForm(\'' + fwJs(i.id) + '\')">Add lots</button>' : ''].join('</td><td>') + '</td></tr>'; }).join('')) + TR_END : '');
+  return { note:'Everything that came in must match what went out, was wasted or is still here. Harvests and deliveries from before lot records are left out.', html:html, acts:rows.length ? ceBtn('CSV', 'trBalanceCsv()') : '' };
+}
+function trBalanceCsv() { trSave('crop-balance', [['Crop', 'Unit', 'From', 'To', 'At the start', 'Harvested', 'Bought in', 'Sent', 'Waste', 'Count differences', 'Should be in store']].concat(trBalance(_trFrom, _trTo).map(function(g){ return [g.crop, g.unit, _trFrom, _trTo, g.open, g.grown, g.bought, g.sent, g.waste, g.count, g.end]; }))); }
+
+// ---------- Holds
+function trPutOnHold(b, lots, reason) {
+  if (!lots.length) return;
+  b.set(db.collection('lotStatus').doc('held'), { ids:firebase.firestore.FieldValue.arrayUnion.apply(null, lots.map(function(l){ return l.id; })), holdId:'', updatedAt:ceNow() }, { merge:true });
+  lots.forEach(function(l){ b.set(db.collection('holds').doc(), ceStamp({ lotId:l.id, lot:l.lot, crop:l.crop, src:l.src, date:fwLocalToday(), reason:reason })); });
+}
+function trHoldForm(id) {
+  var lots = (id ? [trLot(id)] : trLotsOf(_trStart)).filter(function(l){ return l && !l.held && !l.dumped; }); if (!lots.length) { toast('These lots are already on hold.', true); return; }
+  if (lots.length > 40) { toast('That is ' + lots.length + ' lots. Put at most 40 on hold at a time.', true); return; }
+  ceForm({ title:lots.length === 1 ? 'Put on hold: ' + lots[0].lot : 'Put ' + lots.length + ' lots on hold', save:'Put on hold', done:'On hold. It cannot be added to a delivery.', intro:lots.map(function(l){ return l.lot + ' (' + l.crop + ')'; }).join(', '), fields:[{ k:'reason', label:'Why?', wide:1, req:1, ph:'e.g. Waiting for a residue result' }], onSave:function(v){
+    if (v.reason.length < 3) throw new Error('Give a reason.'); var b = db.batch(); trPutOnHold(b, lots, v.reason); return ceCommit(b);
+  } });
+}
+function trEndHoldForm(holdId, dump) {
+  var h = ppById(holds, holdId), l = h && trLot(h.lotId); if (!h || h.closedAt) return;
+  ceForm({ title:(dump ? 'Dump lot ' : 'Release lot ') + h.lot, save:dump ? 'Dump lot' : 'Release lot', done:dump ? 'Lot dumped' : 'Lot released', intro:'On hold since ' + formatDate(h.date) + ': ' + h.reason + (dump && l ? '. ' + trAmount(l.left, l.unit) + ' will be taken off the store. This cannot be undone.' : ''), fields:[{ k:'note', label:dump ? 'Where did it go, and who saw it?' : 'What was checked, and why is it safe?', type:'textarea', wide:1, req:1 }], onSave:function(v){
+    if (v.note.length < 3) throw new Error('Write a few words.'); if (navigator.onLine === false) throw new Error('Releasing or dumping a lot needs a connection.');
+    var b = db.batch(); if (!dump) b.set(db.collection('lotStatus').doc('held'), { ids:firebase.firestore.FieldValue.arrayRemove(h.lotId), holdId:holdId, updatedAt:ceNow() }, { merge:true });
+    b.update(db.collection('holds').doc(holdId), { outcome:dump ? 'dumped' : 'released', closedAt:ceNow(), closedBy:spWho(), closedByUid:ceUid(), closedNote:v.note });
+    if (dump && l && l.left > 0) b.set(db.collection('lotMoves').doc(), trMove(l, 'dumped', -l.left, fwLocalToday(), v.note)); return ceCommit(b);
+  } });
+}
+function trRelease(id) { trEndHoldForm(id, false); }
+function trDump(id) { trEndHoldForm(id, true); }
+function trHoldsPage() {
+  var ok = hasPermission('trace_approve'), open = holds.filter(function(h){ return !h.closedAt; }), done = holds.filter(function(h){ return h.closedAt; }), due = trPracticeDue(), last = recalls.find(function(r){ return r.practice && r.closedAt; });
+  var html = '<h3 class="ce-h">Lots on hold</h3>' + trHead(['Lot', 'Why', 'Since', 'Put on hold by', 'Result', 'Actions']) + (open.concat(_trAll ? done : done.slice(0, 5)).map(function(h){
+    return '<tr><td>' + ['<strong>' + fwEsc(h.lot) + '</strong><div class="sp-muted">' + fwEsc(h.crop) + '</div>', fwEsc(h.reason), fwEsc(formatDate(h.date)), fwEsc(h.by), h.closedAt ? ppBadge(h.outcome === 'dumped' ? { cls:'', t:'Dumped' } : { cls:'fw-ok', t:'Released' }) + '<div class="sp-muted">' + fwEsc(h.closedNote) + ' (' + fwEsc(h.closedBy) + ')</div>' : ppBadge({ cls:'fw-bad', t:'On hold' }),
+      '<div class="gap-8"><button type="button" class="btn btn-ghost btn-sm" onclick="trGo(\'lot\',\'' + fwJs(h.lotId) + '\',\'' + fwJs(h.lot) + '\')">Trace</button>' + (ok && !h.closedAt ? ppAct('Release', 'trRelease', h.id) + ppAct('Dump', 'trDump', h.id) : '') + '</div>'].join('</td><td>') + '</td></tr>'; }).join('') || ceEmpty(6, 'Nothing is on hold.')) + TR_END
+    + '<h3 class="ce-h">Recalls</h3>' + trHead(['Date', 'Type', 'Why', 'Lots', 'Buyers told', 'Time taken', 'Actions']) + (recalls.map(function(r){
+    return ppRow('recall', r.id, 'Open recall') + [fwEsc(formatDate(r.date)), ppBadge(r.practice ? { cls:'', t:'Practice' } : { cls:'fw-bad', t:'Real' }), fwEsc(ppShort(r.reason, 80)), fwEsc((r.lots || []).map(function(l){ return l.lot; }).slice(0, 3).join(', ') + ((r.lots || []).length > 3 ? ' and ' + (r.lots.length - 3) + ' more' : '')), fwEsc(Object.keys(r.contacts || {}).length + ' of ' + (r.buyers || []).length), r.closedAt ? fwEsc(trTook(r)) : '<span class="badge fw-warn">Not finished</span>'].join('</td><td>') + PP_ACTS + ppAct('Open', 'trRecallView', r.id) + PP_END; }).join('') || ceEmpty(7, 'No recalls yet. Do a practice one, so everyone knows what to do on a bad day.')) + TR_END;
+  return { html:html, note:'A lot on hold cannot be added to a delivery. ' + (last ? 'Last practice recall: ' + formatDate(last.date) + '. ' : '') + (due ? 'Next practice is due ' + formatDate(due) + '.' : ''), acts:(done.length > 5 ? ceBtn(_trAll ? 'Hide earlier holds' : 'Show earlier holds', '_trAll=!_trAll;trRender()') : '') + (spIsAdmin() ? ceBtn('Practice reminder', 'trRemindForm()') : '') + (trEdits() ? ceBtn('Start a recall', '_trStart=null;trRecallForm()', 1) : '') };
+}
+function trEvery() { return settings.recallDays > 0 ? Number(settings.recallDays) : 365; }
+function trPracticeDue() { var last = recalls.find(function(r){ return r.practice && r.closedAt; }); return last ? fwAddDays(last.date, trEvery()) : ''; }
+function trRemindForm() {
+  ceForm({ title:'Practice recall reminder', done:'Reminder saved', fields:[{ k:'days', label:'Days between practice recalls', type:'number', req:1, v:trEvery(), hint:'Most schemes ask for one a year.' }], onSave:function(v){
+    if (!(v.days >= 1)) throw new Error('Use 1 day or more.'); settings.recallDays = Math.round(v.days); var b = db.batch(); b.set(db.collection('settings').doc('company'), { recallDays:settings.recallDays }, { merge:true }); return ceCommit(b);
+  } });
+}
+
+// ---------- Recalls
+function trBuyersOf(lots) {
+  var by = {}; lots.forEach(function(l){ l.sent.map(function(s){ return { inv:s.inv, amount:trAmount(s.qty, l.unit) }; }).concat(l.linked ? [{ inv:l.linked, amount:'amount not recorded' }] : []).forEach(function(s){
+    var id = s.inv.buyerId || 'unknown', b = (buyers || []).find(function(x){ return x.id === id; }) || {}, c = (b.contacts || [])[0] || {};
+    var g = by[id] = by[id] || { id:id, name:b.name || getBuyerName(id), contact:[c.name, b.phone || c.phone, c.email].filter(Boolean).join(', '), sent:[] }; g.sent.push({ lot:l.lot, number:s.inv.number || '', date:s.inv.date || '', amount:s.amount });
+  }); });
+  return Object.keys(by).map(function(k){ return by[k]; }).sort(function(a, b){ return a.name.localeCompare(b.name); });
+}
+function trRecallForm() {
+  var from = _trTab === 'trace' && _trStart ? trLotsOf(_trStart) : null;
+  if (!canSeePage('invoices')) { toast('You need to see invoices to run a recall, so no buyer is missed.', true); return; }
+  ceForm({ title:'Start a recall', save:'Start now', done:'Recall started. The clock is running.', intro:from ? from.length + (from.length === 1 ? ' lot: ' : ' lots: ') + ppShort(from.map(function(l){ return l.lot; }).join(', '), 200) : '', fields:[{ k:'type', label:'What kind?', type:'select', wide:1, opts:[['practice', 'Practice. Nothing is put on hold'], ['real', 'Real. What is left goes on hold straight away']], v:'practice' }]
+    .concat(from ? [] : [{ k:'code', label:'Lot code, delivery number or seed batch', wide:1, req:1, list:trCodes() }]).concat([{ k:'reason', label:'Why?', wide:1, req:1, ph:'e.g. Yearly practice, or what was found' }]),
+    after:function(){ if (recalls[0]) trRecallView(recalls[0].id); },
+    onSave:function(v){
+      var lots = from; if (v.reason.length < 3) throw new Error('Give a reason.');
+      if (!lots) { var hit = trFind(v.code).filter(function(x){ return x.kind !== 'spray'; }); if (!hit.length) throw new Error('Nothing found for "' + v.code + '".'); if (hit.length > 1) throw new Error('That matches ' + hit.length + ' records. Use the full code.'); lots = trLotsOf(hit[0]); }
+      if (!lots.length) throw new Error('No lots are recorded for that. Add the lots to the delivery first.'); if (lots.length > 40) throw new Error('That is ' + lots.length + ' lots. Recall at most 40 at a time.');
+      var real = v.type === 'real', b = db.batch();
+      b.set(db.collection('recalls').doc(), ceStamp({ practice:!real, date:fwLocalToday(), reason:v.reason, lots:lots.map(function(l){ return { id:l.id, lot:l.lot, crop:l.crop }; }), lotIds:lots.map(function(l){ return l.id; }), buyers:trBuyersOf(lots), contacts:{} }));
+      if (real) trPutOnHold(b, lots.filter(function(l){ return !l.held && !l.dumped; }), 'Recall: ' + v.reason);
+      return ceCommit(b);
+    } });
+}
+function trTook(r) { var m = Math.max(0, Math.round((ceMs(r.closedAt) - ceMs(r.atServer)) / 60000)); return m < 1 ? 'Under a minute' : m < 90 ? m + (m === 1 ? ' minute' : ' minutes') : m < 2880 ? fwFmtNum(m / 60, 1) + ' hours' : Math.round(m / 1440) + ' days'; }
+function trTally(lots) { return lots.map(function(l){ return { lot:l.lot, crop:l.crop, unit:l.unit, made:l.made, sent:l.sentQty, waste:l.moved, left:l.left }; }); }
+function trTallyRows(t) { return t.map(function(x){ return '<tr><td>' + ['<strong>' + fwEsc(x.lot) + '</strong>', fwEsc(trAmount(x.made, x.unit)), fwEsc(trAmount(x.sent, x.unit)), fwEsc(trAmount(x.waste, x.unit)), fwEsc(trAmount(x.left, x.unit))].join('</td><td>') + '</td></tr>'; }).join(''); }
+// Deliveries of the same crop, sent since the harvest, that do not say which lot they were. They may hold some of it.
+function trMaybe(lots) { return (invoices || []).filter(function(i){ var gone = trMissing(i).map(ceKey); return gone.length && lots.some(function(l){ return (i.date || '') >= l.date && gone.indexOf(ceKey(l.crop)) >= 0; }); }); }
+function trRecallView(id) {
+  var r = ppById(recalls, id); if (!r) return; var jid = fwJs(id), told = r.contacts || {}, wait = (r.buyers || []).filter(function(b){ return !told[b.id]; }), may = trEdits() || hasPermission('trace_approve'), maybe = r.closedAt ? [] : trMaybe(trLots().filter(function(l){ return (r.lotIds || []).indexOf(l.id) >= 0; }));
+  ceView(r.practice ? 'Practice recall' : 'Recall', '<div class="ce-lock ' + (r.closedAt ? 'fw-ok' : 'fw-warn') + '"><div><strong>' + (r.closedAt ? 'Finished in ' + fwEsc(trTook(r).toLowerCase()) : 'Started ' + fwEsc(ceWhen(r.atServer))) + '</strong>' + (r.closedAt ? '<div>' + fwEsc(r.closedNote) + ' (' + fwEsc(r.closedBy) + ')</div>' : '<div>' + (wait.length ? wait.length + (wait.length === 1 ? ' buyer' : ' buyers') + ' still to tell' : 'Every buyer is ticked off') + '</div>') + '</div></div>'
+    + ceFacts([['Why', r.reason], ['Started by', r.by], ['Lots', (r.lots || []).map(function(l){ return l.lot + ' (' + l.crop + ')'; }).join(', ')]])
+    + (maybe.length ? '<div class="ce-lock fw-warn"><div><strong>Check these too. No lot was recorded, so they may hold some of it.</strong><div>' + fwEsc(maybe.slice(0, 30).map(function(i){ return i.number + ', ' + getBuyerName(i.buyerId) + ', ' + formatDate(i.date); }).join('; ')) + (maybe.length > 30 ? ' and ' + (maybe.length - 30) + ' more' : '') + '</div></div></div>' : '')
+    + '<h3 class="ce-h">Buyers</h3>' + ((r.buyers || []).map(function(b){ var t = told[b.id]; return '<div class="fw-row" style="padding:10px 0;"><div class="fw-row-text"><span class="fw-row-title">' + fwEsc(b.name) + '</span><span class="fw-muted">' + fwEsc(b.contact || 'No contact details') + '</span><span class="fw-muted">' + fwEsc((b.sent || []).map(function(s){ return s.lot + ': ' + s.amount + ' on ' + s.number; }).join('; ')) + '</span>' + (t ? '<span>' + fwEsc(t.how) + (t.note ? ': ' + fwEsc(t.note) : '') + ' (' + fwEsc(t.by) + ', ' + fwEsc(ceWhen(t.at)) + ')</span>' : '') + '</div>'
+      + (t ? ppBadge(t.how === 'Could not reach' ? { cls:'fw-warn', t:'Not reached' } : { cls:'fw-ok', t:'Told' }) : r.closedAt || !may ? '' : '<button type="button" class="btn btn-ghost btn-sm" onclick="trToldForm(\'' + jid + '\',\'' + fwJs(b.id) + '\')">Mark as told</button>') + '</div>'; }).join('') || '<p class="sp-muted">None of this was sent out.</p>')
+    + '<h3 class="ce-h">Where it all is</h3><div class="fw-scroll"><table class="fw-table"><thead><tr><th>Lot</th><th>Started with</th><th>Sent</th><th>Waste and counts</th><th>In store</th></tr></thead><tbody>' + trTallyRows(r.accounted || trTally(trLots().filter(function(l){ return (r.lotIds || []).indexOf(l.id) >= 0; }))) + '</tbody></table></div>',
+    r.closedAt ? '' : (hasPermission('trace_approve') ? ceBtn('Finish recall', "trRecallEnd('" + jid + "')", 1) : ''));
+}
+function trToldForm(id, buyerId) {
+  var r = ppById(recalls, id), b = r && (r.buyers || []).find(function(x){ return x.id === buyerId; }); if (!b) return; closeModal('ce-view-modal');
+  ceForm({ title:'Buyer told: ' + b.name, done:'Saved', intro:[b.contact, r.practice ? 'This is a practice. Tell them so first.' : ''].filter(Boolean).join('. '), after:function(){ trRecallView(id); }, fields:[{ k:'how', label:'How?', type:'select', opts:['Phone', 'Text message', 'Email', 'In person', 'Could not reach'].map(function(x){ return [x, x]; }) }, { k:'note', label:'What did they say?', wide:1, ph:'e.g. 4 crates still in the chiller, will send back' }], onSave:function(v){
+    var d = { lastContact:buyerId }; d['contacts.' + buyerId] = { at:ceNow(), by:spWho(), byUid:ceUid(), how:v.how, note:v.note }; var w = db.batch(); w.update(db.collection('recalls').doc(id), d); return ceCommit(w);
+  } });
+}
+function trRecallEnd(id) {
+  var r = ppById(recalls, id); if (!r) return; var wait = (r.buyers || []).filter(function(b){ return !(r.contacts || {})[b.id]; });
+  if (wait.length) { toast('Tick off every buyer first. Still to tell: ' + wait.map(function(b){ return b.name; }).join(', ') + '.', true); return; } closeModal('ce-view-modal');
+  ceForm({ title:'Finish recall', save:'Finish recall', done:'Recall finished', after:function(){ trRecallView(id); }, fields:[{ k:'note', label:r.practice ? 'What worked, and what will you do better?' : 'What happened to the produce, and what will stop it happening again?', type:'textarea', rows:3, wide:1, req:1 }], onSave:function(v){
+    if (v.note.length < 3) throw new Error('Write a few words.'); if (navigator.onLine === false) throw new Error('Finishing a recall needs a connection.');
+    var b = db.batch(); b.update(db.collection('recalls').doc(id), { closedAt:ceNow(), closedBy:spWho(), closedByUid:ceUid(), closedNote:v.note, accounted:trTally(trLots().filter(function(l){ return (r.lotIds || []).indexOf(l.id) >= 0; })) }); return ceCommit(b);
+  } });
+}
+
+// ---------- Complaints, and concerns from staff
+function trCaseState(x, today) { return x.closedAt ? { cls:'fw-ok', t:'Closed' } : x.actionDue && x.actionDue < today ? { cls:'fw-bad', t:'Overdue' } : x.action ? { cls:'fw-info', t:'Being fixed' } : { cls:'fw-warn', t:'Open' }; }
+function trComplaintsPage() {
+  var today = fwLocalToday();
+  return { note:'Complaints cannot be deleted. A correction needs a reason and keeps the first version. Staff concerns are private and are under People and safety.', acts:(complaints.length ? ceBtn('CSV', 'trComplaintsCsv()') : '') + (trEdits() ? ceBtn('+ Add complaint', 'trComplaintForm()', 1) : ''),
+    html:trHead(['Date', 'From', 'What was wrong', 'Delivery', 'Follow-up', 'Status', 'Actions']) + (complaints.map(function(c){ return ppRow('complaint', c.id, 'Open complaint') + [fwEsc(formatDate(c.date)), '<strong>' + fwEsc(c.from) + '</strong>', fwEsc(ppShort(c.what, 110)), fwEsc(c.invoiceNumber || '\u2013'), c.action ? fwEsc(ppShort(c.action, 80)) + '<div class="sp-muted">' + fwEsc([c.actionOwner, c.actionDue ? 'by ' + formatDate(c.actionDue) : ''].filter(Boolean).join(', ')) + '</div>' : '\u2013', ppBadge(trCaseState(c, today))].join('</td><td>') + PP_ACTS
+      + ppAct('Open', 'trComplaintView', c.id) + (trEdits() && !c.closedAt ? ppAct('Close', 'trComplaintClose', c.id) : '') + PP_END; }).join('') || ceEmpty(7, 'No complaints recorded. Write down every one, even small ones. Two about the same thing is a pattern.')) + TR_END };
+}
+function trComplaintForm(id, invoiceNumber) {
+  var c = id ? ppById(complaints, id) : { invoiceNumber:invoiceNumber || '' };
+  ceForm({ title:id ? 'Correct or update complaint' : 'Add complaint', done:'Complaint saved', fields:[ { k:'from', label:'Who complained?', v:c.from, req:1, list:(buyers || []).map(function(b){ return b.name; }) }, { k:'date', label:'Date', type:'date', v:c.date || fwLocalToday(), req:1 }, { k:'invoiceNumber', label:'Delivery number', v:c.invoiceNumber, list:(invoices || []).slice(0, 100).map(function(i){ return i.number || ''; }), hint:'So you can trace the lots.' }, { k:'crop', label:'Crop', v:c.crop, list:(products || []).map(function(p){ return p.name; }) },
+    { k:'what', label:'What was wrong?', type:'textarea', rows:3, wide:1, v:c.what, req:1 }, { k:'cause', label:'What caused it?', type:'textarea', wide:1, v:c.cause }, { k:'action', label:'What will be done about it?', type:'textarea', wide:1, v:c.action }, { k:'actionOwner', label:'Person in charge', v:c.actionOwner, list:ppNames() }, { k:'actionDue', label:'Due date', type:'date', v:c.actionDue },
+    id ? { k:'reason', label:'What are you changing, and why?', wide:1, req:1 } : { k:'file', label:'Photo or PDF', type:'file', wide:1 } ],
+    onSave:async function(v){
+      ceNotFuture(v.date); if (v.what.length < 3) throw new Error('Say what was wrong.');
+      var i = v.invoiceNumber ? (invoices || []).find(function(x){ return ceKey(x.number) === ceKey(v.invoiceNumber); }) : null; if (v.invoiceNumber && !i && canSeePage('invoices')) throw new Error('There is no delivery ' + v.invoiceNumber + '.');
+      var data = { from:v.from, date:v.date, invoiceNumber:i ? i.number : v.invoiceNumber, invoiceId:i ? i.id : '', crop:v.crop, what:v.what, cause:v.cause, action:v.action, actionOwner:v.actionOwner, actionDue:v.actionDue };
+      if (id) { if (v.reason.length < 3) throw new Error('Give a reason.'); var k = await ceKeptBatch('complaints', id, 'changed', v.reason); k.batch.update(k.ref, Object.assign(data, { historyId:k.historyId, updatedAt:ceNow() })); return ceCommit(k.batch); }
+      var ref = db.collection('complaints').doc(), b = db.batch(), files = v.file ? [await ceFile(v.file, ref.id, 'Photo of the problem', 'trace')] : []; b.set(ref, ceStamp(data)); return ceWithFiles(await ceCommit(b), files);
+    } });
+}
+function trCaseClose(col, id) {
+  var x = ppById(col === 'complaints' ? complaints : concerns, id); if (!x || x.closedAt) return;
+  ceForm({ title:col === 'complaints' ? 'Close complaint' : 'Close concern', save:'Close', done:'Closed', intro:x.action ? 'Planned: ' + ppShort(x.action, 200) : ppShort(x.what, 200), fields:[{ k:'note', label:'What was done?', type:'textarea', rows:3, wide:1, req:1, hint:col === 'concerns' ? 'The person who raised it can read this.' : '' }], onSave:function(v){
+    if (v.note.length < 3) throw new Error('Say what was done.'); var b = db.batch(); b.update(db.collection(col).doc(id), { closedAt:ceNow(), closedBy:spWho(), closedByUid:ceUid(), closedNote:v.note }); return ceCommit(b);
+  } });
+}
+function trComplaintClose(id) { trCaseClose('complaints', id); }
+function trConcernClose(id) { trCaseClose('concerns', id); }
+function trCaseTop(x) { var s = trCaseState(x, fwLocalToday()); return '<div class="ce-lock ' + fwEsc(s.cls) + '"><div><strong>' + fwEsc(s.t) + '</strong>' + (x.closedAt ? '<div>' + fwEsc(x.closedNote) + ' (' + fwEsc(x.closedBy) + ', ' + fwEsc(ceWhen(x.closedAt)) + ')</div>' : '') + '</div></div>'; }
+function trComplaintView(id) {
+  var c = ppById(complaints, id); if (!c || !trSees()) return; var jid = fwJs(id), shut = "closeModal('ce-view-modal');";
+  ceView('Complaint from ' + c.from, trCaseTop(c) + ceFacts([['Date', formatDate(c.date)], ['Delivery', c.invoiceNumber], ['Crop', c.crop], ['What was wrong', c.what], ['Cause', c.cause], ['Follow-up', c.action], ['Person in charge', c.actionOwner], ['Due', c.actionDue ? formatDate(c.actionDue) : ''], ['Recorded by', c.by], ['Recorded at', ceWhen(c.atServer)]]) + PP_FILES + PP_HIST,
+    (trEdits() ? ceBtn('Correct or update', shut + "trComplaintForm('" + jid + "')") + (c.closedAt ? '' : ceBtn('Close complaint', shut + "trComplaintClose('" + jid + "')")) : '') + (c.invoiceId ? ceBtn('Trace the delivery', "trGo('delivery','" + fwJs(c.invoiceId) + "','" + fwJs(c.invoiceNumber) + "')", 1) : ''));
+  ceShowFiles([id], 'trace'); ceShowHistory('complaints', c);
+}
+function trComplaintsCsv() { trSave('complaints', [['Date', 'From', 'Delivery', 'Crop', 'What was wrong', 'Cause', 'Follow-up', 'Person in charge', 'Due', 'Status', 'What was done', 'Closed by', 'Recorded by', 'Recorded at']].concat(complaints.map(function(c){ return [c.date, c.from, c.invoiceNumber, c.crop, c.what, c.cause, c.action, c.actionOwner, c.actionDue, c.closedAt ? 'Closed' : 'Open', c.closedNote, c.closedBy, c.by, ceWhen(c.atServer)]; }))); }
+function trConcernForm() {
+  ceForm({ title:'Raise a concern', save:'Send', done:'Sent. Only the people who handle concerns can read it.', intro:'About pay, hours, treatment, housing or anything else at work. Your name is kept with it. It is read only by admins and the people chosen to handle concerns.', fields:[{ k:'what', label:'What is worrying you?', type:'textarea', rows:5, wide:1, req:1 }, { k:'wanted', label:'What would put it right?', type:'textarea', wide:1 }], onSave:function(v){
+    if (v.what.length < 3) throw new Error('Write a few words.'); var b = db.batch(); b.set(db.collection('concerns').doc(), ceStamp({ date:fwLocalToday(), what:v.what, wanted:v.wanted })); return ceCommit(b);
+  } });
+}
+function trConcernPlan(id) {
+  var c = ppById(concerns, id); if (!c) return;
+  ceForm({ title:'Plan how to sort it out', done:'Plan saved', intro:ppShort(c.what, 200), fields:[{ k:'action', label:'What will be done?', type:'textarea', wide:1, req:1, v:c.action }, { k:'actionOwner', label:'Person in charge', v:c.actionOwner, list:ppNames() }, { k:'actionDue', label:'Due date', type:'date', v:c.actionDue }], onSave:async function(v){
+    var k = await ceKeptBatch('concerns', id, 'changed', 'Follow-up planned'); k.batch.update(k.ref, { action:v.action, actionOwner:v.actionOwner, actionDue:v.actionDue, historyId:k.historyId, updatedAt:ceNow() }); return ceCommit(k.batch);
+  } });
+}
+function trConcernView(id) {
+  var c = ppById(concerns, id); if (!c) return; var jid = fwJs(id), shut = "closeModal('ce-view-modal');";
+  ceView('Staff concern', trCaseTop(c) + ceFacts([['Raised by', c.by], ['When', ceWhen(c.atServer)], ['What is worrying them', c.what], ['What would put it right', c.wanted], ['Plan', c.action], ['Person in charge', c.actionOwner], ['Due', c.actionDue ? formatDate(c.actionDue) : '']]) + (trHears() ? PP_HIST : ''),
+    trHears() && !c.closedAt ? ceBtn('Plan', shut + "trConcernPlan('" + jid + "')") + ceBtn('Close', shut + "trConcernClose('" + jid + "')", 1) : '');
+  if (trHears()) ceShowHistory('concerns', c);
+}
+
+// ---------- choosing lots on an invoice or packing slip. k: inv, ps, or fix (the small window that changes only the lots)
+function trPickInv(k) { var id = k === 'inv' ? document.getElementById('inv-id').value : k === 'fix' ? _trFix : ''; return id ? (invoices || []).find(function(i){ return i.id === id; }) || null : null; }
+function trPickStart(k, rows) { _trPick[k] = (rows || []).map(function(r){ return { id:r.id, qty:r.qty }; }); trPickDraw(k); }
+function trPickLots(k) {
+  var inv = trPickInv(k), own = {}, mine = {}; ((inv && inv.lots) || []).forEach(function(l){ own[l.id] = Number(l.qty) || 0; }); _trPick[k].forEach(function(r){ mine[r.id] = 1; });
+  return trLots().map(function(l){ l.free = trRound(l.left + (own[l.id] || 0)); l.was = l.id in own; return l; }).filter(function(l){ return mine[l.id] || (!l.held && !l.dumped && l.tracked && l.free > 0); }).reverse();
+}
+function trPickRow(k, r, i, lots) {
+  var l = lots.find(function(x){ return x.id === r.id; }), call = "'" + fwEsc(k) + "'," + Number(i);
+  return '<div class="tr-pick"><select aria-label="Lot" onchange="trPickSet(' + call + ',\'id\',this.value)"><option value="">Choose a lot</option>' + lots.map(function(x){ return '<option value="' + fwEsc(x.id) + '"' + (x.id === r.id ? ' selected' : '') + '>' + fwEsc(x.crop + ', ' + x.lot + ', ' + trAmount(x.free, x.unit) + ' left') + '</option>'; }).join('') + '</select>'
+    + '<input type="number" min="0" step="any" inputmode="decimal" aria-label="Amount of this lot" value="' + fwEsc(r.qty == null ? '' : r.qty) + '" onchange="trPickSet(' + call + ',\'qty\',this.value)"><span class="sp-muted">' + fwEsc(l ? (FW_HARVEST_UNITS[l.unit] || { label:l.unit }).label : '') + '</span><button type="button" class="btn btn-ghost btn-sm" onclick="trPickDrop(' + call + ')">Remove</button>'
+    + (l && l.held ? '<div class="tr-stop">This lot is on hold.' + (l.was ? ' It was added before the hold.' : ' Remove it.') + '</div>' : l && Number(r.qty) > l.free ? '<div class="tr-stop">The records show only ' + fwEsc(trAmount(l.free, l.unit)) + ' of this lot.</div>' : '') + '</div>';
+}
+function trPickDraw(k) {
+  var el = document.getElementById('tr-pick-' + k); if (!el) return; var inv = trPickInv(k), rows = _trPick[k];
+  if (!trPicks()) { el.innerHTML = ''; return; }
+  if (k === 'inv' && fwIsSigned(inv)) { el.innerHTML = '<div class="section-title">Lots</div><p class="sp-muted">' + (rows.length ? fwEsc((inv.lots || []).map(function(l){ return l.lot; }).join(', ')) : 'None recorded.') + ' This delivery is signed, so lots are changed on their own, with a reason.</p><button type="button" class="btn btn-ghost btn-sm" onclick="closeModal(\'invoice-modal\');trLotsForm(\'' + fwJs(inv.id) + '\')">Change lots</button>'; return; }
+  var lots = trPickLots(k);
+  el.innerHTML = '<div class="section-title">Lots</div><p class="sp-muted" style="margin:0 0 8px;">Which harvests is this from? It lets you trace the delivery later.</p>' + rows.map(function(r, i){ return trPickRow(k, r, i, lots); }).join('')
+    + (lots.length ? '<div class="gap-8"><button type="button" class="btn btn-outline btn-sm" onclick="trPickAdd(\'' + fwEsc(k) + '\')">+ Add lot</button><button type="button" class="btn btn-ghost btn-sm" onclick="trPickFill(\'' + fwEsc(k) + '\')">Fill in, oldest first</button></div>' : '<p class="sp-muted">No lots in store. Record the harvest first.</p>');
+}
+function trPickAdd(k) { _trPick[k].push({ id:'', qty:'' }); trPickDraw(k); }
+function trPickDrop(k, i) { _trPick[k].splice(i, 1); trPickDraw(k); }
+function trPickSet(k, i, key, v) { _trPick[k][i][key] = key === 'qty' ? (v === '' ? '' : Number(v)) : v; trPickDraw(k); }
+// How much of a line a lot could cover, in the lot's own unit. 0 when the two cannot be compared.
+function trLineIn(x, p, unit) { var u = FW_HARVEST_UNITS[unit] || {}; return unit === 'crates' ? Number(x.crates) || 0 : u.kg ? (p && /^kg|kilo/i.test(p.unit || '') ? (Number(x.qty) || 0) / u.kg : 0) : unit === 'units' || unit === 'bunches' ? Number(x.qty) || 0 : 0; }
+function trPickFill(k) {
+  var inv = trPickInv(k), lines = k === 'inv' ? lineItems : k === 'ps' ? psLineItems : (inv && inv.lines) || [], used = {}, rows = [], short = []; _trPick[k] = []; var lots = trPickLots(k);
+  lines.forEach(function(x){
+    var p = trLineProduct(x), name = p ? p.name : x.description, part = 0; if (!name || (p && !p.isCrop)) return; // part: how much of the line is covered, 0 to 1
+    lots.filter(function(l){ return ceKey(l.crop) === ceKey(name) && !l.held; }).forEach(function(l){
+      var full = trLineIn(x, p, l.unit), free = l.free - (used[l.id] || 0); if (!(full > 0) || !(free > 0) || part >= 1) return;
+      var take = Math.min(free, trRound(full * (1 - part))); used[l.id] = (used[l.id] || 0) + take; part += take / full; if (part > 0.9999) part = 1; var had = rows.find(function(r){ return r.id === l.id; }); if (had) had.qty = trRound(had.qty + take); else rows.push({ id:l.id, qty:trRound(take) });
+    });
+    if (part < 1 && short.indexOf(name) < 0) short.push(name);
+  });
+  _trPick[k] = rows; trPickDraw(k); if (short.length) toast('Not enough in store for: ' + short.join(', ') + '.', true);
+}
+// What to save. Returns {} when nothing changed, and throws a message a person can act on.
+function trPickData(k) {
+  var inv = trPickInv(k), was = (inv && inv.lots) || [], lots = trPickLots(k), by = {}, order = []; if (!trPicks() || (k === 'inv' && fwIsSigned(inv))) return {};
+  _trPick[k].forEach(function(r){ if (!r.id && !r.qty) return; if (!r.id) throw new Error('Choose the lot, or remove the empty line.'); if (!(Number(r.qty) > 0)) throw new Error('Add the amount for each lot.'); if (!by[r.id]) { by[r.id] = 0; order.push(r.id); } by[r.id] = trRound(by[r.id] + Number(r.qty)); });
+  var over = [], out = order.map(function(id){
+    var l = lots.find(function(x){ return x.id === id; }), old = was.find(function(x){ return x.id === id; }); if (!l && old) return Object.assign({}, old, { qty:by[id] }); if (!l) throw new Error('One of the lots no longer exists. Choose it again.');
+    if (l.held && !l.was) throw new Error('Lot ' + l.lot + ' is on hold and cannot be sent.' + (l.hold ? ' Reason: ' + l.hold.reason : '')); if (by[id] > l.free) over.push(l.lot + ' (' + trAmount(l.free, l.unit) + ' left)');
+    return { id:id, lot:l.lot, crop:l.crop, qty:by[id], unit:l.unit, src:l.src };
+  });
+  if (JSON.stringify(out.map(function(x){ return [x.id, x.qty]; })) === JSON.stringify(was.map(function(x){ return [x.id, x.qty]; }))) return {};
+  if (over.length && !confirm('The records show less in store than you are sending: ' + over.join(', ') + '. Save anyway? Count the lot afterwards to put it right.')) throw new Error('Not saved.');
+  return { lots:out, lotIds:out.map(function(x){ return x.id; }) };
+}
+function trLotsForm(id) {
+  var inv = (invoices || []).find(function(i){ return i.id === id; }), signed = fwIsSigned(inv); if (!inv) return; ['invoice-view-modal', 'ps-view-modal', 'ce-view-modal'].forEach(closeModal); _trFix = id;
+  ceForm({ title:'Lots on ' + inv.number, done:'Lots saved', intro:getBuyerName(inv.buyerId) + ', ' + formatDate(inv.date) + ': ' + (inv.lines || []).map(function(x){ var p = trLineProduct(x); return (x.crates ? trAmount(Number(x.crates), 'crates') + ' ' : (x.qty || 0) + ' ') + (p ? p.name : x.description || ''); }).join(', '), fields:[{ k:'lots', type:'pick' }].concat(signed ? [{ k:'reason', label:'Why are the lots being changed?', wide:1, req:1, hint:'The delivery is signed. The first version is kept.' }] : []), onSave:async function(v){
+    var d = trPickData('fix'), b = db.batch(), ref = db.collection('invoices').doc(id); if (!d.lots) throw new Error('Nothing was changed.');
+    if (signed) { if (v.reason.length < 3) throw new Error('Give a reason.'); var kept = await ceKeptBatch('invoices', id, 'lots changed', v.reason); b = kept.batch; d.historyId = kept.historyId; }
+    b.update(ref, Object.assign(d, { updatedAt:ceNow() })); var r = await ceCommit(b); await loadInvoices(); return r;
+  } });
+  trPickStart('fix', inv.lots);
+}
+// Before a delivery is signed: is anything on it on hold?
+function trHeldOn(inv) { return ((inv && inv.lots) || []).filter(function(l){ return _trHeld.indexOf(l.id) >= 0; }).map(function(l){ return l.lot; }); }
+
+// ---------- lots and the certificate on printed documents
+// The certificate shows only for certified crops, only while it is valid, and never for bought-in produce that is not certified.
+function trCertLine(inv) {
+  if (!settings.certNumber || (settings.certExpires && settings.certExpires < (inv.date || ''))) return '';
+  var names = []; (inv.lines || []).forEach(function(x){ var p = trLineProduct(x); if (!p || !p.certified || names.indexOf(p.name) >= 0) return;
+    var other = (inv.lots || []).some(function(l){ if (l.src !== 'boughtIn' || ceKey(l.crop) !== ceKey(p.name)) return false; var b = ppById(boughtIn, l.id); return !b || !b.certified; }); if (!other) names.push(p.name); });
+  return names.length ? 'Certified produce: ' + names.join(', ') + '. ' + (settings.certScheme ? settings.certScheme + ' certificate' : 'Certificate') + ' no. ' + settings.certNumber + '.' : '';
+}
+function trDocLines(inv) { var l = (inv.lots || []).map(function(x){ return x.crop + ' ' + x.lot + ' (' + trAmount(Number(x.qty) || 0, x.unit) + ')'; }); return [l.length ? 'Lots: ' + l.join('; ') : '', trCertLine(inv)].filter(Boolean); }
+function trDocHtml(inv) { return trDocLines(inv).map(function(t){ return '<div style="font-size:var(--fs-sm);color:var(--fw-text-2);margin:8px 0;overflow-wrap:anywhere;">' + fwEsc(t) + '</div>'; }).join(''); }
+function trDocPdf(doc, inv, margin) { var l = trDocLines(inv); if (l.length) doc.autoTable({ body:l.map(function(t){ return [t]; }), startY:doc.lastAutoTable.finalY + 2, theme:'plain', margin:{ left:margin, right:margin }, bodyStyles:{ fontSize:8, textColor:[60, 60, 60], cellPadding:1 } }); }
+
+// ---------- the harvest form
+function trHarvestBox(h) {
+  var el = document.getElementById('harvest-lot'); if (!el) return; var used = h ? trUsed(h.id) : ''; el.hidden = !h; if (!h) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="tr-lotline"><span>Lot code <strong>' + fwEsc(h.lot || trCode(h.crop, h.date, h.id)) + '</strong></span>' + (trSees() ? '<button type="button" class="btn btn-ghost btn-sm" onclick="closeModal(\'harvest-modal\');trGo(\'lot\',\'' + fwJs(h.id) + '\',\'' + fwJs(h.lot || trCode(h.crop, h.date, h.id)) + '\')">Trace</button>' : '') + '</div>'
+    + '<div class="form-group"><label for="harvest-why">Why is this being changed?' + (used ? ' <span style="color:var(--fw-bad)" aria-hidden="true">*</span>' : '') + '</label><input type="text" id="harvest-why" maxlength="500" placeholder="' + (used ? 'Needed, because this lot is part of ' + fwEsc(used) : 'Optional. The first version is always kept') + '"></div>';
+}
+// Saves the harvest with its lot code. Returns 'saved' or 'later'.
+async function trSaveHarvest(id, data) {
+  var b, ref;
+  if (!id) { ref = db.collection('harvest').doc(); b = db.batch(); data.lot = trCode(data.crop, data.date, ref.id); data.createdAt = ceNow(); b.set(ref, data); return ceCommit(b); }
+  var why = ceTrim((document.getElementById('harvest-why') || {}).value), k = await ceKeptBatch('harvest', id, 'changed', why), was = k.before, q = fwHarvestQty(was);
+  var big = was.crop !== data.crop || was.date !== data.date || q.qty !== data.qty || q.unit !== data.unit || (was.batchRef || '') !== data.batchRef || (was.block || '') !== data.block;
+  if (big && why.length < 3 && trUsed(id)) throw new Error('say why it is being changed. This lot is part of ' + trUsed(id) + '.');
+  if (!was.lot) data.lot = trCode(was.crop, was.date, id);
+  data.historyId = k.historyId; k.batch.update(k.ref, data); return ceCommit(k.batch);
+}
+deleteHarvestEntry = function(id) {
+  var h = harvestRecords.find(function(x){ return x.id === id; }), used = trUsed(id); if (!h) return;
+  if (used) { toast('This harvest cannot be deleted. Its lot is part of ' + used + '. Correct it instead.', true); return; }
+  ceForm({ title:'Delete harvest: ' + (h.crop || ''), save:'Delete harvest', done:'Harvest deleted', intro:formatDate(h.date) + ', ' + trAmount(fwHarvestQty(h).qty, fwHarvestQty(h).unit) + '. A copy stays in the history.', fields:[{ k:'reason', label:'Why?', wide:1, req:1, ph:'e.g. Entered twice' }], onSave:async function(v){
+    if (v.reason.length < 3) throw new Error('Give a reason.'); var k = await ceKeptBatch('harvest', id, 'deleted', v.reason); k.batch.delete(k.ref); var r = await ceCommit(k.batch); await loadHarvestLog(); return r;
+  } });
+};
+
+// ---------- Home
+function trAttention(today) {
+  var a = [], n = function(k, one, many){ return k + ' ' + (k === 1 ? one : many); }, go = function(t){ return "_trTab='" + t + "';showPage('trace')"; };
+  if (trHears()) { var c = concerns.filter(function(x){ return !x.closedAt; }); if (c.length) a.push({ ic:'badge', cls:'fw-warn', t:n(c.length, 'staff concern is', 'staff concerns are') + ' open', s:'Private. Oldest is from ' + fwShortDate(c[c.length - 1].date) + '.', a:'Open', go:"_ppTab='concerns';showPage('people')" }); }
+  if (!trSees()) return a;
+  var live = recalls.filter(function(r){ return !r.closedAt; }), held = holds.filter(function(h){ return !h.closedAt; }), open = complaints.filter(function(x){ return !x.closedAt; }), late = open.filter(function(x){ return x.actionDue && x.actionDue < today; }), due = trPracticeDue();
+  if (live.length) a.push({ ic:'flag', cls:'fw-bad', t:live[0].practice ? 'Practice recall is not finished' : 'A recall is running', s:ppShort(live[0].reason, 90), a:'Open', go:go('holds') });
+  if (held.length) a.push({ ic:'lock', cls:'fw-warn', t:n(held.length, 'lot is', 'lots are') + ' on hold', s:held.slice(0, 2).map(function(h){ return h.lot + ', ' + ppShort(h.reason, 50); }).join('; '), a:'Open', go:go('holds') });
+  if (open.length) a.push({ ic:'msg', cls:late.length ? 'fw-bad' : 'fw-warn', t:n(open.length, 'complaint is', 'complaints are') + ' open' + (late.length ? ', ' + late.length + ' overdue' : ''), s:ppShort((late[0] || open[0]).from + ': ' + (late[0] || open[0]).what, 90), a:'Open', go:go('complaints') });
+  if (due && fwDaysBetween(today, due) <= 30) a.push({ ic:'flag', cls:'fw-warn', t:'Practice recall is ' + (due <= today ? 'due' : 'due ' + fwShortDate(due)), s:'It takes about half an hour.', a:'Open', go:go('holds') });
   return a;
 }
 </script>

@@ -13,7 +13,8 @@ Order is a suggestion; Chintan decides. "Now" items block selling to a second fa
 ## Audit records, agreed 26 Dec 2026 (one pull request per section, in this order)
 1. Chemicals and equipment: built. Products, stock, store checks, disposal, equipment, full spray record with approval, harvest stop.
 2. People and safety: built. Staff with or without a login, contractors, certificates with expiry warnings on the spray form, safety reports, hazards, first aid checks, visitors.
-3. Trace and recall. 4. Water, soil and tests (must work in every country). 5. Audit centre. Then harvest timesheets.
+3. Trace and recall: built. Lot codes, lots on invoices and slips, tracing both ways, balance by crop, holds, real and practice recalls, complaints, private staff concerns, certificate number on invoices for certified crops.
+4. Water, soil and tests (must work in every country). 5. Audit centre. Then harvest timesheets.
 6. Money: expenses and payments with receipt photos linked to crops and blocks, invoicing and payment receipts, then Xero, then MYOB. FarmWise stays the farm system, not the ledger.
 
 Waiting on Chintan: the NZGAP checklist and a sample water report. Until then those lists stay editable in the app. Do not say the app is GlobalG.A.P. compliant.

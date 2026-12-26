@@ -5,7 +5,7 @@
   "scripts": {
     "escaping": "node check-escaping.js",
     "rules": "firebase emulators:exec --config ../firebase.json --project demo-farmwise --only firestore \"node --test --test-reporter=spec rules.test.js\"",
-    "app": "firebase emulators:exec --config ../firebase.json --project demo-farmwise --only auth,firestore \"node app.test.js && node files.test.js && node chemicals.test.js && node people.test.js && node trace.test.js && node water.test.js\""
+    "app": "firebase emulators:exec --config ../firebase.json --project demo-farmwise --only auth,firestore \"node app.test.js && node files.test.js && node chemicals.test.js && node people.test.js && node trace.test.js && node water.test.js && node audit.test.js\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",

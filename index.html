@@ -1565,20 +1565,6 @@ td .gap-8{align-items:center;}
 
     
 
-    <!-- OPERATIONS: SOPs -->
-    <div class="page" id="page-sops">
-      <div class="page-header-row page-header">
-        <div><h1>SOPs</h1><div class="fw-muted" id="sop-audit-line" style="margin-top:4px;"></div></div>
-        <button class="btn btn-outline btn-sm" onclick="fwOpenTraining()">Training records</button>
-        <button class="btn btn-outline btn-sm" onclick="openSOPImport()">Import</button>
-        <button class="btn btn-primary" onclick="openSOPModal()">+ Add SOP</button>
-      </div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Title</th><th>Category</th><th>Version</th><th>Last reviewed</th><th>Next review</th><th>Staff signed</th><th>Actions</th></tr></thead>
-        <tbody id="sops-tbody"></tbody>
-      </table></div>
-    </div>
-
     <!-- HARVEST LOG PAGE -->
     <div class="page" id="page-harvestlog">
       <div class="page-header-row page-header">
@@ -2026,6 +2012,31 @@ Please find attached your account statement..."></textarea></div>
       <div class="sp-tabs" id="tr-tabs"></div>
       <div id="tr-note" class="sp-muted" style="margin-bottom:12px;"></div>
       <div id="tr-body"></div>
+    </div>
+
+    <!-- AUDIT CENTRE: checklist, actions, plans, SOPs and training, audit pack -->
+    <div class="page" id="page-audit">
+      <div class="page-header-row page-header">
+        <div><h1>Audit centre</h1><p>What the rules ask, what you have, and what still needs doing.</p></div>
+        <div class="gap-8" id="au-actions"></div>
+      </div>
+      <div class="sp-tabs" id="au-tabs"></div>
+      <div id="au-note" class="sp-muted" style="margin-bottom:12px;"></div>
+      <div id="au-body"></div>
+      <div id="au-sops" hidden>
+      <div class="page-header-row" style="margin-bottom:12px;">
+        <div><div class="fw-muted" id="sop-audit-line" style="margin-top:4px;"></div></div>
+        <div class="gap-8">
+          <button class="btn btn-ghost" onclick="fwOpenTraining()">Training records</button>
+          <button class="btn btn-ghost" onclick="openSOPImport()">Import</button>
+          <button class="btn btn-primary" onclick="openSOPModal()">+ Add SOP</button>
+        </div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Title</th><th>Category</th><th>Version</th><th>Last reviewed</th><th>Next review</th><th>Staff signed</th><th>Actions</th></tr></thead>
+        <tbody id="sops-tbody"></tbody>
+      </table></div>
+    </div>
     </div>
 
     <!-- WATER, SOIL AND TESTS -->
@@ -5211,6 +5222,7 @@ function copyText(text){
 
 function _origShowPage(name){
   if(name==='visitor-register'){ name='people'; _ppTab='visitors'; }
+  if(name==='sops'){ name='audit'; _auTab='sops'; }
   if(name==='spraylog'){ name='spray'; window._spPendingTab='log'; }
   if(name==='sprayregister'){ name='spray'; window._spPendingTab='recipes'; }
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -5242,7 +5254,7 @@ function _origShowPage(name){
   if(name==='nutrientlog'){renderNutrientLog();}
   if(name==='ipmlog'){renderIPMLog();}
   if(name==='sprayregister'){renderSprayRegister();}
-  if(name==='sops'){renderSOPs();}
+  if(name==='audit'){auRender();}
   if(name==='settings'){updateSettingsGmailUI();if(currentUserRole==='admin')loadUsersList();updateNotifUI();loadNotifSettings();}
   if(name==='my-profile'){loadMyProfile();}
   if(name==='people'){ppRender();}
@@ -6717,13 +6729,16 @@ const ALL_PERMISSIONS = [
   { key: 'test_view',    label: 'View Water, Soil & Lab Tests', group: 'Water, Soil & Tests' },
   { key: 'test_add',     label: 'Record Lab Results, Water Use, Soil Work & Wash Checks', group: 'Water, Soil & Tests' },
   { key: 'test_edit',    label: 'Manage Water Sources & Limits, Correct Records, Close Failed Tests', group: 'Water, Soil & Tests' },
+  { key: 'audit_view',   label: 'View Audit Centre & Download Audit Pack', group: 'Audit Centre' },
+  { key: 'audit_edit',   label: 'Answer Checklists, Manage Actions & Plans', group: 'Audit Centre' },
+  { key: 'audit_approve', label: 'Finish Checks & Manage Question Lists', group: 'Audit Centre' },
   { key: 'visitor_records', label: 'View & Export Visitor Records', group: 'Admin' },
   { key: 'harvest_view', label: 'View & Add Harvest Log', group: 'Crop Management' },
 ];
 
 const ROLE_PRESETS = {
   admin: ALL_PERMISSIONS.map(p => p.key),
-  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit','staff_view','staff_edit','safety_view','safety_edit','trace_view','trace_edit','trace_approve','test_view','test_add','test_edit'],
+  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit','staff_view','staff_edit','safety_view','safety_edit','trace_view','trace_edit','trace_approve','test_view','test_add','test_edit','audit_view','audit_edit','audit_approve'],
   accounts: ['inv_view','inv_pay','inv_send','ps_view','buy_view','sales_view','exp_view','exp_edit','stmt_view','stmt_send','aging_view','docs_view'],
   driver: ['ps_view','ps_deliver','inv_view','ops_view','ops_transplant'],
   custom: []
@@ -7160,6 +7175,7 @@ const MENU_CONFIG = [
   },
   { type: 'standalone', label: 'Users', page: 'users-manage', permission: 'settings_access', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
   { type: 'standalone', label: 'My Profile', page: 'my-profile', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>' },
+  { type: 'standalone', label: 'Audit centre', page: 'audit', icon: '<path d="M8 12l3 3 5-6"/>' },
   { type: 'standalone', label: 'Water, soil and tests', page: 'water', icon: '<path d="M9 3h6"/>' },
   { type: 'standalone', label: 'Trace and recall', page: 'trace', icon: '<path d="M9 15l6-6"/>' },
   { type: 'standalone', label: 'People and safety', page: 'people', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><line x1="19" y1="8" x2="23" y2="8"/>' },
@@ -7173,7 +7189,7 @@ const PAGE_PERMISSIONS = {
   'aging':'aging_view','comms':'comms_view','documents':'docs_view',
   'germination':'ops_view','transplant':'ops_view','spraylog':'ops_spray',
   'nutrientlog':'ops_nutrient','ipmlog':'ops_ipm','sprayregister':'ops_spray','spray':'ops_spray',
-  'chemicals':'chem_view','equipment':'chem_view','trace':'trace_view','water':'test_view','sops':'ops_sops','cropregister':'ops_view','tasks':'admin_tasks','settings':'settings_access','my-profile':'dashboard','users-manage':'settings_access'
+  'chemicals':'chem_view','equipment':'chem_view','trace':'trace_view','water':'test_view','audit':'audit_view','sops':'ops_sops','cropregister':'ops_view','tasks':'admin_tasks','settings':'settings_access','my-profile':'dashboard','users-manage':'settings_access'
 };
 function canSeePage(page) {
   if (!page || page==='dashboard' || page==='my-profile' || page==='people' || page==='visitor-register') return true;
@@ -7182,6 +7198,7 @@ function canSeePage(page) {
   if (page==='chemicals' || page==='equipment') return currentUserRole==='admin' || hasPermission('chem_view') || hasPermission('chem_add') || hasPermission('chem_edit');
   if (page==='trace') return currentUserRole==='admin' || trSees();
   if (page==='water') return currentUserRole==='admin' || waSees();
+  if (page==='audit') return currentUserRole==='admin' || auSees() || hasPermission('ops_sops');
   if (currentUserRole==='admin') return true;
   const perm = PAGE_PERMISSIONS[page];
   if (!perm) return true;
@@ -14408,8 +14425,8 @@ var FW_NAV = [
   { title:'', items:[ ['dashboard','Home','home'], ['tasks','Tasks','task'] ] },
   { title:'Sales', items:[ ['invoices','Invoices','inv'], ['packingslips','Packing slips','truck'], ['buyers','Buyers','users'], ['products','Products','box'], ['statements','Statements','list'], ['aging','Aging report','clock'] ] },
   { title:'Money', items:[ ['sales','Sales report','chart'], ['expenses','Expenses','wallet'], ['rebates','Rebates','pct'] ] },
-  { title:'Growing', items:[ ['cropregister','Crop list','list'], ['germination','Germination','sprout'], ['transplant','Transplant','move'], ['spray','Spray','drop'], ['chemicals','Chemicals','lock'], ['equipment','Equipment','wrench'], ['nutrientlog','Nutrients','flask'], ['ipmlog','Pest control (IPM)','bug'], ['harvestlog','Harvest','basket'], ['sops','SOPs','book'] ] },
-  { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['people','People and safety','badge'], ['water','Water, soil, tests','tube'], ['trace','Trace and recall','link'] ] },
+  { title:'Growing', items:[ ['cropregister','Crop list','list'], ['germination','Germination','sprout'], ['transplant','Transplant','move'], ['spray','Spray','drop'], ['chemicals','Chemicals','lock'], ['equipment','Equipment','wrench'], ['nutrientlog','Nutrients','flask'], ['ipmlog','Pest control (IPM)','bug'], ['harvestlog','Harvest','basket'] ] },
+  { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['people','People and safety','badge'], ['water','Water, soil, tests','tube'], ['trace','Trace and recall','link'], ['audit','Audit centre','book'] ] },
   { title:'Admin', items:[ ['users-manage','Users','users'], ['settings','Settings','gear'], ['my-profile','My profile','person'] ] }
 ];
 
@@ -14576,7 +14593,7 @@ function renderDashboard() {
     att.push({ ic:'truck', cls:'fw-info', t:c.slips.length + ' packing slip' + (c.slips.length === 1 ? '' : 's') + ' waiting for a signature', s:getBuyerName(s0.buyerId) + (s0.number ? ', ' + s0.number : '') + (c.slips.length > 1 ? ' and ' + (c.slips.length - 1) + ' more' : ''), a:'Open slips', go:"showPage('packingslips')" });
   }
   if (ops) fwHarvestHolds(today).forEach(function(hh){ att.push(hh); });
-  ceAttention(today).concat(ppAttention(today), trAttention(today), waAttention(today)).forEach(function(x){ att.push(x); });
+  ceAttention(today).concat(ppAttention(today), trAttention(today), waAttention(today), auAttention(today)).forEach(function(x){ att.push(x); });
   if (canSeePage('sops') && c.sops.length) {
     att.push({ ic:'book', cls:'fw-none', t:c.sops.length + ' SOP review' + (c.sops.length === 1 ? ' is' : 's are') + ' overdue', s:(c.sops[0].title || c.sops[0].name || 'SOP') + (c.sops.length > 1 ? ' and ' + (c.sops.length - 1) + ' more' : ''), a:'Review', go:"showPage('sops')" });
   }
@@ -14796,7 +14813,7 @@ function fwRenderActivity(fin, ops) {
 // ===== DEMO DATA =====
 // Loads a made-up farm (buyers, crops, invoices, growing records, sprays, SOPs and more) so every page has something to show.
 // Every record is tagged demo:true, and "Remove demo data" deletes only records with that tag. Admins only.
-var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','lotMoves','boughtIn','holds','recalls','complaints','concerns','waterSources','waterUse','testLimits','labTests','soilRecords','washRecords','history'];
+var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','lotMoves','boughtIn','holds','recalls','complaints','concerns','waterSources','waterUse','testLimits','labTests','soilRecords','washRecords','audits','auditAnswers','auditActions','farmPlans','monthFigures','history'];
 
 function fwDemoDay(offset) { var d = new Date(); d.setDate(d.getDate() + offset); return fwLocalDate(d); }
 // A simple drawn line used as the demo signature (an SVG picture, no real person's signature).
@@ -15025,6 +15042,15 @@ function fwDemoBuild() {
   lab({ kind:'media', linkType:'farm', linkId:'', linkName:'Whole farm', date:D(-6), result:'wait', items:[] });
   add('soilRecords', stamp({ type:'media', date:D(-75), place:'Germination room', product:'Coir plugs', supplier:'Example Growing Supplies', batch:'CP-55', qty:40, unit:'trays', origin:'Coconut husk, not from a protected area', notes:'' })); add('soilRecords', stamp({ type:'recycle', date:D(-20), place:'Bay 1', product:'Used plugs', qty:0.6, unit:'m3', company:'Composted on the farm', notes:'' }));
   add('washRecords', stamp({ type:'check', date:D(-2), time:'07:40', place:'Packhouse wash tank', operator:'Sam Lee', sourceId:WS.rain, sourceName:'Packhouse town water', ok:true, action:'', readings:[{ name:'Sanitiser', result:'60', unit:'ppm', min:null, max:null, state:'none' }, { name:'pH', result:'6.8', unit:'', min:null, max:null, state:'none' }], lotIds:[H.b2.id], lotNames:[H.b2.lot], notes:'' })); add('washRecords', stamp({ type:'change', date:D(-2), time:'12:10', place:'Packhouse wash tank', operator:'Sam Lee', sourceId:WS.rain, sourceName:'Packhouse town water', ok:true, action:'', why:'Water was cloudy. Tank scrubbed and refilled.', lotIds:[], lotNames:[], notes:'' }));
+
+  // Audit centre: a finished check, one action, plans and figures
+  var AUD = newId('audits'), says = { s1:['yes', 'Jane Smith is in charge', 'Notice in the packhouse'], s6:['yes', '', 'Paper sign-off sheets, office folder 2'], s2:['no', 'Not written down this year', ''], s28:['na', 'We only wash in town water', ''], s37:['no', 'Bills are kept but not added up', 'Office folder'] };
+  add('audits', stamp({ name:'Own check before the audit', type:'self', auditor:'Jane Smith', date:D(-15), from:D(-380), to:D(-15), listId:'', listName:AU_STARTNAME, items:auStarter(), closedAt:ts, closedBy:who, closedByUid:ceUid(), closedNote:'Ready apart from the yearly review and the energy figures.', counts:{ yes:AU_START.length - 3, no:2, na:1, left:0 } }), AUD);
+  auStarter().forEach(function (i) { var x = says[i.id] || ['yes', '', '']; add('auditAnswers', stamp({ auditId:AUD, itemId:i.id, answer:x[0], comment:x[1], proof:x[2], hasFile:false }), AUD + '_' + i.id); });
+  add('auditActions', stamp({ date:D(-15), from:'audit', auditId:AUD, itemId:'s2', about:'Own check before the audit: yearly review', what:'Hold the yearly review and write down what was decided.', owner:'Jane Smith', due:D(9) }));
+  add('auditActions', stamp({ date:D(-15), from:'audit', auditId:AUD, itemId:'s37', about:'Own check before the audit: energy', what:'Add up the power and diesel bills each month.', owner:'Sam Lee', due:D(-4), closedAt:ts, closedBy:who, closedByUid:ceUid(), closedNote:'Six months added.' }));
+  [['improve', 'Less waste at packing', 'About 6 in 100 heads are thrown out.', 'Fewer than 3 in 100 by next season.', 'Check tip burn weekly. Train pickers on grading.', 200], ['nature', 'Native planting by the creek', 'Bare bank, 60 m long.', '200 plants in the ground.', 'Plant in autumn, weed in spring.', 25], ['waste', 'Plastic and cardboard', 'All in one bin.', 'Two thirds recycled.', 'Separate bins at the packhouse. Ask suppliers to take trays back.', 120]].forEach(function (p) { add('farmPlans', { kind:p[0], title:p[1], now:p[2], goal:p[3], steps:p[4], outcome:'', owner:'Jane Smith', reviewDate:D(p[5]), archived:false }); });
+  for (var fm = 1; fm <= 6; fm++) { var mon = D(-30 * fm).slice(0, 7); add('monthFigures', stamp({ month:mon, type:'Electricity', qty:1840 - fm * 55, unit:'kWh', notes:'From the power bill' })); add('monthFigures', stamp({ month:mon, type:'Diesel', qty:120 + fm * 4, unit:'L', notes:'' })); }
 
   // Visitors
   var v1 = new Date(); v1.setDate(v1.getDate() - 7); v1.setHours(10, 5, 0, 0);
@@ -15261,6 +15287,22 @@ body:not(.fw-has-hydro) .fw-hydro-only{display:none!important}
 #tr-pick-fix,#tr-pick-inv,#tr-pick-ps{margin-bottom:14px;}
 .tr-pick{display:grid;grid-template-columns:minmax(0,1fr) 100px auto auto;gap:8px;align-items:center;margin-bottom:8px;}
 .tr-pick .tr-stop{grid-column:1/-1;color:var(--fw-bad);font-size:var(--fs-sm);}
+.au-filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.au-item{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;background:#fff;border:1px solid var(--fw-line);border-radius:var(--radius);padding:12px 16px;margin-bottom:8px;}
+.au-text{flex:1;min-width:0;overflow-wrap:anywhere;}
+.au-proof,.au-said{margin-top:6px;font-size:var(--fs-sm);}
+.au-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;}
+.au-btn{border:1px solid var(--fw-line);background:#fff;color:inherit;border-radius:var(--radius);padding:7px 12px;font:inherit;font-size:var(--fs-sm);cursor:pointer;}
+.au-btn:hover:not(:disabled){border-color:var(--fw-text-3);}
+.au-btn:disabled{cursor:default;}
+.au-btn.on-yes{background:var(--fw-ok-bg);border-color:var(--fw-ok);color:var(--fw-ok);font-weight:600;}
+.au-btn.on-no{background:var(--fw-bad-bg);border-color:var(--fw-bad);color:var(--fw-bad);font-weight:600;}
+.au-btn.on-na{background:var(--fw-line);font-weight:600;}
+.au-pack{max-width:720px;}
+.au-pack .ce-check{display:flex;gap:10px;align-items:center;margin:0 0 8px;font-size:var(--fs-base);font-weight:400;color:var(--fw-text);}
+.au-pack .ce-check input{width:auto;margin:0;accent-color:var(--fw-forest);}
+.au-pack .sp-muted{margin:12px 0 16px;}
+@media (max-width:640px){.au-item{flex-direction:column;gap:10px;}.au-btns{justify-content:flex-start;}}
 .wa-line{display:grid;grid-template-columns:minmax(0,1fr) 110px 110px auto;gap:8px;align-items:center;margin-bottom:10px;}
 .wa-says{grid-column:1/-1;font-size:var(--fs-sm);}
 .wa-own{display:grid;grid-template-columns:130px 130px minmax(0,1fr);gap:8px;margin-bottom:6px;}
@@ -15470,6 +15512,8 @@ function fwOpenRow(kind, id) {
   else if (kind === 'source') waSourceView(id);
   else if (kind === 'soil') waSoilView(id);
   else if (kind === 'wash') waWashView(id);
+  else if (kind === 'audit') auOpen(id);
+  else if (kind === 'plan') auPlanView(id);
 }
 document.addEventListener('click', function(e){
   var tr = e.target.closest && e.target.closest('tr.fw-click-row');
@@ -16257,8 +16301,8 @@ function ceFormDraw() {
     if (x.type === 'pick') return '<div class="ce-wide" id="tr-pick-fix"></div>';
     if (x.type === 'check') return '<div class="form-group ce-wide"><label class="ce-check"><input type="checkbox" id="' + fwEsc(id) + '"' + (val ? ' checked' : '') + '>' + fwEsc(x.label) + '</label></div>';
     if (x.type === 'select') box = '<select id="' + fwEsc(id) + '"' + (x.redraw ? ' onchange="ceFormRedraw()"' : '') + (x.off ? ' disabled' : '') + '>' + x.opts.map(function(o){ return '<option value="' + fwEsc(o[0]) + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + fwEsc(o[1]) + '</option>'; }).join('') + '</select>';
-    else if (x.type === 'textarea') box = '<textarea id="' + fwEsc(id) + '" rows="' + (x.rows > 0 ? Number(x.rows) : 2) + '" maxlength="4000" placeholder="' + fwEsc(x.ph || '') + '">' + fwEsc(val) + '</textarea>';
-    else if (x.type === 'file') box = '<input type="file" id="' + fwEsc(id) + '" accept="application/pdf,image/jpeg,image/png">';
+    else if (x.type === 'textarea') box = '<textarea id="' + fwEsc(id) + '" rows="' + (x.rows > 0 ? Number(x.rows) : 2) + '" maxlength="' + (x.big ? 400000 : 4000) + '" placeholder="' + fwEsc(x.ph || '') + '">' + fwEsc(val) + '</textarea>';
+    else if (x.type === 'file') box = '<input type="file" id="' + fwEsc(id) + '" accept="' + fwEsc(x.accept || 'application/pdf,image/jpeg,image/png') + '">';
     else box = '<input type="' + fwEsc(x.type || 'text') + '" id="' + fwEsc(id) + '" value="' + fwEsc(val) + '" placeholder="' + fwEsc(x.ph || '') + '"' + (x.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ' maxlength="500"') + (x.list ? ' list="' + fwEsc(id) + '-l" autocomplete="off"' : '') + '>' + (x.list ? '<datalist id="' + fwEsc(id) + '-l">' + x.list.map(function(o){ return '<option value="' + fwEsc(o) + '"></option>'; }).join('') + '</datalist>' : '');
     return '<div class="form-group' + (x.wide ? ' ce-wide' : '') + '"><label for="' + fwEsc(id) + '">' + fwEsc(x.label) + (x.req ? ' <span style="color:var(--fw-bad)" aria-hidden="true">*</span>' : '') + '</label>' + box + (x.hint ? '<div class="fw-hint">' + fwEsc(x.hint) + '</div>' : '') + '</div>';
   }).join('') + '</div>';
@@ -16292,7 +16336,7 @@ async function ceFormSave() {
   finally { btn.disabled = false; btn.textContent = f.save || 'Save'; }
 }
 function ceRefresh() {
-  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'trace') trRender(); else if (currentPage === 'water') waRender(); else if (currentPage === 'invoices') renderInvoices(); else if (currentPage === 'packingslips') renderPackingSlips(); else if (currentPage === 'harvestlog') renderHarvestLog(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
+  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'trace') trRender(); else if (currentPage === 'water') waRender(); else if (currentPage === 'audit') auRender(); else if (currentPage === 'invoices') renderInvoices(); else if (currentPage === 'packingslips') renderPackingSlips(); else if (currentPage === 'harvestlog') renderHarvestLog(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
   renderSidebar();
 }
 
@@ -16408,7 +16452,7 @@ async function ceWithFiles(r, files) {
   for (var i = 0; i < files.length; i++) { var fb = db.batch(); fb.set(db.collection('farmFiles').doc(), files[i]); if (await ceCommit(fb) === 'later') r = 'later'; }
   return r;
 }
-function ceListOf(col) { return { chemicals:chemicals, equipment:equipment, staff:staff, contractors:contractors, hazards:hazards, boughtIn:boughtIn, waterSources:waterSources, testLimits:testLimits }[col] || []; }
+function ceListOf(col) { return { chemicals:chemicals, equipment:equipment, staff:staff, contractors:contractors, hazards:hazards, boughtIn:boughtIn, waterSources:waterSources, testLimits:testLimits, farmPlans:farmPlans, auditLists:auditLists }[col] || []; }
 async function ceArchive(col, id) {
   var x = ceListOf(col).find(function(c){ return c.id === id; }); if (!x) return;
   if (!x.archived && col === 'chemicals' && ceStock(id).total > 0 && !confirm(x.name + ' still has stock. Archive it anyway?')) return;
@@ -16589,7 +16633,7 @@ var CE_WORDS = { date:'Date', time:'Start time', finishTime:'Finish time', produ
   name:'Name', active:'Active ingredient', approvalNo:'Registration number', form:'Form', crops:'Allowed crops', supplier:'Supplier', minStock:'Low stock level', archived:'Archived', kind:'Type', serial:'Serial number', location:'Kept in', calibrateDays:'Calibrate every (days)', serviceDays:'Service every (days)', startDate:'In use since',
   job:'Job', contractorName:'Works for', starts:'Started on', ends:'Left on', work:'Work', contact:'Contact', phone:'Phone', email:'Email', title:'Name on it', number:'Number', issuer:'Issued by', issued:'Start date', expires:'Expiry date',
   place:'Where', what:'What happened', who:'Who was hurt', injury:'Injury', treatment:'Treatment', immediate:'Done straight away', regulator:'Regulator told', action:'Follow-up', actionOwner:'Person in charge', actionDue:'Due date', harm:'Who could be hurt', level:'Risk', controls:'How we stay safe', owner:'Person in charge', reviewedDate:'Reviewed on', reviewDate:'Review due',
-  lot:'Lot code', qty:'Amount', unit:'Unit', batchRef:'Seed or transplant batch', block:'Block', grade:'Grade', harvestedByName:'Harvested by', supplierLot:'Their lot code', certified:'Certified', certNumber:'Certificate number', from:'From', invoiceNumber:'Delivery number', cause:'Cause', lots:'Lots', result:'Result', items:'Lab lines', linkName:'About', lab:'Laboratory', reportNo:'Report number', sampledBy:'Sample taken by', method:'How', market:'For', min:'Lowest allowed', max:'Highest allowed', source:'Where the limit comes from', checked:'Checked on', uses:'Used for', areas:'Places it waters', storage:'Storage', permit:'Permit needed', permitNo:'Permit number', permitExpires:'Permit ends', permitMax:'Most in a year', permitUnit:'Permit unit', permitRules:'Permit rules', risks:'What could make it unsafe', riskDate:'Risks reviewed on', testEvery:'Days between tests', sampling:'How samples are taken', sourceName:'Water', meter:'Meter reading', type:'What was done', why:'Why', dose:'Dose', waitDays:'Days to wait', machine:'Machine', company:'Company', origin:'Origin', batch:'Batch', until:'Finished on', readings:'Readings', lotNames:'Lots on hold or treated' };
+  lot:'Lot code', qty:'Amount', unit:'Unit', batchRef:'Seed or transplant batch', block:'Block', grade:'Grade', harvestedByName:'Harvested by', supplierLot:'Their lot code', certified:'Certified', certNumber:'Certificate number', from:'From', invoiceNumber:'Delivery number', cause:'Cause', lots:'Lots', result:'Result', items:'Lab lines', linkName:'About', lab:'Laboratory', reportNo:'Report number', sampledBy:'Sample taken by', method:'How', market:'For', min:'Lowest allowed', max:'Highest allowed', source:'Where the limit comes from', checked:'Checked on', uses:'Used for', areas:'Places it waters', storage:'Storage', permit:'Permit needed', permitNo:'Permit number', permitExpires:'Permit ends', permitMax:'Most in a year', permitUnit:'Permit unit', permitRules:'Permit rules', risks:'What could make it unsafe', riskDate:'Risks reviewed on', testEvery:'Days between tests', sampling:'How samples are taken', sourceName:'Water', meter:'Meter reading', type:'What was done', why:'Why', dose:'Dose', waitDays:'Days to wait', machine:'Machine', company:'Company', origin:'Origin', batch:'Batch', until:'Finished on', readings:'Readings', lotNames:'Lots on hold or treated', now:'Where things are now', goal:'Goal', steps:'What will be done', outcome:'How it went', about:'About', due:'Due date', month:'Month' };
 function ceWord(k, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return 'empty';
   if (k === 'used') return v.map(function(u){ return u.name + ' ' + ceAmount(Number(u.qty) || 0, u.unit) + (u.batch ? ' (batch ' + u.batch + ')' : ''); }).join('; ');
@@ -16598,8 +16642,8 @@ function ceWord(k, v) {
   if (k === 'result') return { pass:'Pass', fail:'Fail', wait:'Waiting', ok:'OK' }[v] || String(v);
   if (k === 'type') return WA_SOIL[v] || WA_WASH[v] || String(v);
   if (k === 'lots') return v.map(function(l){ return l.lot + ' ' + trAmount(Number(l.qty) || 0, l.unit); }).join('; ');
-  if (/date$|^(starts|ends|issued|expires|actionDue|permitExpires|checked|until)$/i.test(k)) return formatDate(String(v));
-  if (k === 'kind') return PP_STAFF[v] || PP_REPORTS[v] || WA_KINDS[v] || WA_SOURCES[v] || String(v);
+  if (/date$|^(starts|ends|issued|expires|actionDue|permitExpires|checked|until|due)$/i.test(k)) return formatDate(String(v));
+  if (k === 'kind') return PP_STAFF[v] || PP_REPORTS[v] || WA_KINDS[v] || WA_SOURCES[v] || AU_PLANS[v] || String(v);
   if (k === 'regulator') return PP_TOLD[v] || String(v);
   return v === true ? 'yes' : v === false ? 'no' : String(v);
 }
@@ -18151,6 +18195,332 @@ function waAttention(today) {
   });
   var over = waterSources.filter(function(s){ return !s.archived && s.permitMax > 0 && waUsedYear(s) > waM3(s.permitMax, s.permitUnit) * 0.9; }); if (over.length) a.push({ ic:'drop', cls:'fw-bad', t:'Water use is close to or over the permit', s:names(over.map(function(s){ return s.name; })), a:'Open', go:go('water') });
   var wait = soilRecords.filter(function(r){ return waPlantFrom(r) > today; }); if (wait.length) a.push({ ic:'sprout', cls:'fw-warn', t:'Do not plant yet: ' + names(wait.map(function(r){ return r.place; })), s:'Safe from ' + fwShortDate(waPlantFrom(wait[0])) + ' after ' + (WA_SOIL[wait[0].type] || '').toLowerCase(), a:'Open', go:go('soil') });
+  return a;
+}
+</script>
+<script>
+// ===================================================================
+// FarmWise v8: Audit centre. A checklist answered by a person with the farm's own records beside each question,
+// one list of everything that still needs doing, plans and monthly figures, SOPs, and one download for the auditor.
+// FarmWise shows what it found. It never says a rule is met: a person decides that.
+// AU_RECORDS is the one list of record types. The checklist, the audit pack and the Excel file all read from it.
+// ===================================================================
+var auditLists = [], audits = [], auditAnswers = [], auditActions = [], farmPlans = [], monthFigures = [], auVisitors = null;
+var _auTab = 'check', _auOpen = '', _auShow = 'all', _auDone = false, _auLeft = false, _auPaste = [];
+
+function auSees() { return ['audit_view', 'audit_edit', 'audit_approve'].some(hasPermission); }
+function auEdits() { return hasPermission('audit_edit') || hasPermission('audit_approve'); }
+function auApproves() { return hasPermission('audit_approve'); }
+async function auLoad() {
+  if (!auSees()) { auditLists = []; audits = []; auditAnswers = []; auditActions = []; farmPlans = []; monthFigures = []; return; }
+  var read = async function(n) { try { return (await db.collection(n).get()).docs.map(function(d){ return Object.assign({}, d.data(), { id:d.id }); }); } catch (e) { console.error('audit:', e); return []; } };
+  var got = await Promise.all(['auditLists', 'audits', 'auditAnswers', 'auditActions', 'farmPlans', 'monthFigures'].map(read)), newest = function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')) || ceMs(b.atServer) - ceMs(a.atServer); };
+  auditLists = got[0]; audits = got[1].sort(newest); auditAnswers = got[2]; auditActions = got[3].sort(newest); farmPlans = got[4].sort(function(a, b){ return String(a.title).localeCompare(String(b.title)); }); monthFigures = got[5].sort(function(a, b){ return String(b.month).localeCompare(String(a.month)); });
+}
+var _fw8LoadOps = loadOpsData;
+loadOpsData = async function() { await Promise.all([_fw8LoadOps(), auLoad()]); };
+async function auLoadVisitors() { try { auVisitors = (await db.collection('visitors').get()).docs.map(function(d){ var v = d.data(); delete v.signatureData; return v; }).sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); }); } catch (e) { auVisitors = []; } }
+
+// ---------- every kind of record: who may see it, its columns, and its rows for the chosen dates. now: a list as it stands today
+function auPut(b, k, d) { return function(from, to){ return b().filter(function(x){ var v = String(x[d || 'date'] || '').slice(0, 10); return v >= from && v <= to; }).map(k); }; }
+function auAll(b, k) { return function(){ return b().filter(function(x){ return !x.archived; }).map(k); }; }
+function auUsed(s) { return (s.used || []).map(function(u){ return u.name + (u.qty ? ' ' + ceAmount(Number(u.qty) || 0, u.unit) : '') + (u.batch ? ' batch ' + u.batch : ''); }).join('; '); }
+function auChecks(x) { return (x.items || []).filter(function(i){ return i.ok === false; }).map(function(i){ return i.text + ': ' + i.note; }).join('; '); }
+function auPlaces(b) { return (Array.isArray(b) ? b : [b]).filter(Boolean).map(fwAreaLabel).join(', '); }
+function auCan() { var k = arguments; return function(){ return Array.prototype.some.call(k, hasPermission); }; }
+var auOps = auCan('ops_view', 'ops_edit');
+var AU_RECORDS = {
+  sprays:{ t:'Spray records', part:'spray', see:function(){ return auCan('ops_view', 'ops_edit', 'ops_spray', 'spray_approve')(); }, page:'spray', head:['Date', 'Start', 'Finish', 'Where', 'Crop', 'Product or mix', 'Products and batches', 'Litres', 'Target', 'Days to harvest', 'Safe from', 'Weather', 'Sprayed by', 'Certificate', 'Contractor', 'Approved by'], rows:auPut(function(){ return sprayLogs; }, function(s){ return [s.date, s.time, s.finishTime, auPlaces(s.bays), s.crop, s.product, auUsed(s), s.volume, s.target, s.phi, s.safeHarvestDate, [s.weather, s.windSpeed ? 'wind ' + s.windSpeed + ' ' + (s.windUnit || '') + ' ' + (s.windDir || '') : ''].filter(Boolean).join(', '), s.operator, s.applicatorCert, s.contractor, s.approvedBy]; }) },
+  chemicals:{ t:'Chemicals in the store', part:'spray', now:true, see:ceSees, page:'chemicals', head:['Product', 'Active ingredient', 'Registration number', 'In store', 'Days to harvest', 'Hours to re-entry', 'Allowed on', 'Supplier'], rows:auAll(function(){ return chemicals; }, function(c){ return [c.name, c.active, c.approvalNo, ceAmount(ceStock(c.id).total, ceUnit(c)), c.phi, c.reentryHours, c.crops, c.supplier]; }) },
+  stock:{ t:'Chemical stock movements', part:'spray', see:ceSees, page:'chemicals', head:['Date', 'Product', 'What', 'Amount', 'Batch', 'Expiry', 'Reason', 'By'], rows:auPut(function(){ return stockMoves; }, function(m){ return [m.date, (ceChem(m.chemicalId) || {}).name || m.chemicalName, { delivery:'Delivery', use:'Used', useBack:'Put back', count:'Count', disposal:'Disposed' }[m.type] || m.type, ceAmount(Number(m.qty) || 0, m.unit), m.batch, m.expiry, m.reason, m.by]; }) },
+  store:{ t:'Chemical store checks', part:'spray', see:ceSees, page:'chemicals', head:['Date', 'Questions', 'Problems', 'What was wrong', 'What was done', 'By'], rows:auPut(function(){ return storeChecks; }, function(k){ return [k.date, (k.items || []).length, k.problems, auChecks(k), k.fixedNote, k.by]; }) },
+  disposals:{ t:'Chemical and container disposal', part:'spray', see:ceSees, page:'chemicals', head:['Date', 'What', 'Amount', 'How', 'Where', 'Notes', 'By'], rows:auPut(function(){ return chemDisposals; }, function(d){ return [d.date, d.kind === 'containers' ? 'Empty containers' + (d.rinsed ? ', rinsed three times' : '') : (d.chemicalName || '') + (d.kind === 'mix' ? ' leftover mix' : '') || 'Leftover mix', d.unit === 'containers' ? d.qty + ' containers' : d.unit === 'L' ? d.qty + ' L' : ceAmount(Number(d.qty) || 0, d.unit), d.method, [d.place, d.receiptNo && 'receipt ' + d.receiptNo].filter(Boolean).join(', '), d.notes, d.by]; }) },
+  equipment:{ t:'Equipment cleaning, calibration and repair', part:'spray', see:ceSees, page:'equipment', head:['Date', 'Equipment', 'Work', 'Fit to use', 'Details', 'Done by'], rows:auPut(function(){ return equipmentLogs; }, function(l){ return [l.date, l.equipmentName, EQ_WORK[l.type] || l.type, l.result === 'fail' ? 'No' : 'Yes', l.details, l.doneBy || l.by]; }) },
+  staff:{ t:'Staff list', part:'people', now:true, see:ppSeesStaff, page:'people', tab:'staff', head:['Name', 'Type', 'Job', 'Started', 'Works for'], rows:auAll(function(){ return staff; }, function(p){ return [p.name, PP_STAFF[p.kind] || p.kind, p.job, p.starts, p.contractorName]; }) },
+  certs:{ t:'Certificates, insurance and training papers', part:'people', now:true, see:ppSeesStaff, page:'people', tab:'staff', head:['Belongs to', 'Paper', 'Number', 'Issued by', 'From', 'Expires'], rows:auAll(function(){ return certificates; }, function(c){ return [(ppById(c.ownerType === 'staff' ? staff : contractors, c.ownerId) || {}).name, ppPaperName(c), c.number, c.issuer, c.issued, c.expires]; }) },
+  contractors:{ t:'Contractors', part:'people', now:true, see:ppSeesStaff, page:'people', tab:'contractors', head:['Company', 'Work', 'Contact'], rows:auAll(function(){ return contractors; }, function(c){ return [c.name, c.work, c.contact]; }) },
+  signoffs:{ t:'SOPs read and signed', part:'people', see:function(){ return canSeePage('sops') || auOps(); }, page:'audit', atab:'sops', head:['Signed', 'SOP', 'Version', 'Name'], rows:function(from, to){ return sopSignoffs.filter(function(x){ var d = String(x.signedAt || '').slice(0, 10); if (!/^\d{4}-/.test(d) && x.signedAtMs) d = new Date(x.signedAtMs).toISOString().slice(0, 10); return d >= from && d <= to; }).map(function(x){ return [x.signedAt, x.sopTitle, x.sopVersion, x.staffName]; }); } },
+  sops:{ t:'Written procedures (SOPs)', part:'people', now:true, see:function(){ return canSeePage('sops') || auOps(); }, page:'audit', atab:'sops', head:['Title', 'Category', 'Version', 'Last reviewed', 'Next review'], rows:auAll(function(){ return sops; }, function(s){ return [s.title, s.category, s.version, s.lastReviewed, s.nextReview]; }) },
+  incidents:{ t:'Safety reports', part:'people', see:ppSeesSafety, page:'people', tab:'incidents', head:['Date', 'Type', 'Where', 'What happened', 'Who was hurt', 'Injury', 'Done straight away', 'Follow-up', 'Person in charge', 'Closed'], hide:[4, 5], rows:auPut(function(){ return incidents; }, function(x){ return [x.date, PP_REPORTS[x.kind] || x.kind, x.place, x.what, x.who, x.injury, x.immediate, x.action, x.actionOwner, x.closedAt ? x.closedNote || 'Yes' : 'Still open']; }) },
+  hazards:{ t:'Hazards', part:'people', now:true, see:function(){ return true; }, page:'people', tab:'hazards', head:['Hazard', 'Where', 'Risk', 'Who could be hurt', 'How we stay safe', 'Last reviewed', 'Review due'], rows:auAll(function(){ return hazards; }, function(z){ return [z.name, z.place, (PP_RISK[z.level] || {}).t, z.harm, z.controls, z.reviewedDate, z.reviewDate]; }) },
+  firstaid:{ t:'First aid kit checks', part:'people', see:ppSeesSafety, page:'people', tab:'firstaid', head:['Date', 'Kit', 'Problems', 'What was wrong', 'What was done', 'By'], rows:auPut(function(){ return firstAidChecks; }, function(k){ return [k.date, k.kit, k.problems, auChecks(k), k.fixedNote, k.by]; }) },
+  visitors:{ t:'Visitors', part:'people', see:function(){ return true; }, page:'people', tab:'visitors', head:['Date', 'Name', 'From', 'Reason', 'In', 'Out', 'Biosecurity', 'Health'], rows:auPut(function(){ return auVisitors || []; }, function(v){ return [v.date, v.name, v.org, v.purpose, v.timeIn, v.timeOut, v.biosecurity ? 'Yes' : 'No', v.health ? 'Yes' : 'No']; }) },
+  seed:{ t:'Seed batches', part:'grow', see:auOps, page:'germination', head:['Sown', 'Batch', 'Crops'], rows:auPut(function(){ return germBatches; }, function(b){ return [b.dateSown, b.batchNumber, (b.lines || []).map(function(l){ var p = (products || []).find(function(x){ return x.id === l.cropId; }) || crops.find(function(x){ return x.id === l.cropId; }) || {}; return (p.name || 'Crop') + (l.totalSown ? ' ' + l.totalSown : ''); }).join('; ')]; }, 'dateSown') },
+  planting:{ t:'Planting records', part:'grow', see:function(){ return auOps() || trSees() || waSees(); }, page:'transplant', head:['Date', 'Batch', 'Crop', 'Where', 'Beds', 'Number'], rows:auPut(function(){ return transplants; }, function(t){ return [t.dateTransplanted, t.batchNumber, t.cropName, auPlaces(t.bays && t.bays.length ? t.bays : t.bay), t.beds, t.qtyTransplanted]; }, 'dateTransplanted') },
+  nutrients:{ t:'Nutrient records', part:'grow', see:auOps, page:'nutrientlog', head:['Date', 'Time', 'EC wanted', 'EC read', 'pH wanted', 'pH read', 'What was added', 'Tank', 'By', 'Notes'], rows:auPut(function(){ return nutrientLogs; }, function(n){ return [n.date, n.time, n.ecTarget, n.ecActual, n.phTarget, n.phActual, n.nutrients, n.tankVol, n.operator, n.notes]; }) },
+  ipm:{ t:'Pest checks (IPM)', part:'grow', see:auOps, page:'ipmlog', head:['Date', 'Where', 'Pest or disease', 'How bad (1 to 5)', 'What was done', 'Check again', 'By'], rows:auPut(function(){ return ipmLogs; }, function(i){ return [i.date, auPlaces(i.bay), i.pest, i.severity, i.action, i.followupDate, i.operator]; }) },
+  harvest:{ t:'Harvest records', part:'trace', see:function(){ return auCan('ops_view', 'ops_edit', 'harvest_view', 'trace_view', 'trace_edit', 'trace_approve')(); }, page:'harvestlog', head:['Date', 'Lot', 'Crop', 'Where', 'Amount', 'Grade', 'Picked by', 'Allowed early'], rows:auPut(function(){ return harvestRecords; }, function(h){ return [h.date, h.lot || 'Before lot records', h.crop, auPlaces(h.block), trAmount(fwHarvestQty(h).qty, fwHarvestQty(h).unit), h.grade, h.harvestedByName, h.phiOverride ? h.phiOverride.by + ': ' + h.phiOverride.reason : '']; }) },
+  deliveries:{ t:'Deliveries and their lots', part:'trace', see:function(){ return canSeePage('invoices') || canSeePage('packingslips'); }, page:'packingslips', head:['Date', 'Number', 'Buyer', 'Produce', 'Lots', 'Received by', 'Received at'], rows:auPut(function(){ return (invoices || []).filter(function(i){ return i.status !== 'draft'; }); }, function(i){ return [i.date, i.number, getBuyerName(i.buyerId), (i.lines || []).map(function(l){ return (l.crates ? trAmount(Number(l.crates), 'crates') + ' ' : l.qty ? l.qty + ' ' : '') + (l.description || ''); }).join('; '), (i.lots || []).map(function(l){ return l.lot; }).join(', ') || 'No lot recorded', i.receiverName, i.deliveredAt]; }) },
+  bought:{ t:'Produce bought from other growers', part:'trace', see:trSees, page:'trace', tab:'lots', head:['Date', 'Lot', 'Crop', 'Supplier', 'Their lot', 'Amount', 'Certificate'], rows:auPut(function(){ return boughtIn; }, function(b){ return [b.date, b.lot, b.crop, b.supplier, b.supplierLot, trAmount(Number(b.qty) || 0, b.unit), b.certified ? b.certNumber || 'Yes' : 'Not certified']; }) },
+  waste:{ t:'Waste and store counts', part:'trace', see:trSees, page:'trace', tab:'balance', head:['Date', 'Lot', 'Crop', 'What', 'Amount', 'Reason', 'By'], rows:auPut(function(){ return lotMoves; }, function(m){ return [m.date, m.lot, m.crop, TR_MOVES[m.type] || m.type, trAmount(Number(m.qty) || 0, m.unit), m.reason, m.by]; }) },
+  holds:{ t:'Lots on hold', part:'trace', see:trSees, page:'trace', tab:'holds', head:['Date', 'Lot', 'Crop', 'Why', 'Result', 'What was checked', 'Decided by'], rows:auPut(function(){ return holds; }, function(h){ return [h.date, h.lot, h.crop, h.reason, { released:'Released', dumped:'Dumped' }[h.outcome] || 'Still on hold', h.closedNote, h.closedBy]; }) },
+  recalls:{ t:'Recalls, real and practice', part:'trace', see:trSees, page:'trace', tab:'holds', head:['Date', 'Type', 'Why', 'Lots', 'Buyers told', 'Time taken', 'Result'], rows:auPut(function(){ return recalls; }, function(r){ return [r.date, r.practice ? 'Practice' : 'Real', r.reason, (r.lots || []).map(function(l){ return l.lot; }).join(', '), Object.keys(r.contacts || {}).length + ' of ' + (r.buyers || []).length, trTook(r), r.closedAt ? r.closedNote : 'Not finished']; }) },
+  complaints:{ t:'Complaints', part:'trace', see:trSees, page:'trace', tab:'complaints', head:['Date', 'From', 'Delivery', 'What was wrong', 'Cause', 'Follow-up', 'Closed'], rows:auPut(function(){ return complaints; }, function(c){ return [c.date, c.from, c.invoiceNumber, c.what, c.cause, c.action, c.closedAt ? c.closedNote : 'Still open']; }) },
+  tests:{ t:'Lab results', part:'water', see:function(){ return waSees() || trSees(); }, page:'water', tab:'tests', head:['Sampled', 'Test', 'About', 'Crop', 'Laboratory', 'Report', 'Results', 'Overall', 'What was done'], rows:auPut(function(){ return labTests; }, auTestRow) },
+  watertests:{ t:'Water tests', see:function(){ return waSees() || trSees(); }, page:'water', tab:'tests', head:[], rows:auPut(function(){ return labTests.filter(function(t){ return t.kind === 'water' && t.result !== 'wait'; }); }, auTestRow) },
+  residues:{ t:'Residue tests', see:function(){ return waSees() || trSees(); }, page:'water', tab:'tests', head:[], rows:auPut(function(){ return labTests.filter(function(t){ return t.kind === 'residue' && t.result !== 'wait'; }); }, auTestRow) },
+  soiltests:{ t:'Soil and growing media tests', see:function(){ return waSees() || trSees(); }, page:'water', tab:'tests', head:[], rows:auPut(function(){ return labTests.filter(function(t){ return (t.kind === 'soil' || t.kind === 'media') && t.result !== 'wait'; }); }, auTestRow) },
+  limits:{ t:'Limits used', part:'water', now:true, see:waSees, page:'water', tab:'limits', head:['Test', 'Measured', 'Allowed', 'Crop', 'For', 'Where it comes from', 'Checked'], rows:auAll(function(){ return testLimits; }, function(l){ return [WA_KINDS[l.kind] || l.kind, l.name, waLimitText(l), l.crop || 'Any', l.market || 'Everyone', l.source, l.checked]; }) },
+  sources:{ t:'Water sources, permits and risks', part:'water', now:true, see:function(){ return waSees() || trSees(); }, page:'water', tab:'water', head:['Source', 'Type', 'Used for', 'Permit', 'Permit ends', 'What could make it unsafe', 'What is done', 'Reviewed'], rows:auAll(function(){ return waterSources; }, function(s){ return [s.name, WA_SOURCES[s.kind] || s.kind, s.uses, s.permit === 'no' ? 'Not needed' : s.permit === 'applied' ? 'Applied for' : s.permitNo, s.permitExpires, s.risks, s.controls, s.riskDate]; }) },
+  wateruse:{ t:'Water use', part:'water', see:waSees, page:'water', tab:'water', head:['Up to', 'Source', 'Amount', 'In m\u00b3', 'Meter', 'Notes', 'By'], rows:auPut(function(){ return waterUse; }, function(u){ return [u.date, u.sourceName, waQty(u.qty, u.unit), trRound(waM3(u.qty, u.unit)), u.meter, u.notes, u.by]; }) },
+  soil:{ t:'Soil and growing media records', part:'water', see:waSees, page:'water', tab:'soil', head:['Date', 'What', 'Where', 'Details', 'Why or origin', 'Plant from', 'Done by'], rows:auPut(function(){ return soilRecords; }, function(r){ return [r.date, WA_SOIL[r.type] || r.type, r.place, waSoilText(r), r.type === 'care' ? '' : r.why || r.origin, waPlantFrom(r), r.operator || r.by]; }) },
+  wash:{ t:'Wash water and treatments after harvest', part:'water', see:function(){ return waSees() || trSees(); }, page:'water', tab:'wash', head:['Date', 'Time', 'What', 'Where', 'Details', 'Lots', 'In range', 'What was done', 'Done by'], rows:auPut(function(){ return washRecords; }, function(r){ return [r.date, r.time, WA_WASH[r.type] || r.type, r.place, waWashText(r), (r.lotNames || []).join(', '), r.type === 'check' ? (r.ok ? 'Yes' : 'No') : '', r.action, r.operator]; }) },
+  plans:{ t:'Plans and reviews', part:'plans', now:true, see:auSees, page:'audit', atab:'plans', head:['Type', 'Title', 'Where things are now', 'Goal', 'What will be done', 'How it went', 'Person in charge', 'Review due'], rows:auAll(function(){ return farmPlans; }, function(p){ return [AU_PLANS[p.kind] || p.kind, p.title, p.now, p.goal, p.steps, p.outcome, p.owner, p.reviewDate]; }) },
+  figures:{ t:'Monthly figures', part:'plans', see:auSees, page:'audit', atab:'plans', head:['Month', 'What', 'Amount', 'Unit', 'Notes', 'By'], rows:function(from, to){ return monthFigures.filter(function(f){ return f.month >= from.slice(0, 7) && f.month <= to.slice(0, 7); }).map(function(f){ return [f.month, f.type, f.qty, f.unit, f.notes, f.by]; }); } },
+  actions:{ t:'Actions', part:'plans', now:true, see:auSees, page:'audit', atab:'actions', head:['Date', 'From', 'What must be done', 'Person in charge', 'Due', 'Result'], rows:function(){ return auActions().map(function(a){ return [a.date, a.from, a.what, a.owner, a.due, a.closed ? a.note || 'Done' : 'Open']; }); } }
+};
+function auTestRow(t) { return [t.date, WA_KINDS[t.kind] || t.kind, waAbout(t), t.crop, t.lab, t.reportNo, (t.items || []).map(function(x){ return x.name + ' ' + x.result + (x.unit ? ' ' + x.unit : '') + (waLimitText(x) ? ' (allowed ' + waLimitText(x) + ')' : ''); }).join('; '), { pass:'Pass', fail:'Fail', wait:'Waiting' }[t.result], t.closedNote || t.action]; }
+['watertests', 'residues', 'soiltests'].forEach(function(k){ AU_RECORDS[k].head = AU_RECORDS.tests.head; });
+var AU_PLANS = { improve:'Improvement plan', nature:'Nature and wildlife', energy:'Energy and emissions', waste:'Waste and recycling', water:'Water plan', soil:'Soil plan', policy:'Farm policy', review:'Yearly review', other:'Other plan' };
+Object.keys(AU_PLANS).forEach(function(k){ AU_RECORDS['plan_' + k] = { t:AU_PLANS[k], now:true, see:auSees, page:'audit', atab:'plans', head:AU_RECORDS.plans.head, rows:function(){ return farmPlans.filter(function(p){ return !p.archived && p.kind === k; }).map(function(p){ return [p.title]; }); } }; });
+function auFound(key, from, to) { // what FarmWise has for this question, or why it cannot say
+  var r = AU_RECORDS[key]; if (!r) return null; if (!r.see()) return { hidden:true, t:r.t }; try { return { t:r.t, n:r.rows(from, to).length, now:!!r.now }; } catch (e) { console.error('evidence ' + key, e); return { t:r.t, n:0 }; }
+}
+function auShowRecords(key) { var r = AU_RECORDS[key]; if (!r || !r.see()) return; if (r.tab && r.page === 'people') _ppTab = r.tab; if (r.tab && r.page === 'trace') _trTab = r.tab; if (r.tab && r.page === 'water') _waTab = r.tab; if (r.atab) _auTab = r.atab; closeModal('ce-view-modal'); showPage(r.page); }
+
+// ---------- a list to start from, in our own words. The official list of a scheme is pasted in by the farm.
+var AU_START = [
+  ['Farm and plans', 'Someone is in charge of food safety, and everyone knows who.', 'plan_policy'], ['Farm and plans', 'The farm looks back once a year at how things went, and writes it down.', 'plan_review'], ['Farm and plans', 'There is a plan for getting better, with goals and dates.', 'plan_improve'], ['Farm and plans', 'Problems found in checks and audits are put right by a named person.', 'actions'],
+  ['People', 'Everyone who works here is on the staff list.', 'staff'], ['People', 'People are trained for the work they do, and have signed the procedures.', 'signoffs'], ['People', 'Certificates for spraying and first aid are in date.', 'certs'], ['People', 'Contractors are known, insured and trained.', 'contractors'],
+  ['Health and safety', 'The dangers on the farm are written down and reviewed.', 'hazards'], ['Health and safety', 'Accidents and near misses are reported and followed up.', 'incidents'], ['Health and safety', 'First aid kits are full and checked.', 'firstaid'], ['Health and safety', 'Visitors sign in and know the hygiene rules.', 'visitors'],
+  ['Growing', 'Seed and plants can be followed to where they were planted.', 'planting'], ['Growing', 'Nutrients and fertiliser are recorded.', 'nutrients'], ['Growing', 'Crops are checked for pests before anyone decides to spray.', 'ipm'], ['Growing', 'Soil and growing media are tested, and their source is known.', 'soiltests'], ['Growing', 'Soil work, fumigation and growing media are recorded.', 'soil'],
+  ['Sprays and chemicals', 'Every spray is recorded in full.', 'sprays'], ['Sprays and chemicals', 'Only approved products are in the store.', 'chemicals'], ['Sprays and chemicals', 'Stock is counted and matches the records.', 'stock'], ['Sprays and chemicals', 'The chemical store is safe, locked and checked.', 'store'], ['Sprays and chemicals', 'Old chemicals and empty containers go to the right place.', 'disposals'], ['Sprays and chemicals', 'Sprayers and measuring tools are calibrated and looked after.', 'equipment'], ['Sprays and chemicals', 'Produce is tested for residues, against the limits where it is sold.', 'residues'],
+  ['Water', 'Every water source is listed, with its permit and risks.', 'sources'], ['Water', 'Water is tested as often as the risks call for.', 'watertests'], ['Water', 'Water use is measured and stays within the permit.', 'wateruse'], ['Water', 'Wash water is clean and checked.', 'wash'],
+  ['Trace and recall', 'Every harvest has a lot code.', 'harvest'], ['Trace and recall', 'Every delivery can be followed back to its lots.', 'deliveries'], ['Trace and recall', 'Bought-in produce is kept apart and recorded.', 'bought'], ['Trace and recall', 'A practice recall was done in the last year.', 'recalls'], ['Trace and recall', 'Doubtful produce is held until someone decides.', 'holds'], ['Trace and recall', 'Complaints are written down and answered.', 'complaints'],
+  ['Nature, energy and waste', 'There is a plan to look after nature on the farm.', 'plan_nature'], ['Nature, energy and waste', 'Energy use is recorded each month.', 'figures'], ['Nature, energy and waste', 'There is a plan to use less energy.', 'plan_energy'], ['Nature, energy and waste', 'Waste is sorted, reduced and taken away safely.', 'plan_waste']
+];
+function auStarter() { return AU_START.map(function(x, i){ return { id:'s' + (i + 1), section:x[0], code:'', level:'', text:x[1], proof:x[2] }; }); }
+var AU_STARTNAME = 'FarmWise starter list';
+
+// ---------- the page
+var AU_TABS = [['check', 'Checklist', auSees], ['actions', 'Actions', auSees], ['plans', 'Plans', auSees], ['sops', 'SOPs and training', function(){ return canSeePage('sops'); }], ['pack', 'Audit pack', auSees]];
+function auTab(t) { _auTab = t; auRender(); }
+function auRender() {
+  var body = document.getElementById('au-body'); if (!body) return; var tabs = AU_TABS.filter(function(t){ return t[2](); }); if (!tabs.length) return;
+  if (!tabs.some(function(t){ return t[0] === _auTab; })) _auTab = tabs[0][0];
+  document.getElementById('au-tabs').innerHTML = tabs.map(function(t){ var on = t[0] === _auTab; return '<button type="button" class="sp-tab' + (on ? ' active' : '') + '" aria-pressed="' + on + '" onclick="auTab(\'' + fwEsc(t[0]) + '\')">' + fwEsc(t[1]) + '</button>'; }).join('');
+  var sop = _auTab === 'sops'; document.getElementById('au-sops').hidden = !sop; body.hidden = sop; document.getElementById('au-note').hidden = sop;
+  if (sop) { document.getElementById('au-actions').innerHTML = ''; renderSOPs(); return; }
+  if (auVisitors === null) { auVisitors = []; auLoadVisitors().then(function(){ if (currentPage === 'audit' && _auTab !== 'sops') auRender(); }); }
+  var out = { check:auCheckPage, actions:auActionsPage, plans:auPlansPage, pack:auPackPage }[_auTab]();
+  var html = out.html, foot = out.acts || ''; // built with fwEsc by the functions above
+  document.getElementById('au-actions').innerHTML = foot; document.getElementById('au-note').textContent = out.note; body.innerHTML = html;
+}
+function auAudit() { return ppById(audits, _auOpen) || null; }
+function auAnswersOf(id) { var m = {}; auditAnswers.forEach(function(a){ if (a.auditId === id) m[a.itemId] = a; }); return m; }
+function auCount(a) { var m = auAnswersOf(a.id), c = { all:(a.items || []).length, yes:0, no:0, na:0 }; (a.items || []).forEach(function(i){ var x = m[i.id]; if (x && c[x.answer] !== undefined) c[x.answer]++; }); c.left = c.all - c.yes - c.no - c.na; return c; }
+
+// ---------- checklist
+function auCheckPage() {
+  var a = auAudit(); if (a) return auOnePage(a);
+  var next = settings.auditDate ? 'Next audit: ' + (settings.auditScheme || 'audit') + ' on ' + formatDate(settings.auditDate) + '. ' : '';
+  return { note:next + 'FarmWise shows the records it finds. A person decides if a rule is met.', acts:(auApproves() ? ceBtn('Question lists', 'auListsView()') : '') + (auEdits() ? ceBtn('+ Start a check', 'auStartForm()', 1) : ''),
+    html:trHead(['Date', 'Check', 'List', 'Records from', 'Met', 'Not met', 'Not for us', 'To answer', 'Status', 'Actions']) + (audits.map(function(x){ var c = auCount(x); return ppRow('audit', x.id, 'Open check') + [fwEsc(formatDate(x.date)), '<strong>' + fwEsc(x.name) + '</strong><div class="sp-muted">' + (x.type === 'external' ? 'Outside auditor' : 'Own check') + '</div>', fwEsc(x.listName), fwEsc(formatDate(x.from) + ' to ' + formatDate(x.to)), Number(c.yes), Number(c.no), Number(c.na), Number(c.left), x.closedAt ? '<span class="badge fw-ok">Finished</span>' : '<span class="badge fw-info">Open</span>'].join('</td><td>') + PP_ACTS + ppAct('Open', 'auOpen', x.id) + PP_END; }).join('') || ceEmpty(10, 'No checks yet. Start one to see which records you have and what is missing.')) + TR_END };
+}
+function auOpen(id) { _auOpen = id; _auTab = 'check'; _auShow = 'all'; if (currentPage !== 'audit') showPage('audit'); else auRender(); window.scrollTo(0, 0); }
+function auProofLine(i, a) {
+  if (!i.proof) return ''; var f = auFound(i.proof, a.from, a.to); if (!f) return '';
+  if (f.hidden) return '<span class="sp-muted">' + fwEsc(f.t) + ': you cannot see these records.</span>';
+  return '<span class="badge ' + (f.n ? 'fw-info' : 'fw-warn') + '">' + (f.n ? Number(f.n) + (f.n === 1 ? ' record found' : ' records found') : 'Nothing found') + '</span> <span class="sp-muted">' + fwEsc(f.t) + (f.now ? ', as of today' : '') + '</span> <button type="button" class="fw-link" onclick="auShowRecords(\'' + fwJs(i.proof) + '\')">Look</button>';
+}
+var AU_SAYS = { yes:'Met', no:'Not met', na:'Not for us' };
+function auOnePage(a) {
+  var m = auAnswersOf(a.id), c = auCount(a), edit = auEdits() && !a.closedAt, jid = fwJs(a.id), last = '';
+  var list = (a.items || []).filter(function(i){ var x = m[i.id]; return _auShow === 'all' || (_auShow === 'left' ? !x : x && x.answer === _auShow); });
+  return { note:formatDate(a.date) + ', records from ' + formatDate(a.from) + ' to ' + formatDate(a.to) + (a.auditor ? ', by ' + a.auditor : '') + '. ' + (a.closedAt ? 'Finished by ' + a.closedBy + ', so it can no longer be changed.' : c.left + ' still to answer.'),
+    acts:ceBtn('All checks', "_auOpen='';auRender()") + ceBtn('CSV', "auCheckCsv('" + jid + "')") + (edit && auApproves() ? ceBtn('Finish check', "auFinish('" + jid + "')", 1) : ''),
+    html:'<div class="tr-head"><h2>' + fwEsc(a.name) + '</h2><span class="sp-muted">' + fwEsc(a.listName) + '</span></div>' + (a.closedNote ? '<div class="ce-lock fw-ok"><div><strong>Finished</strong><div>' + fwEsc(a.closedNote) + '</div></div></div>' : '')
+      + '<div class="au-filter" role="group" aria-label="Show">' + [['all', 'All', c.all], ['left', 'To answer', c.left], ['no', 'Not met', c.no], ['yes', 'Met', c.yes], ['na', 'Not for us', c.na]].map(function(f){ return '<button type="button" class="btn btn-sm ' + (_auShow === f[0] ? 'btn-primary' : 'btn-ghost') + '" aria-pressed="' + (_auShow === f[0]) + '" onclick="_auShow=\'' + fwEsc(f[0]) + '\';auRender()">' + fwEsc(f[1]) + ' ' + Number(f[2]) + '</button>'; }).join('') + '</div>'
+      + (list.map(function(i){
+        var x = m[i.id], head = i.section !== last ? '<h3 class="ce-h">' + fwEsc(i.section || 'Questions') + '</h3>' : ''; last = i.section;
+        return head + '<div class="au-item"><div class="au-text">' + (i.code || i.level ? '<div class="sp-muted">' + fwEsc([i.code, i.level].filter(Boolean).join(', ')) + '</div>' : '') + '<div>' + fwEsc(i.text) + '</div><div class="au-proof">' + auProofLine(i, a) + '</div>'
+          + (x ? '<div class="au-said">' + (x.comment ? fwEsc(x.comment) + ' ' : '') + '<span class="sp-muted">' + (x.proof ? 'Proof: ' + fwEsc(x.proof) + '. ' : '') + fwEsc(x.by) + ', ' + fwEsc(ceWhen(x.atServer)) + '</span>' + (x.hasFile ? ' <button type="button" class="fw-link" onclick="auFilesView(\'' + fwJs(x.id) + '\')">Files</button>' : '') + '</div>' : '') + '</div>'
+          + '<div class="au-btns" role="group" aria-label="Answer">' + ['yes', 'no', 'na'].map(function(k){ var on = x && x.answer === k; return '<button type="button" class="au-btn' + (on ? ' on-' + fwEsc(k) : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (edit ? '' : ' disabled') + ' onclick="auAnswer(\'' + jid + '\',\'' + fwJs(i.id) + '\',\'' + fwEsc(k) + '\')">' + fwEsc(AU_SAYS[k]) + '</button>'; }).join('') + (edit ? '<button type="button" class="au-btn" onclick="auAnswer(\'' + jid + '\',\'' + fwJs(i.id) + '\',\'\')">Add note</button>' : '') + '</div></div>';
+      }).join('') || '<div class="empty-state"><p>Nothing to show here.</p></div>') };
+}
+function auStartForm() {
+  var today = fwLocalToday(), lists = auditLists.filter(function(l){ return !l.archived; }), cert = settings.auditScheme || '';
+  ceForm({ title:'Start a check', save:'Start', done:'Check started', intro:lists.length ? '' : 'You have no official list yet. The starter list covers the main topics in plain words. It is not a scheme\u2019s own list.', fields:[ { k:'name', label:'Name', v:cert ? cert + ' ' + today.slice(0, 4) : 'Own check ' + today.slice(0, 4), req:1 }, { k:'type', label:'Who is checking?', type:'select', opts:[['self', 'We are checking ourselves'], ['external', 'An outside auditor']] }, { k:'listId', label:'Questions', type:'select', opts:lists.map(function(l){ return [l.id, l.name + ' (' + (l.items || []).length + ')']; }).concat([['', AU_STARTNAME + ' (' + AU_START.length + ')']]), v:lists.length ? lists[0].id : '' }, { k:'auditor', label:'Name of the person checking', v:spWho() }, { k:'from', label:'Look at records from', type:'date', v:fwAddDays(today, -365), req:1 }, { k:'to', label:'to', type:'date', v:today, req:1 } ], after:function(){ auRender(); }, onSave:async function(v){
+    if (v.from > v.to) throw new Error('The first date is after the last.'); var l = ppById(auditLists, v.listId), items = l ? l.items : auStarter(), ref = db.collection('audits').doc(), b = db.batch();
+    b.set(ref, ceStamp({ name:v.name, type:v.type, auditor:v.auditor, date:fwLocalToday(), from:v.from, to:v.to, listId:v.listId, listName:l ? l.name + (l.version ? ' ' + l.version : '') : AU_STARTNAME, items:items })); var r = await ceCommit(b); _auOpen = ref.id; _auShow = 'all'; return r;
+  } });
+}
+async function auAnswer(auditId, itemId, say) {
+  var a = ppById(audits, auditId), i = a && a.items.find(function(x){ return x.id === itemId; }); if (!i || a.closedAt || !auEdits()) return; var id = auditId + '_' + itemId, was = ppById(auditAnswers, id) || {}, answer = say || was.answer;
+  var write = function(d) { var b = db.batch(); b.set(db.collection('auditAnswers').doc(id), ceStamp(Object.assign({ auditId:auditId, itemId:itemId, comment:'', proof:'', hasFile:!!was.hasFile }, d))); return b; };
+  if (say === 'yes') { // one tap: a comment already written is kept
+    var top = window.scrollY; try { var r = await ceCommit(write({ answer:'yes', comment:was.answer === 'yes' ? was.comment || '' : '', proof:was.proof || '' })); await auLoad(); auRender(); window.scrollTo(0, top); if (r === 'later') ceSaid(r, ''); } catch (e) { toast(fwDenied(e) ? 'Not saved. You do not have permission for that.' : 'Not saved: ' + e.message, true); } return;
+  }
+  var fields = [ { k:'answer', label:'Answer', type:'select', opts:[['yes', AU_SAYS.yes], ['no', AU_SAYS.no], ['na', AU_SAYS.na]], v:answer || 'yes', redraw:1 }, { k:'comment', label:answer === 'na' ? 'Why does it not apply?' : answer === 'no' ? 'What is missing or wrong?' : 'Comment', type:'textarea', rows:3, wide:1, v:was.comment }, { k:'proof', label:'Where is the proof?', wide:1, v:was.proof, ph:'e.g. Folder 3 in the office, or a record number' } ], open = auditActions.some(function(x){ return x.auditId === auditId && x.itemId === itemId && !x.closedAt; });
+  var build = function(v) { var f = fields.map(function(x){ return Object.assign({}, x, { v:v[x.k] !== undefined ? v[x.k] : x.v }); }); f[1].label = v.answer === 'na' ? 'Why does it not apply?' : v.answer === 'no' ? 'What is missing or wrong?' : 'Comment'; f[1].req = v.answer !== 'yes';
+    return f.concat(v.answer === 'no' && !open ? [ { k:'what', label:'What must be done?', type:'textarea', wide:1, v:v.what, req:1 }, { k:'owner', label:'Person in charge', v:v.owner, list:ppNames(), req:1 }, { k:'due', label:'Due date', type:'date', v:v.due } ] : [], [{ k:'file', label:'Photo or PDF', type:'file', wide:1 }]); };
+  ceForm({ title:i.code ? i.code : 'Answer', save:'Save answer', done:'Answer saved', intro:i.text, fields:build({ answer:answer || 'yes' }), build:build, onSave:async function(v){
+    if (v.answer !== 'yes' && v.comment.length < 3) throw new Error('Write a few words about why.'); var b = write({ answer:v.answer, comment:v.comment, proof:v.proof, hasFile:!!was.hasFile || !!v.file });
+    if (v.answer === 'no' && !open) { if (v.what.length < 3) throw new Error('Say what must be done.'); b.set(db.collection('auditActions').doc(), ceStamp({ date:fwLocalToday(), from:'audit', auditId:auditId, itemId:itemId, about:a.name + ': ' + ppShort(i.code || i.text, 80), what:v.what, owner:v.owner, due:v.due })); }
+    var files = v.file ? [await ceFile(v.file, id, 'Proof', 'audit')] : []; return ceWithFiles(await ceCommit(b), files);
+  } });
+}
+function auFilesView(id) { ceView('Files for this answer', PP_FILES); ceShowFiles([id], 'audit'); }
+function auFinish(id) {
+  var a = ppById(audits, id); if (!a || a.closedAt) return; var c = auCount(a);
+  ceForm({ title:'Finish check: ' + a.name, save:'Finish', done:'Check finished', intro:c.yes + ' met, ' + c.no + ' not met, ' + c.na + ' not for us' + (c.left ? ', and ' + c.left + ' not answered' : '') + '. After this the answers can no longer be changed. Actions stay open until they are done.', fields:[{ k:'note', label:'What did you conclude?', type:'textarea', rows:3, wide:1, req:1 }], onSave:function(v){
+    if (v.note.length < 3) throw new Error('Write a few words.'); if (navigator.onLine === false) throw new Error('Finishing a check needs a connection.'); var b = db.batch(); b.update(db.collection('audits').doc(id), { closedAt:ceNow(), closedBy:spWho(), closedByUid:ceUid(), closedNote:v.note, counts:{ yes:c.yes, no:c.no, na:c.na, left:c.left } }); return ceCommit(b);
+  } });
+}
+function auCheckRows(a) {
+  var m = auAnswersOf(a.id); return (a.items || []).map(function(i){ var x = m[i.id] || {}, f = i.proof ? auFound(i.proof, a.from, a.to) : null; return [i.section, i.code, i.level, i.text, f ? f.t + ': ' + (f.hidden ? 'not visible to ' + spWho() : f.n || 'nothing found') : '', AU_SAYS[x.answer] || 'Not answered', x.comment, x.proof, x.by, x.atServer ? ceWhen(x.atServer) : '']; });
+}
+var AU_CHECKHEAD = ['Section', 'Number', 'Level', 'Question', 'Records', 'Answer', 'Comment', 'Proof', 'Answered by', 'Answered at'];
+function auCheckCsv(id) { var a = ppById(audits, id); if (a) trSave('audit-check', [AU_CHECKHEAD].concat(auCheckRows(a))); }
+
+// ---------- question lists: paste or load the scheme's own list
+function auListsView() {
+  ceView('Question lists', '<p class="sp-muted" style="margin-top:0;">Get the current list from your scheme and paste it in. A check keeps the questions it was started with.</p>' + '<div class="fw-row" style="padding:8px 0;"><div class="fw-row-text"><span>' + fwEsc(AU_STARTNAME) + '</span><span class="fw-muted">' + Number(AU_START.length) + ' questions in plain words. Not an official list.</span></div></div>'
+    + auditLists.map(function(l){ return '<div class="fw-row" style="padding:8px 0;"><div class="fw-row-text"><span>' + fwEsc(l.name) + (l.archived ? ' <span class="badge">Archived</span>' : '') + '</span><span class="fw-muted">' + fwEsc([l.version, (l.items || []).length + ' questions'].filter(Boolean).join(', ')) + '</span></div>' + (auApproves() ? '<button type="button" class="btn btn-ghost btn-sm" onclick="closeModal(\'ce-view-modal\');auListForm(\'' + fwJs(l.id) + '\')">Edit</button><button type="button" class="btn btn-ghost btn-sm" onclick="closeModal(\'ce-view-modal\');ppArchive(\'auditLists\',\'' + fwJs(l.id) + '\')">' + (l.archived ? 'Bring back' : 'Archive') + '</button>' : '') + '</div>'; }).join(''), auApproves() ? ceBtn('+ Add list', "closeModal('ce-view-modal');auListForm()", 1) : '');
+}
+// Reads rows copied from a spreadsheet (tabs), a CSV file, or lines with bars. Columns: section, number, level, question, records.
+function auParse(text) {
+  var rows = [], row = [], cell = '', quoted = false, t = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), first = t.split('\n')[0], sep = first.indexOf('\t') >= 0 ? '\t' : first.indexOf('|') >= 0 ? '|' : first.indexOf(';') >= 0 && first.indexOf(',') < 0 ? ';' : ',';
+  for (var n = 0; n < t.length; n++) { var ch = t[n]; if (quoted) { if (ch === '"') { if (t[n + 1] === '"') { cell += '"'; n++; } else quoted = false; } else cell += ch; } else if (ch === '"' && !cell.trim()) { quoted = true; cell = ''; } else if (ch === sep) { row.push(cell); cell = ''; } else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; } else cell += ch; }
+  row.push(cell); rows.push(row); rows = rows.filter(function(r){ return r.some(ceTrim); }); var spaced = sep === ',' && rows.some(function(r){ return r.slice(1).some(function(c){ return /^\s+\S/.test(c); }); }) && t.indexOf('"') < 0;
+  rows = rows.map(function(r){ return r.map(ceTrim); });
+  var names = { section:/^(section|topic|chapter|area)/i, code:/^(number|no\.?$|code|id$|ref|clause|principle no|cp)/i, level:/^(level|grade|major|must)/i, text:/^(question|principle|requirement|criteri|control|text|standard)/i, proof:/^(records?|evidence|proof)$/i }, map = null;
+  if (rows.length > 1) { var h = {}; rows[0].forEach(function(c, k){ Object.keys(names).forEach(function(key){ if (h[key] === undefined && names[key].test(c)) h[key] = k; }); }); if (h.text !== undefined && Object.keys(h).length > 1) { map = h; rows.shift(); } }
+  if (!map && (sep === ',' || sep === ';') && t.indexOf('"') < 0 && (spaced || rows.some(function(r){ return r.length !== rows[0].length; }))) rows = t.split('\n').map(function(l){ return [ceTrim(l)]; }).filter(function(r){ return r[0]; }); // ordinary sentences, one per line
+  var last = ''; return rows.map(function(r, k){
+    var g = function(key){ return map ? (map[key] === undefined ? '' : r[map[key]] || '') : ''; }, o = map ? { section:g('section'), code:g('code'), level:g('level'), text:g('text'), proof:g('proof') } : r.length >= 4 ? { section:r[0], code:r[1], level:r[2], text:r[3], proof:r[4] || '' } : r.length === 3 ? { section:r[0], code:r[1], level:'', text:r[2], proof:'' } : r.length === 2 ? { section:'', code:r[0], level:'', text:r[1], proof:'' } : { section:'', code:'', level:'', text:r[0], proof:'' };
+    o.section = o.section || last; last = o.section; o.id = 'q' + (k + 1); o.proof = auProofKey(o.proof); return o;
+  }).filter(function(o){ return o.text; });
+}
+function auProofKey(t) { var k = ceKey(t); return AU_RECORDS[t] ? t : Object.keys(AU_RECORDS).find(function(x){ return ceKey(AU_RECORDS[x].t) === k; }) || ''; }
+function auListText(items) { return ['Section\tNumber\tLevel\tQuestion\tRecords'].concat(items.map(function(i){ return [i.section, i.code, i.level, i.text, i.proof ? AU_RECORDS[i.proof] ? AU_RECORDS[i.proof].t : '' : ''].map(ceTrim).join('\t'); })).join('\n'); }
+function auListForm(id) {
+  var l = id ? ppById(auditLists, id) : {}; if (!l) return;
+  ceForm({ title:id ? 'Edit list: ' + l.name : 'Add question list', save:'Save list', done:'List saved', intro:'Copy the rows from the scheme\u2019s spreadsheet and paste them, or choose a CSV file. Columns: section, number, level, question, records. Only the question is needed. In the last column you can name the FarmWise records that belong to it, such as ' + AU_RECORDS.sprays.t + ' or ' + AU_RECORDS.watertests.t + '.', fields:[ { k:'name', label:'Name', v:l.name, req:1, ph:'e.g. The scheme and product' }, { k:'version', label:'Version or date of the list', v:l.version }, { k:'text', label:'Questions', type:'textarea', rows:12, wide:1, big:1, v:id ? auListText(l.items || []) : '' }, { k:'csv', label:'Or a CSV file', type:'file', accept:'.csv,.txt,text/csv,text/plain', wide:1 } ], onSave:async function(v){
+    var text = v.text; if (v.csv) { if (v.csv.size > 1000000) throw new Error('That file is too large. Use a CSV with only the questions.'); text = await v.csv.text(); if (/\u0000/.test(text)) throw new Error('That is not a CSV file. In Excel choose Save as, then CSV.'); }
+    var items = auParse(text); if (!items.length) throw new Error('Add at least one question.'); if (items.length > 500) throw new Error('A list can have at most 500 questions. This one has ' + items.length + '.'); var long = items.find(function(i){ return i.text.length > 1500; }); if (long) throw new Error('A question is too long: ' + ppShort(long.text, 60));
+    var d = { name:v.name, version:v.version, items:items }, b = db.batch(), ref = id ? db.collection('auditLists').doc(id) : db.collection('auditLists').doc(); if (id) b.update(ref, Object.assign(d, { updatedAt:ceNow() })); else b.set(ref, ceStamp(Object.assign(d, { archived:false }))); return ceCommit(b);
+  }, after:function(){ auListsView(); } });
+}
+
+// ---------- actions: everything that still needs doing, from every part of the farm. Private staff concerns are never listed here.
+function auActions() {
+  var out = [], add = function(from, x, what, owner, due, closed, note, go, where) { out.push({ from:from, date:x.date, what:what, owner:owner || '', due:due || '', closed:!!closed, note:note || '', go:go, id:x.id, where:where || '' }); };
+  auditActions.forEach(function(x){ add(x.from === 'audit' ? 'Audit' : 'Added by hand', x, x.what, x.owner, x.due, x.closedAt, x.closedNote, 'auActionView', x.about); });
+  if (waSees() || trSees()) labTests.forEach(function(t){ if (t.result === 'fail') add('Lab test', t, t.action, t.actionOwner, t.actionDue, t.closedAt, t.closedNote, 'waTestView', (WA_KINDS[t.kind] || '') + ', ' + waAbout(t)); });
+  if (ppSeesSafety()) incidents.forEach(function(x){ add('Safety report', x, x.action || 'Decide what to do about it', x.actionOwner, x.actionDue, x.closedAt, x.closedNote, 'ppReportView', ppShort(x.what, 80)); });
+  if (trSees()) complaints.forEach(function(x){ add('Complaint', x, x.action || 'Decide what to do about it', x.actionOwner, x.actionDue, x.closedAt, x.closedNote, 'trComplaintView', x.from + ': ' + ppShort(x.what, 60)); });
+  if (ceSees()) storeChecks.forEach(function(k){ if (k.problems > 0) add('Store check', k, auChecks(k), '', '', k.fixedAt, k.fixedNote, 'ceStoreCheckView', 'Chemical store'); });
+  if (ppSeesSafety()) firstAidChecks.forEach(function(k){ if (k.problems > 0) add('First aid check', k, auChecks(k), '', '', k.fixedAt, k.fixedNote, '', k.kit); });
+  return out.sort(function(a, b){ return a.closed - b.closed || (a.closed ? String(b.date).localeCompare(String(a.date)) : (a.due || '9999').localeCompare(b.due || '9999') || String(a.date).localeCompare(String(b.date))); });
+}
+function auActionsPage() {
+  var today = fwLocalToday(), all = auActions(), list = all.filter(function(a){ return _auDone || !a.closed; });
+  return { note:'Problems from audits, lab tests, safety reports, complaints and checks, in one place. Each is closed where it was recorded.', acts:ceBtn(_auDone ? 'Hide finished' : 'Show finished', '_auDone=!_auDone;auRender()') + (all.length ? ceBtn('CSV', 'auActionsCsv()') : '') + (auEdits() ? ceBtn('+ Add action', 'auActionForm()', 1) : ''),
+    html:trHead(['Due', 'From', 'What must be done', 'Person in charge', 'Status', 'Actions']) + (list.map(function(a){ return '<tr><td>' + [a.due ? fwEsc(formatDate(a.due)) : '\u2013', '<strong>' + fwEsc(a.from) + '</strong><div class="sp-muted">' + fwEsc(formatDate(a.date)) + '</div>', fwEsc(ppShort(a.what, 140)) + (a.where ? '<div class="sp-muted">' + fwEsc(a.where) + '</div>' : ''), fwEsc(a.owner || '\u2013'), a.closed ? '<span class="badge fw-ok">Done</span>' : a.due && a.due < today ? '<span class="badge fw-bad">Overdue</span>' : '<span class="badge fw-warn">Open</span>'].join('</td><td>') + PP_ACTS + (a.go ? ppAct('Open', a.go, a.id) : '<button type="button" class="btn btn-ghost btn-sm" onclick="auShowRecords(\'firstaid\')">Open</button>') + PP_END; }).join('') || ceEmpty(6, _auDone ? 'No actions recorded.' : 'Nothing is waiting to be done.')) + TR_END };
+}
+function auActionsCsv() { trSave('actions', [['Recorded', 'From', 'About', 'What must be done', 'Person in charge', 'Due', 'Status', 'What was done']].concat(auActions().map(function(a){ return [a.date, a.from, a.where, a.what, a.owner, a.due, a.closed ? 'Done' : 'Open', a.note]; }))); }
+function auActionForm(id) {
+  var x = id ? ppById(auditActions, id) : {}; if (!x) return;
+  ceForm({ title:id ? 'Change action' : 'Add action', done:'Action saved', fields:[ { k:'what', label:'What must be done?', type:'textarea', rows:3, wide:1, req:1, v:x.what }, { k:'about', label:'What is it about?', wide:1, v:x.about }, { k:'owner', label:'Person in charge', req:1, v:x.owner, list:ppNames() }, { k:'due', label:'Due date', type:'date', v:x.due } ].concat(id ? [{ k:'reason', label:'What are you changing, and why?', wide:1, req:1 }] : []), onSave:async function(v){
+    if (v.what.length < 3) throw new Error('Say what must be done.'); if (id && v.reason.length < 3) throw new Error('Give a reason.'); return waKeep('auditActions', id, Object.assign({ what:v.what, about:v.about, owner:v.owner, due:v.due }, id ? {} : { date:fwLocalToday(), from:'own' }), v.reason);
+  } });
+}
+function auActionView(id) {
+  var x = ppById(auditActions, id); if (!x) return; var jid = fwJs(id), shut = "closeModal('ce-view-modal');", a = x.auditId ? ppById(audits, x.auditId) : null, q = a && a.items.find(function(i){ return i.id === x.itemId; });
+  ceView('Action', (x.closedAt ? '<div class="ce-lock fw-ok"><div><strong>Done</strong><div>' + fwEsc(x.closedNote) + ' (' + fwEsc(x.closedBy) + ', ' + fwEsc(ceWhen(x.closedAt)) + ')</div></div></div>' : '') + ceFacts([['What must be done', x.what], ['About', x.about], ['Question', q ? q.text : ''], ['Person in charge', x.owner], ['Due', x.due ? formatDate(x.due) : ''], ['Recorded by', x.by], ['Recorded at', ceWhen(x.atServer)]]) + PP_FILES + PP_HIST,
+    (a ? ceBtn('Open the check', shut + "auOpen('" + fwJs(a.id) + "')") : '') + (auEdits() && !x.closedAt ? ceBtn('Change', shut + "auActionForm('" + jid + "')") + ceBtn('Mark as done', shut + "auActionDone('" + jid + "')", 1) : ''));
+  ceShowFiles([id], 'audit'); ceShowHistory('auditActions', x);
+}
+function auActionDone(id) {
+  var x = ppById(auditActions, id); if (!x || x.closedAt) return;
+  ceForm({ title:'Mark as done', save:'Mark as done', done:'Marked as done', intro:x.what, fields:[{ k:'note', label:'What was done?', type:'textarea', rows:3, wide:1, req:1 }, { k:'file', label:'Photo or PDF', type:'file', wide:1 }], onSave:async function(v){
+    if (v.note.length < 3) throw new Error('Say what was done.'); var b = db.batch(); b.update(db.collection('auditActions').doc(id), { closedAt:ceNow(), closedBy:spWho(), closedByUid:ceUid(), closedNote:v.note }); var files = v.file ? [await ceFile(v.file, id, 'Proof', 'audit')] : []; return ceWithFiles(await ceCommit(b), files);
+  } });
+}
+
+// ---------- plans and monthly figures
+var AU_FIGURES = [['Electricity', 'kWh'], ['Diesel', 'L'], ['Petrol', 'L'], ['Gas', 'kg'], ['Fertiliser nitrogen', 'kg'], ['Waste to landfill', 'kg'], ['Recycled', 'kg'], ['Plastic used', 'kg']];
+function auPlansPage() {
+  var today = fwLocalToday(), list = farmPlans.filter(function(p){ return _auLeft || !p.archived; }), kinds = []; monthFigures.forEach(function(f){ var k = f.type + (f.unit ? ' (' + f.unit + ')' : ''); if (kinds.indexOf(k) < 0) kinds.push(k); });
+  var months = [], m = today.slice(0, 7); for (var i = 0; i < 12; i++) { months.push(m); m = fwAddDays(m + '-01', -1).slice(0, 7); }
+  var sum = function(k, mon){ var n = 0, any = false; monthFigures.forEach(function(f){ if (f.month === mon && f.type + (f.unit ? ' (' + f.unit + ')' : '') === k) { n += Number(f.qty) || 0; any = true; } }); return any ? fwFmtNum(n, 1) : '\u2013'; };
+  return { note:'Plans for getting better, nature, energy, waste and the yearly review. Water use is under Water, soil and tests.', acts:(farmPlans.some(function(p){ return p.archived; }) ? ceBtn(_auLeft ? 'Hide archived' : 'Show archived', '_auLeft=!_auLeft;auRender()') : '') + (auEdits() ? ceBtn('Record figure', 'auFigureForm()') + ceBtn('+ Add plan', 'auPlanForm()', 1) : ''),
+    html:trHead(['Plan', 'Type', 'Goal', 'Person in charge', 'Review due', 'Actions']) + (list.map(function(p){ return ppRow('plan', p.id, 'Open plan') + ['<strong>' + fwEsc(p.title) + '</strong>' + (p.archived ? ' <span class="badge">Archived</span>' : ''), fwEsc(AU_PLANS[p.kind] || p.kind), fwEsc(ppShort(p.goal, 110) || '\u2013'), fwEsc(p.owner || '\u2013'), p.reviewDate ? fwEsc(formatDate(p.reviewDate)) + (p.archived ? '' : p.reviewDate <= today ? '<br><span class="badge fw-bad">Due</span>' : fwDaysBetween(today, p.reviewDate) <= 30 ? '<br><span class="badge fw-warn">Soon</span>' : '') : '\u2013'].join('</td><td>') + PP_ACTS + ppAct('Open', 'auPlanView', p.id) + (auEdits() ? ppAct('Edit or review', 'auPlanForm', p.id) + ppArchiveBtn('farmPlans', p) : '') + PP_END; }).join('') || ceEmpty(6, 'No plans yet. Start with an improvement plan: one or two things to do better this year.')) + TR_END
+      + (kinds.length ? '<h3 class="ce-h">Monthly figures</h3>' + trHead(['Month'].concat(kinds)) + months.map(function(mon){ return '<tr><td>' + [fwEsc(new Date(mon + '-15T00:00:00').toLocaleString('en', { month:'short', year:'numeric' }))].concat(kinds.map(function(k){ return fwEsc(sum(k, mon)); })).join('</td><td>') + '</td></tr>'; }).join('') + TR_END
+        + '<h3 class="ce-h">Latest records</h3>' + trHead(['Month', 'What', 'Amount', 'Notes', 'Recorded by', 'Actions']) + monthFigures.slice(0, 24).map(function(f){ return '<tr><td>' + [fwEsc(f.month), fwEsc(f.type), fwEsc(fwFmtNum(Number(f.qty) || 0, 2) + ' ' + (f.unit || '')), fwEsc(f.notes || '\u2013'), fwEsc(f.by)].join('</td><td>') + PP_ACTS + (auEdits() ? ppAct('Correct', 'auFigureForm', f.id) : '') + PP_END; }).join('') + TR_END : '') };
+}
+function auPlanForm(id) {
+  var p = id ? ppById(farmPlans, id) : { reviewDate:fwAddDays(fwLocalToday(), 365) }; if (!p) return;
+  ceForm({ title:id ? 'Edit or review: ' + p.title : 'Add plan', done:'Plan saved', fields:[ { k:'kind', label:'Type', type:'select', opts:waOpts(AU_PLANS), v:p.kind || 'improve' }, { k:'title', label:'Title', v:p.title, req:1 }, { k:'now', label:'Where are things now?', type:'textarea', rows:3, wide:1, v:p.now }, { k:'goal', label:'What do you want to reach?', type:'textarea', wide:1, v:p.goal }, { k:'steps', label:'What will be done, and when?', type:'textarea', rows:4, wide:1, v:p.steps }, { k:'outcome', label:'How did it go?', type:'textarea', wide:1, v:p.outcome, hint:'Fill this in when you review the plan.' }, { k:'owner', label:'Person in charge', v:p.owner, list:ppNames() }, { k:'reviewDate', label:'Review due', type:'date', v:p.reviewDate }, { k:'file', label:'Photo or PDF', type:'file', wide:1 } ], onSave:async function(v){
+    var newId = id || db.collection('farmPlans').doc().id, files = v.file ? [await ceFile(v.file, newId, 'Plan', 'audit')] : []; delete v.file; return ceSaveListing('farmPlans', id, newId, v, files);
+  } });
+}
+function auPlanView(id) {
+  var p = ppById(farmPlans, id); if (!p) return;
+  ceView(p.title, ceFacts([['Type', AU_PLANS[p.kind] || p.kind], ['Where things are now', p.now], ['Goal', p.goal], ['What will be done', p.steps], ['How it went', p.outcome], ['Person in charge', p.owner], ['Review due', p.reviewDate ? formatDate(p.reviewDate) : '']]) + PP_FILES + PP_HIST, auEdits() ? ceBtn('Edit or review', "closeModal('ce-view-modal');auPlanForm('" + fwJs(id) + "')", 1) : '');
+  ceShowFiles([id], 'audit'); ceShowHistory('farmPlans', p);
+}
+function auFigureForm(id) {
+  var f = id ? ppById(monthFigures, id) : null; if (id && !f) return; var last = monthFigures[0] || {}, known = AU_FIGURES.map(function(x){ return x[0]; }); monthFigures.forEach(function(x){ if (known.indexOf(x.type) < 0) known.push(x.type); });
+  ceForm({ title:f ? 'Correct figure' : 'Record a monthly figure', done:'Figure saved', fields:[ { k:'month', label:'Month', type:'month', v:f ? f.month : fwLocalToday().slice(0, 7), req:1 }, { k:'type', label:'What?', v:f && f.type, list:known, req:1, ph:'e.g. Electricity' }, { k:'qty', label:'Amount', type:'number', v:f && f.qty, req:1 }, { k:'unit', label:'Unit', v:f && f.unit, ph:'e.g. kWh, L, kg' }, { k:'notes', label:'Notes', wide:1, v:f && f.notes, ph:'e.g. From the power bill' } ].concat(f ? [{ k:'reason', label:'What are you changing, and why?', wide:1, req:1 }] : []), onSave:async function(v){
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(v.month)) throw new Error('Write the month as 2026-12.'); if (v.month > fwLocalToday().slice(0, 7)) throw new Error('The month is in the future.'); if (f && v.reason.length < 3) throw new Error('Give a reason.');
+    var usual = AU_FIGURES.find(function(x){ return ceKey(x[0]) === ceKey(v.type); }), before = monthFigures.find(function(x){ return ceKey(x.type) === ceKey(v.type); }); if (!v.unit) v.unit = (before && before.unit) || (usual && usual[1]) || ''; if (before) v.type = before.type;
+    return waKeep('monthFigures', id, { month:v.month, type:v.type, qty:v.qty, unit:v.unit, notes:v.notes }, v.reason);
+  } });
+}
+
+// ---------- the audit pack: one PDF or Excel file for the chosen dates
+var AU_PARTS = [['check', 'Checklist and answers'], ['spray', 'Sprays, chemicals and equipment'], ['people', 'People, training and safety'], ['grow', 'Seed, planting, nutrients and pests'], ['trace', 'Harvest, deliveries, recalls and complaints'], ['water', 'Water, soil, washing and lab results'], ['plans', 'Plans, figures and actions']];
+function auPackPage() {
+  var today = fwLocalToday(), a = audits[0], from = a ? a.from : fwAddDays(today, -365), to = a ? a.to : today;
+  return { note:'One file with your records for the dates you choose, to show or send to an auditor.', acts:'',
+    html:'<div class="card au-pack"><div class="ce-form"><div class="form-group"><label for="au-from">From</label><input type="date" id="au-from" value="' + fwEsc(from) + '"></div><div class="form-group"><label for="au-to">To</label><input type="date" id="au-to" value="' + fwEsc(to) + '"></div>'
+      + '<div class="form-group ce-wide"><label for="au-which">Checklist to put in</label><select id="au-which">' + audits.map(function(x){ return '<option value="' + fwEsc(x.id) + '">' + fwEsc(x.name + ', ' + formatDate(x.date) + (x.closedAt ? '' : ' (not finished)')) + '</option>'; }).join('') + '<option value="">None</option></select></div></div>'
+      + AU_PARTS.map(function(p){ return '<label class="ce-check"><input type="checkbox" class="au-part" value="' + fwEsc(p[0]) + '" checked>' + fwEsc(p[1]) + '</label>'; }).join('')
+      + '<label class="ce-check" style="margin-top:14px;"><input type="checkbox" id="au-names">Show who was hurt and their injury in safety reports</label>'
+      + '<p class="sp-muted">Phone numbers, emergency contacts, prices and private staff concerns are never put in. Photos and PDFs stay in FarmWise: open them from each record.</p>'
+      + '<div class="gap-8"><button type="button" class="btn btn-primary" onclick="auPack(\'pdf\')">Download PDF</button><button type="button" class="btn btn-ghost" onclick="auPack(\'xlsx\')">Download Excel</button></div></div>' };
+}
+// Everything that goes in, as plain tables. left: what this person may not see, named so nobody thinks it is missing.
+function auPackData(from, to, parts, auditId, names) {
+  var tables = [], left = [], a = ppById(audits, auditId);
+  if (parts.indexOf('check') >= 0 && a) tables.push({ t:'Checklist: ' + a.name, sub:a.listName + (a.closedAt ? '. Finished by ' + a.closedBy + ', ' + ceWhen(a.closedAt) + '. ' + a.closedNote : '. Not finished yet.'), head:AU_CHECKHEAD, rows:auCheckRows(a) });
+  Object.keys(AU_RECORDS).forEach(function(k){
+    var r = AU_RECORDS[k]; if (!r.part || parts.indexOf(r.part) < 0) return; if (!r.see()) { left.push(r.t); return; }
+    var rows = r.rows(from, to); if (r.hide && !names) rows = rows.map(function(x){ return x.map(function(c, i){ return r.hide.indexOf(i) >= 0 && c ? 'Not shown' : c; }); }); tables.push({ t:r.t, sub:r.now ? 'As of ' + formatDate(fwLocalToday()) : '', head:r.head, rows:rows });
+  });
+  tables.forEach(function(t){ t.rows = t.rows.map(function(r){ return r.map(function(c){ return c == null ? '' : /^\d{4}-\d{2}-\d{2}$/.test(c) ? formatDate(c) : typeof c === 'number' ? c : String(c); }); }); }); return { tables:tables, left:left };
+}
+// The PDF fonts only hold western letters. Others lose their accent, or show as a question mark: the Excel file keeps them all.
+function auPdfText(v) { return String(v).replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...').replace(/[^\u0000-\u00ff]/g, function(c){ var p = c.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return /^[\u0000-\u00ff]+$/.test(p) ? p : '?'; }); }
+async function auPack(kind) {
+  var val = function(k){ return document.getElementById(k).value; }, from = val('au-from'), to = val('au-to'), parts = Array.prototype.filter.call(document.querySelectorAll('.au-part'), function(x){ return x.checked; }).map(function(x){ return x.value; });
+  if (!from || !to || from > to) { toast('Choose a first and a last date.', true); return; } if (!parts.length) { toast('Choose at least one part.', true); return; }
+  if (!auVisitors || !auVisitors.length) await auLoadVisitors(); var p = auPackData(from, to, parts, val('au-which'), document.getElementById('au-names').checked), file = 'audit-pack-' + from + '-to-' + to, farm = settings.company || 'Farm', made = 'Made ' + fmtInTz(new Date()) + ' by ' + spWho() + ' with ' + BRAND.product;
+  if (kind === 'xlsx') {
+    var wb = XLSX.utils.book_new(), used = {}; XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[farm], ['Audit pack, ' + formatDate(from) + ' to ' + formatDate(to)], [made], [], ['Records', 'Number']].concat(p.tables.map(function(t){ return [t.t, t.rows.length]; }), p.left.length ? [[], ['Not included, because ' + spWho() + ' cannot see them:'], [p.left.join(', ')]] : [])), 'Contents'); used.contents = 1;
+    p.tables.forEach(function(t){ var n = t.t.replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 28).trim(), k = n, i = 2; while (used[k.toLowerCase()]) k = n + ' ' + i++; used[k.toLowerCase()] = 1; XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([t.head].concat(t.rows.length ? t.rows : [['Nothing recorded in these dates.']])), k); });
+    XLSX.writeFile(wb, file + '.xlsx'); toast('Audit pack downloaded'); return;
+  }
+  var J = window.jspdf.jsPDF, doc = new J({ unit:'mm', format:'a4', orientation:'landscape' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), x = 14, y = 24, line = function(t, size, tone){ doc.setFontSize(size); doc.setTextColor(tone, tone, tone); doc.splitTextToSize(auPdfText(t), W - 28).forEach(function(l){ if (y > H - 18) { doc.addPage(); y = 20; } doc.text(l, x, y); y += size * 0.45; }); y += 2; };
+  doc.setFont('helvetica', 'bold'); line(farm, 20, 30); doc.setFont('helvetica', 'normal'); line('Audit pack, records from ' + formatDate(from) + ' to ' + formatDate(to), 13, 60); if (settings.address) line(settings.address, 9, 90); if (settings.certNumber) line([settings.certScheme, 'certificate no. ' + settings.certNumber].filter(Boolean).join(' '), 9, 90); line(made, 9, 90);
+  doc.autoTable({ head:[['What is in this pack', 'Records']], body:p.tables.map(function(t){ return [auPdfText(t.t), t.rows.length || 'Nothing recorded']; }), startY:y + 2, margin:{ left:x, right:x, bottom:16 }, styles:{ fontSize:9, cellPadding:1.6 }, headStyles:{ fillColor:[42, 35, 30] }, columnStyles:{ 1:{ cellWidth:40 } } });
+  if (p.left.length) { y = doc.lastAutoTable.finalY + 8; line('Not included, because ' + spWho() + ' cannot see them: ' + p.left.join(', ') + '.', 9, 90); }
+  p.tables.forEach(function(t){
+    if (!t.rows.length) return; doc.addPage(); y = 18; doc.setFont('helvetica', 'bold'); line(t.t, 13, 30); doc.setFont('helvetica', 'normal'); if (t.sub) line(t.sub, 9, 90);
+    doc.autoTable({ head:[t.head.map(auPdfText)], body:t.rows.map(function(r){ return r.map(auPdfText); }), startY:y, margin:{ left:x, right:x, top:16, bottom:16 }, styles:{ fontSize:7.5, cellPadding:1.3, overflow:'linebreak' }, rowPageBreak:'avoid', headStyles:{ fillColor:[42, 35, 30] }, alternateRowStyles:{ fillColor:[246, 244, 241] } });
+  });
+  var n = doc.getNumberOfPages(); for (var i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120, 120, 120); doc.text(auPdfText(farm + ', ' + made), x, H - 8); doc.text('Page ' + i + ' of ' + n, W - 14, H - 8, { align:'right' }); }
+  doc.save(file + '.pdf'); toast('Audit pack downloaded');
+}
+
+// ---------- Home
+function auAttention(today) {
+  if (!auSees()) return []; var a = [], n = function(k, one, many){ return k + ' ' + (k === 1 ? one : many); }, go = function(t){ return "_auTab='" + t + "';_auOpen='';showPage('audit')"; };
+  var late = auditActions.filter(function(x){ return !x.closedAt && x.due && x.due < today; }), open = auditActions.filter(function(x){ return !x.closedAt; }), due = farmPlans.filter(function(p){ return !p.archived && p.reviewDate && p.reviewDate <= today; });
+  if (open.length) a.push({ ic:'flag', cls:late.length ? 'fw-bad' : 'fw-warn', t:n(open.length, 'audit action is', 'audit actions are') + ' open' + (late.length ? ', ' + late.length + ' overdue' : ''), s:ppShort((late[0] || open[0]).what, 90), a:'Open', go:go('actions') });
+  if (due.length) a.push({ ic:'book', cls:'fw-warn', t:n(due.length, 'plan is', 'plans are') + ' due for review', s:due.slice(0, 2).map(function(p){ return p.title; }).join(', '), a:'Open', go:go('plans') });
   return a;
 }
 </script>

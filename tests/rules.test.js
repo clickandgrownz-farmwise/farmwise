@@ -7,10 +7,10 @@ setLogLevel('silent');
 let env;
 const now = serverTimestamp;
 const PRESET = {
-  manager: ['inv_view', 'inv_create', 'inv_edit', 'inv_pay', 'inv_send', 'ps_view', 'ps_deliver', 'ps_send', 'buy_view', 'buy_edit', 'prod_view', 'sales_view', 'exp_view', 'stmt_view', 'stmt_send', 'aging_view', 'comms_view', 'comms_send', 'docs_view', 'docs_upload', 'ops_view', 'ops_germ', 'ops_transplant', 'ops_spray', 'ops_nutrient', 'ops_ipm', 'ops_sops', 'ops_edit', 'chem_view', 'chem_add', 'chem_edit', 'spray_approve', 'staff_view', 'staff_edit', 'safety_view', 'safety_edit', 'trace_view', 'trace_edit', 'trace_approve', 'test_view', 'test_add', 'test_edit'],
+  manager: ['inv_view', 'inv_create', 'inv_edit', 'inv_pay', 'inv_send', 'ps_view', 'ps_deliver', 'ps_send', 'buy_view', 'buy_edit', 'prod_view', 'sales_view', 'exp_view', 'stmt_view', 'stmt_send', 'aging_view', 'comms_view', 'comms_send', 'docs_view', 'docs_upload', 'ops_view', 'ops_germ', 'ops_transplant', 'ops_spray', 'ops_nutrient', 'ops_ipm', 'ops_sops', 'ops_edit', 'chem_view', 'chem_add', 'chem_edit', 'spray_approve', 'staff_view', 'staff_edit', 'safety_view', 'safety_edit', 'trace_view', 'trace_edit', 'trace_approve', 'test_view', 'test_add', 'test_edit', 'audit_view', 'audit_edit', 'audit_approve'],
   accounts: ['inv_view', 'inv_pay', 'inv_send', 'ps_view', 'buy_view', 'sales_view', 'exp_view', 'exp_edit', 'stmt_view', 'stmt_send', 'aging_view', 'docs_view'],
   driver: ['ps_view', 'ps_deliver', 'inv_view', 'ops_view', 'ops_transplant'],
-  sprayer: ['ops_spray'], keeper: ['chem_view', 'chem_add'], looker: ['chem_view'], picker: ['harvest_view'], clerk: ['staff_view'], safety: ['safety_view'], opsview: ['ops_view'], tracer: ['trace_view'], packer: ['trace_edit'], seller: ['inv_view', 'inv_create', 'inv_edit'], listener: ['concern_view'], sampler: ['test_add'], tester: ['test_view']
+  sprayer: ['ops_spray'], keeper: ['chem_view', 'chem_add'], looker: ['chem_view'], picker: ['harvest_view'], clerk: ['staff_view'], safety: ['safety_view'], opsview: ['ops_view'], tracer: ['trace_view'], packer: ['trace_edit'], seller: ['inv_view', 'inv_create', 'inv_edit'], listener: ['concern_view'], sampler: ['test_add'], tester: ['test_view'], auditor: ['audit_view'], checker: ['audit_edit']
 };
 const inv = x => Object.assign({ number: 'INV-1', buyerId: 'b1', date: '2026-01-01', lines: [{ qty: 1, price: 100 }], subtotal: 100, gstAmt: 15, total: 115, status: 'unpaid' }, x);
 const as = uid => env.authenticatedContext(uid).firestore();
@@ -24,7 +24,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'platformAdmins', 'boss'), { note: 'x' });
     await setDoc(doc(db, 'farms', 'farmA'), { name: 'A', createdBy: 'adminA' }); await setDoc(doc(db, 'farms', 'farmB'), { name: 'B', createdBy: 'adminB' });
     await Promise.all([m('farmA', 'adminA', 'admin'), m('farmA', 'mgr', 'manager'), m('farmA', 'acc', 'accounts'), m('farmA', 'drv', 'driver'), m('farmA', 'none', 'custom'), m('farmA', 'gone', 'admin', false), m('farmB', 'adminB', 'admin'),
-      ...['sprayer', 'keeper', 'looker', 'picker', 'clerk', 'safety', 'opsview', 'tracer', 'packer', 'seller', 'listener', 'sampler', 'tester'].map(u => setDoc(A(db, 'members', u), { email: u, name: u, role: 'custom', permissions: PRESET[u], active: true }))]);
+      ...['sprayer', 'keeper', 'looker', 'picker', 'clerk', 'safety', 'opsview', 'tracer', 'packer', 'seller', 'listener', 'sampler', 'tester', 'auditor', 'checker'].map(u => setDoc(A(db, 'members', u), { email: u, name: u, role: 'custom', permissions: PRESET[u], active: true }))]);
     await setDoc(A(db, 'chemicals', 'c1'), { name: 'Copper', phi: 7 }); await setDoc(A(db, 'equipment', 'q1'), { name: 'Sprayer' });
     await setDoc(A(db, 'sprayLogs', 'sp1'), { date: '2026-01-01', product: 'Copper', phi: 7 }); await setDoc(A(db, 'sprayLogs', 'spOk'), { date: '2026-01-01', product: 'Copper', phi: 7, approvedAtServer: new Date(0), approvedByUid: 'adminA', approvedBy: 'A' });
     await setDoc(A(db, 'staff', 'p1'), { name: 'Sam Lee' }); await setDoc(A(db, 'staffPrivate', 'p1'), { phone: '1' }); await setDoc(A(db, 'contractors', 'o1'), { name: 'Example Spraying Ltd' }); await setDoc(A(db, 'certificates', 'z1'), { kind: 'spray', ownerType: 'staff', ownerId: 'p1', expires: '2027-01-01' });
@@ -44,7 +44,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'users', 'stranger'), { role: 'admin', email: 'bad@example.com' }); // the old way in
   });
 });
-const COLS = ['members', 'settings', 'invoices', 'buyers', 'products', 'rebates', 'expenses', 'documents', 'commLogs', 'crops', 'germBatches', 'transplantLogs', 'sprayLogs', 'nutrientLogs', 'ipmLogs', 'harvest', 'sprayRegister', 'sops', 'sopSignoffs', 'tasks', 'visitors', 'history', 'chemicals', 'stockMoves', 'storeChecks', 'chemDisposals', 'equipment', 'equipmentLogs', 'farmFiles', 'staff', 'staffPrivate', 'contractors', 'certificates', 'incidents', 'hazards', 'firstAidChecks', 'lotStatus', 'holds', 'lotMoves', 'boughtIn', 'recalls', 'complaints', 'concerns', 'waterSources', 'waterUse', 'testLimits', 'labTests', 'soilRecords', 'washRecords'];
+const COLS = ['members', 'settings', 'invoices', 'buyers', 'products', 'rebates', 'expenses', 'documents', 'commLogs', 'crops', 'germBatches', 'transplantLogs', 'sprayLogs', 'nutrientLogs', 'ipmLogs', 'harvest', 'sprayRegister', 'sops', 'sopSignoffs', 'tasks', 'visitors', 'history', 'chemicals', 'stockMoves', 'storeChecks', 'chemDisposals', 'equipment', 'equipmentLogs', 'farmFiles', 'staff', 'staffPrivate', 'contractors', 'certificates', 'incidents', 'hazards', 'firstAidChecks', 'lotStatus', 'holds', 'lotMoves', 'boughtIn', 'recalls', 'complaints', 'concerns', 'waterSources', 'waterUse', 'testLimits', 'labTests', 'soilRecords', 'washRecords', 'auditLists', 'audits', 'auditAnswers', 'auditActions', 'farmPlans', 'monthFigures'];
 test('not signed in: nothing', async () => {
   const db = env.unauthenticatedContext().firestore();
   for (const c of COLS) { await no(getDocs(AC(db, c))); await no(setDoc(A(db, c, 'x'), { a: 1 })); }
@@ -266,6 +266,26 @@ test('lab tests: a failed one needs a plan and holds its lots, and is closed onc
   await yes(tdb('sampler', 'labTests', { ...lab, result: 'wait' }, 'lt4')); await yes(change('sampler', 'labTests', 'lt4', { result: 'pass' })); await no(change('sampler', 'labTests', 'lt4', { result: 'wait' })); await no(change('mgr', 'labTests', 'lt4', { result: 'fail' })); await yes(change('mgr', 'labTests', 'lt4', { notes: 'x' })); await no(updateDoc(A(as('mgr'), 'labTests', 'lt4'), { notes: 'y' })); await no(change('mgr', 'labTests', 'lt4', { notes: 'z' }, { reason: '' }));
   const shut = (u, x) => updateDoc(A(as(u), 'labTests', 'lt1'), { closedAt: now(), closedBy: u, closedByUid: u, closedNote: 'Repeat test was clear', ...x }); await no(shut('sampler')); await no(shut('mgr', { closedNote: '' })); await no(shut('mgr', { closedAt: new Date(0) })); await yes(shut('mgr')); await no(shut('mgr')); await no(change('mgr', 'labTests', 'lt1', { closedNote: 'other' })); await no(deleteDoc(A(as('adminA'), 'labTests', 'lt1')));
   const file = u => tdb(u, 'farmFiles', { area: 'tests', linkId: 'lt1', kind: 'Lab report', mimeType: 'application/pdf', fileData: 'x' }); await yes(file('sampler')); await no(file('tester')); await no(file('packer')); await yes(getDocs(query(AC(as('tester'), 'farmFiles'), where('area', '==', 'tests')))); await no(getDocs(query(AC(as('tracer'), 'farmFiles'), where('area', '==', 'tests'))));
+});
+test('audit: answers can change until the check is finished, then nothing moves; actions are closed once', async () => {
+  const q = [{ id: 's1', text: 'Every spray is recorded' }], a = { name: 'Own check', date: '2026-01-01', items: q };
+  await yes(tdb('checker', 'audits', a, 'au1')); await no(tdb('auditor', 'audits', a)); await no(tdb('checker', 'audits', { ...a, items: [] })); await no(tdb('checker', 'audits', { ...a, closedAt: now() })); await no(tdb('picker', 'audits', a));
+  const say = (u, x, id) => tdb(u, 'auditAnswers', { auditId: 'au1', itemId: 's1', answer: 'yes', comment: '', ...x }, id || 'au1_s1');
+  await yes(say('checker')); await yes(say('mgr', { answer: 'no', comment: 'Two are missing' })); await no(say('checker', { answer: 'no' })); await no(say('checker', { answer: 'maybe' })); await no(say('auditor')); await no(say('checker', {}, 'au1_s2'));
+  await no(say('checker', { auditId: 'none' }, 'none_s1')); await no(say('checker', { byUid: 'mgr' })); await no(say('checker', { demo: true }));
+  await no(updateDoc(A(as('mgr'), 'audits', 'au1'), { items: [] })); const end = (u, x) => updateDoc(A(as(u), 'audits', 'au1'), { closedAt: now(), closedBy: u, closedByUid: u, closedNote: 'All looked at', counts: { yes: 1 }, ...x });
+  await no(end('checker')); await no(end('mgr', { closedAt: new Date(0) })); await no(end('mgr', { name: 'Other' })); await yes(end('mgr')); await no(end('mgr'));
+  await no(say('checker')); await no(say('adminA')); await no(deleteDoc(A(as('adminA'), 'auditAnswers', 'au1_s1'))); await no(deleteDoc(A(as('adminA'), 'audits', 'au1')));
+  await yes(tdb('mgr', 'auditLists', { name: 'Scheme', items: q }, 'li1')); await no(tdb('checker', 'auditLists', { name: 'Scheme', items: q })); await yes(updateDoc(A(as('mgr'), 'auditLists', 'li1'), { archived: true })); await no(updateDoc(A(as('checker'), 'auditLists', 'li1'), { archived: false }));
+  const act = { what: 'Write it down', owner: 'Jane Smith', date: '2026-01-01' }; await yes(tdb('checker', 'auditActions', act, 'ac1')); await no(tdb('auditor', 'auditActions', act)); await no(tdb('checker', 'auditActions', { ...act, owner: '' }));
+  await no(updateDoc(A(as('mgr'), 'auditActions', 'ac1'), { due: '2027-01-01' })); await yes(change('checker', 'auditActions', 'ac1', { due: '2027-01-01' })); await no(change('checker', 'auditActions', 'ac1', { due: '2028-01-01' }, { reason: '' }));
+  const done = (u, x) => updateDoc(A(as(u), 'auditActions', 'ac1'), { closedAt: now(), closedBy: u, closedByUid: u, closedNote: 'Written down', ...x });
+  await no(done('auditor')); await no(done('checker', { closedNote: '' })); await yes(done('checker')); await no(done('mgr')); await no(change('mgr', 'auditActions', 'ac1', { what: 'Other thing' }));
+  await yes(tdb('checker', 'farmPlans', { title: 'Less waste' }, 'pl1')); await no(tdb('auditor', 'farmPlans', { title: 'x' })); await no(updateDoc(A(as('checker'), 'farmPlans', 'pl1'), { goal: 'x' })); await yes(change('checker', 'farmPlans', 'pl1', { goal: 'x' }, { reason: '' }));
+  const fig = { month: '2026-01', type: 'Diesel', qty: 5, unit: 'L' }; await yes(tdb('checker', 'monthFigures', fig, 'mf1')); await no(tdb('checker', 'monthFigures', { ...fig, qty: -1 })); await no(tdb('checker', 'monthFigures', { ...fig, month: 'January' }));
+  await yes(change('checker', 'monthFigures', 'mf1', { qty: 6 })); await no(change('auditor', 'monthFigures', 'mf1', { qty: 7 }));
+  for (const c of ['auditLists', 'audits', 'auditAnswers', 'auditActions', 'farmPlans', 'monthFigures']) { await yes(getDocs(AC(as('auditor'), c))); await no(getDocs(AC(as('picker'), c))); }
+  await no(getDocs(AC(as('auditor'), 'concerns'))); await no(getDocs(AC(as('auditor'), 'staffPrivate')));
 });
 test('large batches by an admin work (demo data, imports)', async () => {
   const db = as('adminA'), b = writeBatch(db);

@@ -447,7 +447,7 @@ canvas{max-height:260px;}
 .m-card-actions .btn{flex:1;min-width:70px;text-align:center;justify-content:center;}
 
 /* ===== VISITOR REGISTER MOBILE ===== */
-#page-visitor-register .card { margin-bottom: 14px; }
+#pp-visitors .card { margin-bottom: 14px; }
 #visitor-sig-canvas { cursor: crosshair; }
 .visitor-today-card {
   background: var(--cream);
@@ -484,7 +484,6 @@ canvas{max-height:260px;}
 
 @media (max-width: 390px) {
   #visitor-sig-canvas { height: 100px !important; }
-  #page-visitor-register h1 { font-size: var(--fs-lg) !important; }
 }
 
 /* ===== ANIMATED WEATHER WIDGET ===== */
@@ -1948,7 +1947,6 @@ Please find attached your account statement..."></textarea></div>
         <button class="btn btn-primary" onclick="saveEmailTemplates()">Save templates</button>
       </div>
     </div>
-  </div>
 
     <!-- USERS PAGE -->
     <div class="page" id="page-users-manage">
@@ -2012,17 +2010,17 @@ Please find attached your account statement..."></textarea></div>
       </div>
     </div>
 
-    <!-- VISITOR REGISTER PAGE -->
-    <div class="page" id="page-visitor-register">
+    <!-- PEOPLE AND SAFETY: staff, contractors, safety reports, hazards, first aid, visitors -->
+    <div class="page" id="page-people">
       <div class="page-header-row page-header">
-        <div>
-          <h1>Visitor register</h1><p>Everyone who comes on site signs in here. Keep it for your audits.</p>
-        </div>
-        <div class="gap-8">
-          <button class="btn btn-primary" onclick="openVisitorSignIn()">+ Sign in visitor</button>
-        </div>
+        <div><h1>People and safety</h1><p>Who works here, what they are trained for, and how everyone stays safe.</p></div>
+        <div class="gap-8" id="pp-actions"></div>
       </div>
-
+      <div class="sp-tabs" id="pp-tabs"></div>
+      <div id="pp-note" class="sp-muted" style="margin-bottom:12px;"></div>
+      <div class="table-wrap" id="pp-table"><table><thead id="pp-thead"></thead><tbody id="pp-tbody"></tbody></table></div>
+      <datalist id="pp-people"></datalist><datalist id="pp-contractors"></datalist>
+      <div id="pp-visitors" hidden>
       <!-- TODAY'S VISITORS (visible to all) -->
       <div class="card" style="margin-bottom:20px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
@@ -2060,10 +2058,9 @@ Please find attached your account statement..."></textarea></div>
         </div>
         <div id="visitor-records-list" style="overflow-x:auto;"></div>
       </div>
+      </div>
     </div>
-
-
-
+  </div>
 </div>
 <div id="toast"></div>
 
@@ -2840,9 +2837,9 @@ Please find attached your account statement..."></textarea></div>
       <div class="form-group"><label for="spray-weather">Weather</label><input type="text" id="spray-weather" placeholder="e.g. 14 degrees, dry"></div>
     </div>
     <div class="ce-row3">
-      <div class="form-group"><label for="spray-operator">Sprayed by</label><input type="text" id="spray-operator" placeholder="Name" onchange="ceOperatorChanged()"></div>
+      <div class="form-group"><label for="spray-operator">Sprayed by</label><input type="text" id="spray-operator" list="pp-people" autocomplete="off" placeholder="Name" onchange="ceOperatorChanged()"></div>
       <div class="form-group"><label for="spray-cert">Applicator certificate no.</label><input type="text" id="spray-cert"></div>
-      <div class="form-group"><label for="spray-contractor">Contractor company</label><input type="text" id="spray-contractor" placeholder="If not your own staff"></div>
+      <div class="form-group"><label for="spray-contractor">Contractor company</label><input type="text" id="spray-contractor" list="pp-contractors" autocomplete="off" onchange="ceSprayWarn()" placeholder="If not your own staff"></div>
     </div>
     <div class="form-group"><label for="spray-equipment">Sprayer used</label><select id="spray-equipment" onchange="ceSprayWarn()"></select></div>
     <div class="form-group"><label for="spray-notes">Notes</label><textarea id="spray-notes" rows="2" placeholder="Leftover mix, drift, anything unusual"></textarea></div>
@@ -5172,6 +5169,7 @@ function copyText(text){
 }
 
 function _origShowPage(name){
+  if(name==='visitor-register'){ name='people'; _ppTab='visitors'; }
   if(name==='spraylog'){ name='spray'; window._spPendingTab='log'; }
   if(name==='sprayregister'){ name='spray'; window._spPendingTab='recipes'; }
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -5206,7 +5204,7 @@ function _origShowPage(name){
   if(name==='sops'){renderSOPs();}
   if(name==='settings'){updateSettingsGmailUI();if(currentUserRole==='admin')loadUsersList();updateNotifUI();loadNotifSettings();}
   if(name==='my-profile'){loadMyProfile();}
-  if(name==='visitor-register'){loadVisitorRegister();}
+  if(name==='people'){ppRender();}
   if(name==='harvestlog'){loadHarvestLog();}
   if(name==='users-manage'){
     if(currentUserRole==='admin'||hasPermission('settings_access')){
@@ -6661,13 +6659,17 @@ const ALL_PERMISSIONS = [
   { key: 'chem_view',    label: 'View Chemicals & Equipment', group: 'Chemicals & Equipment' },
   { key: 'chem_add',     label: 'Record Deliveries, Checks & Equipment Work', group: 'Chemicals & Equipment' },
   { key: 'chem_edit',    label: 'Add/Edit Products, Equipment & Stock Counts', group: 'Chemicals & Equipment' },
+  { key: 'staff_view',   label: 'View Staff, Contacts & Certificates', group: 'People & Safety' },
+  { key: 'staff_edit',   label: 'Add/Edit Staff, Contractors & Certificates', group: 'People & Safety' },
+  { key: 'safety_view',  label: 'View All Safety Reports & First Aid', group: 'People & Safety' },
+  { key: 'safety_edit',  label: 'Manage Safety Reports, Hazards & First Aid', group: 'People & Safety' },
   { key: 'visitor_records', label: 'View & Export Visitor Records', group: 'Admin' },
   { key: 'harvest_view', label: 'View & Add Harvest Log', group: 'Crop Management' },
 ];
 
 const ROLE_PRESETS = {
   admin: ALL_PERMISSIONS.map(p => p.key),
-  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit'],
+  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit','staff_view','staff_edit','safety_view','safety_edit'],
   accounts: ['inv_view','inv_pay','inv_send','ps_view','buy_view','sales_view','exp_view','exp_edit','stmt_view','stmt_send','aging_view','docs_view'],
   driver: ['ps_view','ps_deliver','inv_view','ops_view','ops_transplant'],
   custom: []
@@ -7104,7 +7106,7 @@ const MENU_CONFIG = [
   },
   { type: 'standalone', label: 'Users', page: 'users-manage', permission: 'settings_access', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
   { type: 'standalone', label: 'My Profile', page: 'my-profile', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>' },
-  { type: 'standalone', label: 'Visitor Register', page: 'visitor-register', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><line x1="19" y1="8" x2="23" y2="8"/>' },
+  { type: 'standalone', label: 'People and safety', page: 'people', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><line x1="19" y1="8" x2="23" y2="8"/>' },
 ];
 
 let currentPage = 'dashboard';
@@ -7118,7 +7120,7 @@ const PAGE_PERMISSIONS = {
   'chemicals':'chem_view','equipment':'chem_view','sops':'ops_sops','cropregister':'ops_view','tasks':'admin_tasks','settings':'settings_access','my-profile':'dashboard','users-manage':'settings_access'
 };
 function canSeePage(page) {
-  if (!page || page==='dashboard' || page==='my-profile' || page==='visitor-register') return true;
+  if (!page || page==='dashboard' || page==='my-profile' || page==='people' || page==='visitor-register') return true;
   if (page==='harvestlog') return currentUserRole==='admin' || hasPermission('harvest_view') || hasPermission('ops_view');
   if (page==='users-manage') return currentUserRole==='admin' || hasPermission('settings_access');
   if (page==='chemicals' || page==='equipment') return currentUserRole==='admin' || hasPermission('chem_view') || hasPermission('chem_add') || hasPermission('chem_edit');
@@ -11010,7 +11012,7 @@ function openVisitorSignIn() {
   document.getElementById('visitor-health').checked = false;
   // Set date and time
   var now = new Date();
-  document.getElementById('visitor-date').value = now.toISOString().split('T')[0];
+  document.getElementById('visitor-date').value = fwLocalToday();
   document.getElementById('visitor-time-in').value = now.toTimeString().substring(0,5);
   // Reset org required
   onVisitorPurposeChange();
@@ -11171,7 +11173,7 @@ async function signOutVisitor(visitorId) {
     await db.collection('visitors').doc(visitorId).update({
       signedOutAt: signedOutAt,
       timeOut: timeOut,
-      signOutDate: now.toISOString().split('T')[0],
+      signOutDate: fwLocalToday(),
       signedOutBy: getCurrentUserName()
     });
     await loadVisitorRegister();
@@ -11192,7 +11194,7 @@ async function loadVisitorRegister() {
   var todayEl = document.getElementById('visitor-today-date');
   if (todayEl) todayEl.textContent = new Date().toLocaleDateString('en-NZ', {weekday:'long',day:'numeric',month:'long',year:'numeric'});
 
-  var today = todayStr();
+  var today = fwLocalToday();
   try {
     // Load today's visitors (all users can see)
     var todaySnap = await db.collection('visitors').where('date','==',today).get();
@@ -11529,19 +11531,7 @@ function openHarvestModal(id) {
   buyerSel.innerHTML = '<option value="">-- Select buyer (optional) --</option>'
     + buyers.map(function(b){ return '<option value="' + fwEsc(b.id) + '"' + (h&&h.buyerId===b.id?' selected':'') + '>' + fwEsc(b.name) + '</option>'; }).join('');
 
-  // Populate staff dropdown
-  var staffSel = document.getElementById('harvest-harvested-by');
-  staffSel.innerHTML = '<option value="">-- Select staff --</option>';
-  db.collection('users').get().then(function(snap) {
-    snap.docs.forEach(function(d) {
-      var u = d.data();
-      var opt = document.createElement('option');
-      opt.value = d.id;
-      opt.textContent = u.name || u.email || d.id;
-      if (h && h.harvestedBy === d.id) opt.selected = true;
-      staffSel.appendChild(opt);
-    });
-  }).catch(function(){});
+  ppHarvestBy(h);
 
   // Populate invoice dropdown
   var invSel = document.getElementById('harvest-invoice');
@@ -13479,6 +13469,7 @@ window.openSprayModal=function(){
   _spSnapshot=null; _spUsed=[]; _spUsedWas=null;
   var rs=document.getElementById('spray-rateset-select'); if(rs) rs.style.display='none';
   ['spray-finish','spray-crop','spray-mixed','spray-reentry','spray-wind','spray-winddir','spray-cert','spray-contractor','spray-reason'].forEach(function(k){ document.getElementById(k).value=''; });
+  ['spray-cert','spray-contractor'].forEach(function(k){ document.getElementById(k).removeAttribute('data-auto'); });
   document.getElementById('spray-mixed').removeAttribute('data-typed'); document.getElementById('spray-stockfrom').value='own';
   document.getElementById('spray-wind-unit').textContent=fwTempUnit()==='F'?'mph':'km/h';
   document.getElementById('spray-crop-list').innerHTML=(getCropProducts().length?getCropProducts():crops).map(function(c){return '<option value="'+fwEsc(c.name)+'"></option>';}).join('');
@@ -13520,6 +13511,8 @@ async function saveSpray(){
   if(locked&&reason.length<3){ toast('Say why this approved record is being changed.',true); return; }
   var phi=Math.ceil(num('spray-phi')), need=ceMaxPhi();
   if(phi<need.days){ toast(need.name+' needs '+need.days+' days before harvest. Set the days until harvest to at least that.',true); return; }
+  var out=ceSprayPeople().filter(function(x){return x.stop;}).map(function(x){return x.t;});
+  if(out.length&&!confirm(out.join('\n')+'\n\nSave this spray anyway? The person who approves it will see this too.')) return;
   var picked=[].slice.call(document.querySelectorAll('input[name="spray-bay"]:checked')).map(function(cb){return cb.value;});
   // Keep areas that are no longer in Settings, so editing an old record never drops where it was sprayed.
   var shown=[].slice.call(document.querySelectorAll('input[name="spray-bay"]')).map(function(cb){return cb.value;});
@@ -13531,7 +13524,7 @@ async function saveSpray(){
     volume:num('spray-volume'),mixed:num('spray-mixed'),bays:bays,target:val('spray-target'),
     phi:phi,safeHarvestDate:phi>0?fwAddDays(date,phi):'',reentryHours:hours,reentryUntil:ceReentryUntil(date,val('spray-time'),val('spray-finish'),hours),
     weather:val('spray-weather'),windSpeed:wind===''?null:num('spray-wind'),windUnit:document.getElementById('spray-wind-unit').textContent,windDir:val('spray-winddir'),
-    operator:val('spray-operator'),applicatorCert:val('spray-cert'),contractor:val('spray-contractor'),stockFrom:val('spray-stockfrom')||'own',
+    operator:val('spray-operator'),operatorId:(ppByName(staff,val('spray-operator'))||{}).id||'',applicatorCert:val('spray-cert'),contractor:val('spray-contractor'),contractorId:(ppByName(contractors,val('spray-contractor'))||{}).id||'',stockFrom:val('spray-stockfrom')||'own',
     equipmentId:eqEl.value,equipmentName:eqEl.value?eqEl.options[eqEl.selectedIndex].text:'',used:used,
     notes:document.getElementById('spray-notes').value.trim(),recipeSnapshot:_spSnapshot||null,
     areaTreated:num('spray-area-treated'),areaUnit:(old&&old.areaUnit)||settings.farmSizeUnit||'ha'};
@@ -14354,7 +14347,7 @@ var FW_NAV = [
   { title:'Sales', items:[ ['invoices','Invoices','inv'], ['packingslips','Packing slips','truck'], ['buyers','Buyers','users'], ['products','Products','box'], ['statements','Statements','list'], ['aging','Aging report','clock'] ] },
   { title:'Money', items:[ ['sales','Sales report','chart'], ['expenses','Expenses','wallet'], ['rebates','Rebates','pct'] ] },
   { title:'Growing', items:[ ['cropregister','Crop list','list'], ['germination','Germination','sprout'], ['transplant','Transplant','move'], ['spray','Spray','drop'], ['chemicals','Chemicals','lock'], ['equipment','Equipment','wrench'], ['nutrientlog','Nutrients','flask'], ['ipmlog','Pest control (IPM)','bug'], ['harvestlog','Harvest','basket'], ['sops','SOPs','book'] ] },
-  { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['visitor-register','Visitor register','badge'] ] },
+  { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['people','People and safety','badge'] ] },
   { title:'Admin', items:[ ['users-manage','Users','users'], ['settings','Settings','gear'], ['my-profile','My profile','person'] ] }
 ];
 
@@ -14434,6 +14427,7 @@ function fwSearch(q) {
     if ((p.name || '').toLowerCase().indexOf(q) > -1) res.push({ kind:'Product', label:p.name, go:"fwCloseSearch();showPage('products')" });
   });
   if (canSeePage('chemicals')) chemicals.forEach(function(x){ if ((x.name + ' ' + (x.active || '')).toLowerCase().indexOf(q) > -1) res.push({ kind:'Chemical', label:x.name, go:"fwCloseSearch();ceProductView('" + fwJs(x.id) + "')" }); });
+  if (ppSeesStaff()) [['Person', staff, 'ppStaffView'], ['Contractor', contractors, 'ppFirmView']].forEach(function(g){ g[1].forEach(function(x){ if (String(x.name).toLowerCase().indexOf(q) > -1) res.push({ kind:g[0], label:x.name, go:'fwCloseSearch();' + g[2] + "('" + fwJs(x.id) + "')" }); }); });
   if (canSeePage('germination') && typeof germBatches !== 'undefined') germBatches.forEach(function(b){
     if (String(b.batchNumber || '').toLowerCase().indexOf(q) > -1) res.push({ kind:'Batch', label:b.batchNumber, go:"fwCloseSearch();showPage('germination')" });
   });
@@ -14519,7 +14513,7 @@ function renderDashboard() {
     att.push({ ic:'truck', cls:'fw-info', t:c.slips.length + ' packing slip' + (c.slips.length === 1 ? '' : 's') + ' waiting for a signature', s:getBuyerName(s0.buyerId) + (s0.number ? ', ' + s0.number : '') + (c.slips.length > 1 ? ' and ' + (c.slips.length - 1) + ' more' : ''), a:'Open slips', go:"showPage('packingslips')" });
   }
   if (ops) fwHarvestHolds(today).forEach(function(hh){ att.push(hh); });
-  ceAttention(today).forEach(function(x){ att.push(x); });
+  ceAttention(today).concat(ppAttention(today)).forEach(function(x){ att.push(x); });
   if (canSeePage('sops') && c.sops.length) {
     att.push({ ic:'book', cls:'fw-none', t:c.sops.length + ' SOP review' + (c.sops.length === 1 ? ' is' : 's are') + ' overdue', s:(c.sops[0].title || c.sops[0].name || 'SOP') + (c.sops.length > 1 ? ' and ' + (c.sops.length - 1) + ' more' : ''), a:'Review', go:"showPage('sops')" });
   }
@@ -14739,7 +14733,7 @@ function fwRenderActivity(fin, ops) {
 // ===== DEMO DATA =====
 // Loads a made-up farm (buyers, crops, invoices, growing records, sprays, SOPs and more) so every page has something to show.
 // Every record is tagged demo:true, and "Remove demo data" deletes only records with that tag. Admins only.
-var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','history'];
+var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','history'];
 
 function fwDemoDay(offset) { var d = new Date(); d.setDate(d.getDate() + offset); return fwLocalDate(d); }
 // A simple drawn line used as the demo signature (an SVG picture, no real person's signature).
@@ -14827,9 +14821,9 @@ function fwDemoBuild() {
     { cropId:P.butter.id, slabs:4, holesPerSlab:100, totalSown:400, expectedTransplant:D(18), status:'germinating' }] }, g3);
   add('transplantLogs', { batchId:g1, batchNumber:g1n, cropId:P.butter.id, cropName:P.butter.name, dateSown:D(-60), dateTransplanted:D(-38), bays:['Bay 1'], bay:'Bay 1', beds:'1-4', qtyTransplanted:372, qtySown:400, successRate:93, notes:'' });
   add('transplantLogs', { batchId:g1, batchNumber:g1n, cropId:P.spinach.id, cropName:P.spinach.name, dateSown:D(-60), dateTransplanted:D(-41), bays:['Bay 2'], bay:'Bay 2', beds:'1-2', qtyTransplanted:176, qtySown:200, successRate:88, notes:'Some damping off on one slab.' });
-  add('harvest', { date:D(-9), crop:P.butter.name, batchRef:g1n, buyerId:B.glg, crates:12, unitsPerCrate:12, units:144, plantsConsumed:150, plantsPerUnit:1, grade:'A', harvestedBy:'Jane Smith', invoiceId:i4.id, notes:'6 plants culled for tip burn.' });
-  add('harvest', { date:D(-2), crop:P.butter.name, batchRef:g1n, buyerId:B.hsm, crates:6, unitsPerCrate:12, units:72, plantsConsumed:72, plantsPerUnit:1, grade:'A', harvestedBy:'Jane Smith', invoiceId:i5.id, notes:'' });
-  add('harvest', { date:D(-2), crop:P.spinach.name, batchRef:g1n, buyerId:'', crates:2, unitsPerCrate:10, units:20, plantsConsumed:40, plantsPerUnit:2, grade:'B', harvestedBy:'Sam Lee', invoiceId:'', notes:'B grade, sold at the gate.' });
+  add('harvest', { date:D(-9), crop:P.butter.name, batchRef:g1n, buyerId:B.glg, crates:12, unitsPerCrate:12, units:144, plantsConsumed:150, plantsPerUnit:1, grade:'A', harvestedBy:'Jane Smith', harvestedByName:'Jane Smith', invoiceId:i4.id, notes:'6 plants culled for tip burn.' });
+  add('harvest', { date:D(-2), crop:P.butter.name, batchRef:g1n, buyerId:B.hsm, crates:6, unitsPerCrate:12, units:72, plantsConsumed:72, plantsPerUnit:1, grade:'A', harvestedBy:'Jane Smith', harvestedByName:'Jane Smith', invoiceId:i5.id, notes:'' });
+  add('harvest', { date:D(-2), crop:P.spinach.name, batchRef:g1n, buyerId:'', crates:2, unitsPerCrate:10, units:20, plantsConsumed:40, plantsPerUnit:2, grade:'B', harvestedBy:'Sam Lee', harvestedByName:'Sam Lee', invoiceId:'', notes:'B grade, sold at the gate.' });
 
   // Chemicals, stock, store checks, disposal and equipment
   var C = {}, who = 'Jane Smith';
@@ -14925,6 +14919,23 @@ function fwDemoBuild() {
    ['Calibrate the sprayer', 'spray', 'monthly', [], 1, '', 'normal'], ['Book the audit pre-check', 'admin', 'once', [], null, D(7), 'normal']]
   .forEach(function (t) { add('tasks', { name:t[0], message:'', category:t[1], frequency:t[2], days:t[3], monthlyDay:t[4], onceDate:t[5], notes:'Demo task.', priority:t[6], assigneeId:'', dueDate:t[5], cropLink:'', cropRef:'', status:'pending', emailAlert:false, emailTo:'', reminderTime:'', emailMessage:'' }); });
 
+  // People and safety
+  var W = {}, O = { spray:newId('contractors') };
+  add('contractors', { name:'Example Spraying Ltd', work:'Boom spraying', contact:'Morgan Bell', phone:'555 0140', email:'office@example.com', notes:'', archived:false }, O.spray);
+  [['jane', 'Jane Smith', 'permanent', 'Farm manager', -900], ['sam', 'Sam Lee', 'permanent', 'Spray operator and grower', -640], ['alex', 'Alex Brown', 'seasonal', 'Picker', -40], ['chris', 'Chris Patel', 'contractor', 'Sprayer driver', -200]].forEach(function (p) {
+    W[p[0]] = newId('staff'); add('staff', { name:p[1], kind:p[2], job:p[3], starts:D(p[4]), ends:'', contractorId:p[2] === 'contractor' ? O.spray : '', contractorName:p[2] === 'contractor' ? 'Example Spraying Ltd' : '', loginUid:'', archived:false }, W[p[0]]);
+  });
+  add('staffPrivate', { phone:'555 0151', email:'sam@example.com', emergencyName:'Kim Lee (partner)', emergencyPhone:'555 0152', notes:'' }, W.sam);
+  add('staffPrivate', { phone:'555 0161', email:'', emergencyName:'Robin Brown (parent)', emergencyPhone:'555 0162', notes:'' }, W.alex);
+  [['staff', W.sam, 'spray', 'DEMO-CERT-1', -700, 395], ['staff', W.sam, 'firstaid', 'FA-220', -350, 15], ['staff', W.jane, 'spray', 'DEMO-CERT-2', -300, 795], ['staff', W.jane, 'firstaid', 'FA-221', -200, 530], ['staff', W.alex, 'induction', '', -40, 0], ['staff', W.chris, 'spray', 'DEMO-CERT-9', -500, 595],
+   ['contractors', O.spray, 'insurance', 'POL-7781', -300, 65], ['contractors', O.spray, 'calibration', 'CAL-310', -372, -7]].forEach(function (c) {
+    add('certificates', stamp({ ownerType:c[0], ownerId:c[1], kind:c[2], title:'', number:c[3], issuer:'Example Training Co', issued:D(c[4]), expires:c[5] ? D(c[5]) : '', archived:false })); });
+  add('incidents', stamp({ kind:'injury', date:D(-48), time:'09:20', place:'Packhouse', what:'Cut a finger on a harvest knife while clearing the bench.', who:'Alex Brown', injury:'Small cut, left hand', treatment:'First aid on the farm', immediate:'Cleaned and covered. Knife put away.', regulator:'no', action:'Buy cut-resistant gloves and a knife rack.', actionOwner:'Jane Smith', actionDue:D(-34), closedAt:ts, closedBy:who, closedByUid:ceUid(), closedNote:'Gloves handed out and rack fitted.' }));
+  add('incidents', stamp({ kind:'nearmiss', date:D(-3), time:'14:05', place:'Yard', what:'Delivery van reversed close to a picker who was behind it.', who:'', injury:'', treatment:'', immediate:'Driver and picker spoke to each other.', regulator:'no', action:'Paint a walkway and ask drivers to wait for a guide.', actionOwner:'Sam Lee', actionDue:D(11) }));
+  [['Vehicles reversing in the yard', 'Yard', 'high', 'Drivers wait for a guide. Walk on the marked path. Wear a bright vest.', 11], ['Mixing chemicals', 'Chemical store', 'medium', 'Trained people only. Gloves, goggles and apron on. Eye wash is by the door.', 150], ['Wet packhouse floor', 'Packhouse', 'low', 'Non-slip boots. Squeegee after every wash down.', 210]].forEach(function (z) {
+    add('hazards', { name:z[0], place:z[1], harm:'Anyone working nearby', level:z[2], controls:z[3], owner:'Jane Smith', reviewedDate:D(z[4] - 365), reviewDate:D(z[4]), archived:false }); });
+  add('firstAidChecks', stamp({ kit:'Main first aid kit', date:D(-30), items:PP_KIT_ITEMS.map(function (t) { return { text:t, ok:true, note:'' }; }), problems:0 }));
+
   // Visitors
   var v1 = new Date(); v1.setDate(v1.getDate() - 7); v1.setHours(10, 5, 0, 0);
   var v1o = new Date(v1.getTime() + 95 * 60000);
@@ -14954,7 +14965,7 @@ function fwDemoStatus() {
 async function fwLoadDemoData() {
   if (!spIsAdmin()) { toast('Only an admin can load demo data.', true); return; }
   if (settings.demoLoadedAt) { toast('Demo data is already loaded.'); return; }
-  if (!confirm('Add a made-up farm to every section (buyers, crops, invoices, growing records, spray recipes and logs, chemicals, equipment, SOPs, tasks and visitors)?\n\nYour own records are not changed. Everything added is marked as demo, and "Remove demo data" deletes only those records.')) return;
+  if (!confirm('Add a made-up farm to every section (buyers, crops, invoices, growing records, spray recipes and logs, chemicals, equipment, staff, safety, SOPs, tasks and visitors)?\n\nYour own records are not changed. Everything added is marked as demo, and "Remove demo data" deletes only those records.')) return;
   var btn = document.getElementById('demo-load-btn'); if (btn) { btn.disabled = true; btn.textContent = 'Adding...'; }
   try {
     var ops = fwDemoBuild();
@@ -15333,6 +15344,10 @@ function fwOpenRow(kind, id) {
   else if (kind === 'equipment') eqView(id);
   else if (kind === 'storecheck') ceStoreCheckView(id);
   else if (kind === 'spray') openSprayView(id);
+  else if (kind === 'person') ppStaffView(id);
+  else if (kind === 'firm') ppFirmView(id);
+  else if (kind === 'incident') ppReportView(id);
+  else if (kind === 'hazard') ppHazardView(id);
 }
 document.addEventListener('click', function(e){
   var tr = e.target.closest && e.target.closest('tr.fw-click-row');
@@ -15595,7 +15610,7 @@ async function saveHarvestEntry() {
     plantsConsumed:parseInt(document.getElementById('harvest-plants').value) || 0,
     plantsPerUnit:parseInt(document.getElementById('harvest-plants-per-unit').value) || 1,
     grade:document.getElementById('harvest-grade').value || 'A',
-    harvestedBy:document.getElementById('harvest-harvested-by').value || '',
+    harvestedBy:document.getElementById('harvest-harvested-by').value || '', harvestedByName:ppHarvesterName(),
     invoiceId:document.getElementById('harvest-invoice').value || '',
     notes:(document.getElementById('harvest-notes').value || '').trim(),
     updatedAt:firebase.firestore.FieldValue.serverTimestamp()
@@ -15899,7 +15914,7 @@ function fwRenderSignoff(sop) {
   var el = document.getElementById('sop-signoff'); if (!el) return;
   var sg = fwSopSigners(sop), cur = sg.filter(function(x){ return x.current; }).length;
   el.innerHTML = '<h3>Staff sign-off</h3><p class="fw-signoff-sub">' + (sg.length ? cur + ' signed this version' + (sg.length - cur ? ', ' + (sg.length - cur) + ' need to sign again because the SOP changed' : '') + '.' : 'No one has signed this SOP yet.') + '</p>'
-    + '<div class="fw-sign-form"><div class="form-group" style="margin:0"><label for="sop-sign-name">Staff member\'s full name</label><input type="text" id="sop-sign-name" autocomplete="name" value="' + fwEsc(fwMyName()) + '"></div>'
+    + '<div class="fw-sign-form"><div class="form-group" style="margin:0"><label for="sop-sign-name">Staff member\'s full name</label><input type="text" id="sop-sign-name" list="pp-people" autocomplete="off" value="' + fwEsc(fwMyName()) + '"></div>'
     + '<button type="button" class="btn btn-primary" id="sop-sign-btn" onclick="fwSignSop(\'' + fwJs(sop.id) + '\')">Sign SOP</button>'
     + '<label class="fw-sign-ok"><input type="checkbox" id="sop-sign-ok">I have read and understood this SOP (version ' + fwEsc(sop.version || fwSopRev(sop)) + ') and will follow it.</label>'
     + '<div class="fw-sign-note">The date and time are stamped from the server clock when you sign. Signatures cannot be edited or deleted.</div></div>'
@@ -15955,12 +15970,13 @@ async function saveSOP() {
 }
 function fwTrainingMatrix() {
   var people = {}, list = sops.slice();
+  staff.forEach(function(p){ if (!p.archived) people[fwStaffKey(p.name)] = { name:p.name, by:{} }; }); // people who have signed nothing yet show too
   list.forEach(function(s){ fwSopSigners(s).forEach(function(x){ var k = fwStaffKey(x.staffName); (people[k] = people[k] || { name:x.staffName, by:{} }).by[s.id] = x; }); });
   return { sops:list, people:Object.keys(people).sort().map(function(k){ return people[k]; }) };
 }
 function fwOpenTraining() {
   var m = fwTrainingMatrix(), el = document.getElementById('training-body');
-  if (!m.people.length) el.innerHTML = '<div class="fw-empty">No one has signed an SOP yet. Open an SOP and use "Sign SOP" at the bottom.</div>';
+  if (!m.sops.length || !m.people.length) el.innerHTML = '<div class="fw-empty">No one has signed an SOP yet. Open an SOP and use "Sign SOP" at the bottom.</div>';
   else el.innerHTML = '<table class="fw-train"><thead><tr><th>Staff member</th>' + m.sops.map(function(s){ return '<th title="' + fwEsc(s.title) + '">' + fwEsc(String(s.title || '').slice(0, 22)) + '</th>'; }).join('') + '</tr></thead><tbody>'
     + m.people.map(function(p){
       return '<tr><td><strong>' + fwEsc(p.name) + '</strong></td>' + m.sops.map(function(s){
@@ -16100,8 +16116,9 @@ function ceCheckDays() { return settings.storeCheckDays > 0 ? Number(settings.st
 function ceCheckDue() { return storeChecks.length ? fwAddDays(storeChecks[0].date, ceCheckDays()) : ''; }
 
 // ---------- one form window for every small form
-// fields: { k, label, type, v, opts:[[value,label]], wide, hint, ph, req, min }
-function ceForm(cfg) { _ceForm = cfg; ceFormDraw(); openModal('ce-form-modal'); }
+// fields: { k, label, type, v, opts:[[value,label]], list:[suggestions], wide, hint, ph, req }. after() runs once saved.
+function ceForm(cfg) { _ceForm = cfg; ceFormDraw(); openModal('ce-form-modal'); ceTop('ce-form-modal'); }
+function ceTop(id) { document.querySelector('#' + id + ' .modal').scrollTop = 0; } // the last form may have been left scrolled down
 function ceFormDraw() {
   var f = _ceForm;
   document.getElementById('ce-form-title').textContent = f.title;
@@ -16117,7 +16134,7 @@ function ceFormDraw() {
     if (x.type === 'select') box = '<select id="' + fwEsc(id) + '"' + (x.redraw ? ' onchange="ceFormRedraw()"' : '') + (x.off ? ' disabled' : '') + '>' + x.opts.map(function(o){ return '<option value="' + fwEsc(o[0]) + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + fwEsc(o[1]) + '</option>'; }).join('') + '</select>';
     else if (x.type === 'textarea') box = '<textarea id="' + fwEsc(id) + '" rows="' + (x.rows > 0 ? Number(x.rows) : 2) + '" maxlength="4000" placeholder="' + fwEsc(x.ph || '') + '">' + fwEsc(val) + '</textarea>';
     else if (x.type === 'file') box = '<input type="file" id="' + fwEsc(id) + '" accept="application/pdf,image/jpeg,image/png">';
-    else box = '<input type="' + fwEsc(x.type || 'text') + '" id="' + fwEsc(id) + '" value="' + fwEsc(val) + '" placeholder="' + fwEsc(x.ph || '') + '"' + (x.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ' maxlength="500"') + '>';
+    else box = '<input type="' + fwEsc(x.type || 'text') + '" id="' + fwEsc(id) + '" value="' + fwEsc(val) + '" placeholder="' + fwEsc(x.ph || '') + '"' + (x.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ' maxlength="500"') + (x.list ? ' list="' + fwEsc(id) + '-l" autocomplete="off"' : '') + '>' + (x.list ? '<datalist id="' + fwEsc(id) + '-l">' + x.list.map(function(o){ return '<option value="' + fwEsc(o) + '"></option>'; }).join('') + '</datalist>' : '');
     return '<div class="form-group' + (x.wide ? ' ce-wide' : '') + '"><label for="' + fwEsc(id) + '">' + fwEsc(x.label) + (x.req ? ' <span style="color:var(--fw-bad)" aria-hidden="true">*</span>' : '') + '</label>' + box + (x.hint ? '<div class="fw-hint">' + fwEsc(x.hint) + '</div>' : '') + '</div>';
   }).join('') + '</div>';
 }
@@ -16144,25 +16161,25 @@ async function ceFormSave() {
     var r = await f.onSave(v);
     closeModal('ce-form-modal');
     await loadOpsData(); ceRefresh();
-    ceSaid(r, f.done || 'Saved');
+    ceSaid(r, f.done || 'Saved'); if (f.after) f.after();
   } catch (e) { err.textContent = fwDenied(e) ? 'Not saved. You do not have permission for that, or the record is locked.' : (e && e.message) || 'Not saved.'; err.hidden = false; }
   finally { btn.disabled = false; btn.textContent = f.save || 'Save'; }
 }
 function ceRefresh() {
-  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
+  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
   renderSidebar();
 }
 
 // ---------- files: labels, safety sheets, invoices, certificates
-async function ceFile(file, linkId, kind) {
+async function ceFile(file, linkId, kind, area) {
   var f = await fwReadFile(file);
-  return ceStamp({ area:'chem', linkId:linkId, kind:kind, fileName:String(file.name || '').slice(0, 200), mimeType:f.kind, fileData:f.data, date:fwLocalToday() });
+  return ceStamp({ area:area || 'chem', linkId:linkId, kind:kind, fileName:String(file.name || '').slice(0, 200), mimeType:f.kind, fileData:f.data, date:fwLocalToday() });
 }
 var _ceFiles = [];
-async function ceShowFiles(ids) {
+async function ceShowFiles(ids, area) {
   var el = document.getElementById('ce-files'); if (!el) return;
   try {
-    var got = await Promise.all(ids.slice(0, 30).map(function(id){ return db.collection('farmFiles').where('area', '==', 'chem').where('linkId', '==', id).get(); }));
+    var got = await Promise.all(ids.slice(0, 30).map(function(id){ return db.collection('farmFiles').where('area', '==', area || 'chem').where('linkId', '==', id).get(); }));
     _ceFiles = []; got.forEach(function(s){ s.docs.forEach(function(d){ _ceFiles.push(d.data()); }); });
     if (!document.getElementById('ce-files')) return;
     el.innerHTML = _ceFiles.length ? _ceFiles.map(function(f, i){ return '<div class="fw-row" style="padding:8px 0;"><div class="fw-row-text"><span>' + fwEsc(f.kind) + '</span><span class="fw-muted">' + fwEsc(f.fileName) + ', added by ' + fwEsc(f.by) + '</span></div><button type="button" class="btn btn-ghost btn-sm" onclick="fwOpenFile(_ceFiles[' + i + '])">Open</button></div>'; }).join('') : '<p class="sp-muted">No files added.</p>';
@@ -16254,23 +16271,25 @@ function ceProductForm(id) {
   } });
 }
 // Files go in their own save: one database save holds at most about one large file.
-async function ceSaveListing(col, id, newId, data, files) {
+async function ceSaveListing(col, id, newId, data, files, more) {
   var b;
   if (id) { var k = await ceKeptBatch(col, id, 'changed', ''); b = k.batch; data.historyId = k.historyId; b.update(k.ref, data); }
   else { data.createdAt = ceNow(); data.archived = false; b = db.batch(); b.set(db.collection(col).doc(newId), data); }
+  if (more) more(b);
   return ceWithFiles(await ceCommit(b), files);
 }
 async function ceWithFiles(r, files) {
   for (var i = 0; i < files.length; i++) { var fb = db.batch(); fb.set(db.collection('farmFiles').doc(), files[i]); if (await ceCommit(fb) === 'later') r = 'later'; }
   return r;
 }
+function ceListOf(col) { return { chemicals:chemicals, equipment:equipment, staff:staff, contractors:contractors, hazards:hazards }[col] || []; }
 async function ceArchive(col, id) {
-  var list = col === 'chemicals' ? chemicals : equipment, x = list.find(function(c){ return c.id === id; }); if (!x) return;
+  var x = ceListOf(col).find(function(c){ return c.id === id; }); if (!x) return;
   if (!x.archived && col === 'chemicals' && ceStock(id).total > 0 && !confirm(x.name + ' still has stock. Archive it anyway?')) return;
   try {
     var k = await ceKeptBatch(col, id, x.archived ? 'brought back' : 'archived', '');
     k.batch.update(k.ref, { archived:!x.archived, historyId:k.historyId });
-    var r = await ceCommit(k.batch); await ceLoad(); ceRefresh(); ceSaid(r, x.name + (x.archived ? ' is back on the list' : ' archived'));
+    var r = await ceCommit(k.batch); await Promise.all([ceLoad(), ppLoad()]); ceRefresh(); ceSaid(r, x.name + (x.archived ? ' is back on the list' : ' archived'));
   } catch (e) { toast('Not saved: ' + e.message, true); }
 }
 function ceChemOptions() { return chemicals.filter(function(c){ return c.archived !== true; }).map(function(c){ return [c.id, c.name]; }); }
@@ -16314,15 +16333,19 @@ function ceCountForm(id) {
 }
 function ceStoreCheckForm() {
   ceForm({ title:'Check the store', save:'Save check', done:'Store check saved', fields:[ { k:'items', type:'checks', items:ceCheckItems() } ], onSave:function(v){
-    var miss = v.items.filter(function(i){ return i.ok === null; }).length, bare = v.items.find(function(i){ return i.ok === false && !i.note; });
-    if (miss) throw new Error(miss + ' item' + (miss === 1 ? ' has' : 's have') + ' no answer yet.'); if (bare) throw new Error('Say what is wrong with: ' + bare.text + '.');
-    var b = db.batch(); b.set(db.collection('storeChecks').doc(), ceStamp({ date:fwLocalToday(), items:v.items, problems:v.items.filter(function(i){ return !i.ok; }).length })); return ceCommit(b);
+    var bad = ceCheckProblems(v.items), b = db.batch(); b.set(db.collection('storeChecks').doc(), ceStamp({ date:fwLocalToday(), items:v.items, problems:bad })); return ceCommit(b);
   } });
 }
-function ceFixedForm(id) {
+// Every question answered, every problem explained. Gives the number of problems.
+function ceCheckProblems(items) {
+  var miss = items.filter(function(i){ return i.ok === null; }).length, bare = items.find(function(i){ return i.ok === false && !i.note; });
+  if (miss) throw new Error(miss + ' item' + (miss === 1 ? ' has' : 's have') + ' no answer yet.'); if (bare) throw new Error('Say what is wrong with: ' + bare.text + '.');
+  return items.filter(function(i){ return !i.ok; }).length;
+}
+function ceFixedForm(id, col) {
   ceForm({ title:'Mark as fixed', done:'Marked as fixed', fields:[{ k:'note', label:'What was done?', wide:1, req:1 }], onSave:function(v){
     if (v.note.length < 3) throw new Error('Say what was done.');
-    var b = db.batch(); b.update(db.collection('storeChecks').doc(id), { fixedAt:ceNow(), fixedBy:spWho(), fixedByUid:ceUid(), fixedNote:v.note }); return ceCommit(b);
+    var b = db.batch(); b.update(db.collection(col || 'storeChecks').doc(id), { fixedAt:ceNow(), fixedBy:spWho(), fixedByUid:ceUid(), fixedNote:v.note }); return ceCommit(b);
   } });
 }
 function ceChecklistForm() {
@@ -16362,7 +16385,7 @@ function ceView(title, html, foot) {
   document.getElementById('ce-view-title').textContent = title;
   document.getElementById('ce-view-body').innerHTML = html; // built with fwEsc by the callers below
   document.getElementById('ce-view-foot').innerHTML = '<button type="button" class="btn btn-ghost" onclick="closeModal(\'ce-view-modal\')">Close</button>' + (foot || '');
-  openModal('ce-view-modal');
+  openModal('ce-view-modal'); ceTop('ce-view-modal');
 }
 function ceProductView(id) {
   var c = ceChem(id); if (!c) return;
@@ -16413,7 +16436,7 @@ function eqWorkForm(id) {
     var t = v.type || 'clean';
     return [ { k:'type', label:'What was done?', type:'select', opts:Object.keys(EQ_WORK).map(function(x){ return [x, EQ_WORK[x]]; }), v:t, redraw:1 }, { k:'date', label:'Date', type:'date', v:v.date || fwLocalToday(), req:1 } ]
       .concat(t === 'fault' ? [] : [{ k:'result', label:'Is it fit to use now?', type:'select', opts:[['pass', 'Yes'], ['fail', 'No']], v:v.result }])
-      .concat([{ k:'doneBy', label:t === 'fault' ? 'Found by' : 'Done by', v:v.doneBy || spWho() }, { k:'details', label:t === 'calibrate' ? 'Readings, before and after' : 'Details', type:'textarea', v:v.details, wide:1, req:t !== 'clean', ph:t === 'calibrate' ? 'e.g. 1.18 L per minute per nozzle, all within 5%' : t === 'fault' ? 'What is wrong. It shows as out of use until a repair is recorded.' : '' }, { k:'file', label:'Certificate or photo', type:'file', wide:1 }]);
+      .concat([{ k:'doneBy', label:t === 'fault' ? 'Found by' : 'Done by', v:v.doneBy || spWho(), list:ppNames() }, { k:'details', label:t === 'calibrate' ? 'Readings, before and after' : 'Details', type:'textarea', v:v.details, wide:1, req:t !== 'clean', ph:t === 'calibrate' ? 'e.g. 1.18 L per minute per nozzle, all within 5%' : t === 'fault' ? 'What is wrong. It shows as out of use until a repair is recorded.' : '' }, { k:'file', label:'Certificate or photo', type:'file', wide:1 }]);
   };
   ceForm({ title:'Record work: ' + q.name, done:'Work recorded', build:build, fields:build({}), onSave:async function(v){
     ceNotFuture(v.date);
@@ -16437,19 +16460,23 @@ function eqCsv() {
 
 // ---------- change history, in words
 var CE_WORDS = { date:'Date', time:'Start time', finishTime:'Finish time', product:'Product or mix', rate:'Rate', volume:'Volume applied (L)', mixed:'New mix made (L)', bays:'Area treated', areaTreated:'Area sprayed', crop:'Crop', target:'Target', phi:'Days until harvest', safeHarvestDate:'Safe harvest date', reentryHours:'Hours until re-entry', weather:'Weather', windSpeed:'Wind speed', windDir:'Wind from', operator:'Sprayed by', applicatorCert:'Certificate no.', contractor:'Contractor', stockFrom:'Products came from', equipmentName:'Sprayer', notes:'Notes', used:'Products used',
-  name:'Name', active:'Active ingredient', approvalNo:'Registration number', form:'Form', crops:'Allowed crops', supplier:'Supplier', minStock:'Low stock level', archived:'Archived', kind:'Type', serial:'Serial number', location:'Kept in', calibrateDays:'Calibrate every (days)', serviceDays:'Service every (days)', startDate:'In use since' };
+  name:'Name', active:'Active ingredient', approvalNo:'Registration number', form:'Form', crops:'Allowed crops', supplier:'Supplier', minStock:'Low stock level', archived:'Archived', kind:'Type', serial:'Serial number', location:'Kept in', calibrateDays:'Calibrate every (days)', serviceDays:'Service every (days)', startDate:'In use since',
+  job:'Job', contractorName:'Works for', starts:'Started on', ends:'Left on', work:'Work', contact:'Contact', phone:'Phone', email:'Email', title:'Name on it', number:'Number', issuer:'Issued by', issued:'Start date', expires:'Expiry date',
+  place:'Where', what:'What happened', who:'Who was hurt', injury:'Injury', treatment:'Treatment', immediate:'Done straight away', regulator:'Regulator told', action:'Follow-up', actionOwner:'Person in charge', actionDue:'Due date', harm:'Who could be hurt', level:'Risk', controls:'How we stay safe', owner:'Person in charge', reviewedDate:'Reviewed on', reviewDate:'Review due' };
 function ceWord(k, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return 'empty';
   if (k === 'used') return v.map(function(u){ return u.name + ' ' + ceAmount(Number(u.qty) || 0, u.unit) + (u.batch ? ' (batch ' + u.batch + ')' : ''); }).join('; ');
   if (k === 'bays') return v.map(fwAreaLabel).join(', ');
-  if (/date$/i.test(k)) return formatDate(String(v));
+  if (/date$|^(starts|ends|issued|expires|actionDue)$/i.test(k)) return formatDate(String(v));
+  if (k === 'kind') return PP_STAFF[v] || PP_REPORTS[v] || String(v);
+  if (k === 'regulator') return PP_TOLD[v] || String(v);
   return v === true ? 'yes' : v === false ? 'no' : String(v);
 }
 function ceDiff(a, b) { return Object.keys(CE_WORDS).filter(function(k){ return ceWord(k, a[k]) !== ceWord(k, b[k]); }).map(function(k){ return CE_WORDS[k] + ': ' + ceWord(k, a[k]) + ' changed to ' + ceWord(k, b[k]); }); }
 async function ceShowHistory(col, rec) {
   var el = document.getElementById('ce-hist'); if (!el) return;
   try {
-    var snap = await db.collection('history').where('recId', '==', rec.id).get();
+    var snap = await db.collection('history').where('recId', '==', rec.id).where('col', '==', col).get();
     var h = snap.docs.map(function(d){ return d.data(); }).filter(function(x){ return x.col === col; }).sort(function(a, b){ return ceMs(a.atServer) - ceMs(b.atServer); });
     el.innerHTML = h.length ? h.map(function(x, i){
       var d = ceDiff(x.before, h[i + 1] ? h[i + 1].before : rec);
@@ -16520,11 +16547,15 @@ function ceSprayWarn() {
   var q = equipment.find(function(x){ return x.id === document.getElementById('spray-equipment').value; }), s = q && eqState(q);
   if (s && s.stop) w.push(q.name + ' ' + s.stop + '.');
   var phi = ceMaxPhi(); if ((parseInt(document.getElementById('spray-phi').value) || 0) < phi.days) w.push(phi.name + ' needs ' + phi.days + ' days before harvest.');
+  ceSprayPeople().forEach(function(x){ w.push(x.t); });
   el.hidden = !w.length; el.innerHTML = w.map(function(t){ return '<div>' + fwEsc(t) + '</div>'; }).join('');
 }
+function ceSprayPeople() { var g = function(k){ return document.getElementById(k).value; }; return ppSprayWarn(g('spray-operator'), g('spray-contractor'), g('spray-date') || fwLocalToday(), !!g('spray-equipment')); }
 function ceOperatorChanged() {
+  if (ppOperatorChanged()) { ceSprayWarn(); return; }
   var k = ceKey(document.getElementById('spray-operator').value), c = document.getElementById('spray-cert'), last = sprayLogs.find(function(s){ return s.applicatorCert && ceKey(s.operator) === k; });
   if (k && last && !c.value) { c.value = last.applicatorCert; var co = document.getElementById('spray-contractor'); if (last.contractor && !co.value) co.value = last.contractor; }
+  ceSprayWarn();
 }
 function ceReentryUntil(date, start, finish, hours) {
   var t = finish || start; if (!date || !t || !(hours > 0)) return '';
@@ -16546,9 +16577,10 @@ function ceSprayMissing(s) {
 }
 function openSprayView(id) {
   var s = sprayLogs.find(function(x){ return x.id === id; }); if (!s) return;
+  var papers = ppSprayWarn(s.operator, s.contractor, s.date, !!s.equipmentId).map(function(x){ return x.t; });
   var ok = !!s.approvedAtServer, miss = ceSprayMissing(s), can = hasPermission('spray_approve');
   var html = (ok ? '<div class="ce-lock fw-ok"><div><strong>Approved by ' + fwEsc(s.approvedBy) + ' on ' + fwEsc(s.approvedAt) + '</strong><div>This record is locked. A correction needs a reason and keeps the old version.</div></div></div>'
-      : '<div class="ce-lock ' + (miss.length ? 'fw-warn' : 'fw-info') + '"><div><strong>Not approved yet</strong>' + (miss.length ? '<div>Still missing: ' + fwEsc(miss.join(', ')) + '.</div>' : '<div>Everything an auditor usually asks for is filled in.</div>') + '</div></div>')
+      : '<div class="ce-lock ' + (miss.length || papers.length ? 'fw-warn' : 'fw-info') + '"><div><strong>Not approved yet</strong>' + (miss.length ? '<div>Still missing: ' + fwEsc(miss.join(', ')) + '.</div>' : '<div>Everything an auditor usually asks for is filled in.</div>') + papers.map(function(t){ return '<div>' + fwEsc(t) + '</div>'; }).join('') + '</div></div>')
     + ceFacts([['Date', formatDate(s.date)], ['Time', [s.time, s.finishTime].filter(Boolean).join(' to ')], ['Crop', s.crop], ['Area treated', (s.bays || []).map(fwAreaLabel).join(', ')], ['Area sprayed', s.areaTreated ? s.areaTreated + ' ' + fwAreaUnitShort(s.areaUnit) : ''], ['Target', s.target],
       ['Rate', s.rate], ['Volume applied', s.volume ? s.volume + ' L' : ''], ['New mix made', s.mixed ? s.mixed + ' L' : ''], ['Weather', s.weather], ['Wind', [s.windSpeed != null ? s.windSpeed + ' ' + (s.windUnit || 'km/h') : '', s.windDir ? (/^(Calm|Indoors)$/.test(s.windDir) ? s.windDir : (s.windSpeed != null ? 'from ' : 'From ') + s.windDir) : ''].filter(Boolean).join(' ')],
       ['Sprayed by', s.operator], ['Certificate no.', s.applicatorCert], ['Contractor', s.contractor], ['Sprayer', s.equipmentName], ['Safe to harvest from', s.safeHarvestDate ? formatDate(s.safeHarvestDate) : (s.phi ? '' : 'No waiting period')], ['People can go back in', s.reentryUntil ? ceUntilText(s.reentryUntil) : ''], ['Recipe', s.recipeSnapshot ? s.recipeSnapshot.recipeName + ', version ' + s.recipeSnapshot.recipeVersion : ''], ['Notes', s.notes], ['Entered by', s.enteredBy]])
@@ -16562,7 +16594,8 @@ async function approveSpray(id) {
   var s = sprayLogs.find(function(x){ return x.id === id; }); if (!s) return;
   if (navigator.onLine === false) { toast('You are offline. Approving needs the server time, so connect and try again.', true); return; }
   var miss = ceSprayMissing(s);
-  if (!confirm((miss.length ? 'Still missing: ' + miss.join(', ') + '.\n\n' : '') + 'Approve this spray record? It will be locked. After this, corrections need a reason and every old version is kept.')) return;
+  var papers = ppSprayWarn(s.operator, s.contractor, s.date, !!s.equipmentId).map(function(x){ return x.t; });
+  if (!confirm((miss.length ? 'Still missing: ' + miss.join(', ') + '.\n\n' : '') + (papers.length ? papers.join('\n') + '\n\n' : '') + 'Approve this spray record? It will be locked. After this, corrections need a reason and every old version is kept.')) return;
   try {
     var now = await serverNow();
     await db.collection('sprayLogs').doc(id).update({ approvedByUid:ceUid(), approvedBy:spWho(), approvedAt:fmtInTz(now), approvedTz:farmTz(), approvedAtServer:ceNow() });
@@ -16632,6 +16665,411 @@ function ceAttention(today) {
   equipment.forEach(function(q){ if (q.archived) return; var s = eqState(q); if (s.cls === 'fw-bad') out.push(q.name); s.due.forEach(function(d){ if (fwDaysBetween(today, d.date) <= 14) late.push(q.name + ', ' + d.what.toLowerCase() + (d.date < today ? ' overdue' : ' by ' + fwShortDate(d.date))); }); });
   if (out.length) a.push({ ic:'gear', cls:'fw-bad', t:n(out.length, 'piece', 'pieces') + ' of equipment not fit to use', s:names(out), a:'Open', go:"showPage('equipment')" });
   if (late.length) a.push({ ic:'gear', cls:'fw-warn', t:'Equipment work due soon', s:names(late), a:'Open', go:"showPage('equipment')" });
+  return a;
+}
+</script>
+<script>
+// ===================================================================
+// FarmWise v5: People and safety. Staff (with or without a login), contractors, certificates,
+// safety reports, hazards, first aid checks. The visitor register is one of its tabs.
+// Phone numbers and emergency contacts sit in staffPrivate, which few people can read.
+// Uses the shared windows and helpers of the v4 script (ceForm, ceView, ceKeptBatch).
+// ===================================================================
+var staff = [], contractors = [], certificates = [], incidents = [], hazards = [], firstAidChecks = [];
+var _ppTab = '', _ppLeft = false;
+
+function ppSeesStaff() { return hasPermission('staff_view') || hasPermission('staff_edit'); }
+function ppSeesSafety() { return hasPermission('safety_view') || hasPermission('safety_edit'); }
+function ppSeesPapers() { return ppSeesStaff() || ['ops_spray', 'ops_edit', 'spray_approve'].some(hasPermission); }
+async function ppLoad() {
+  var read = async function(ok, query) { if (!ok) return []; try { return (await query()).docs.map(function(d){ return Object.assign({}, d.data(), { id:d.id }); }); } catch (e) { console.error('people and safety:', e); return []; } };
+  var all = function(n){ return function(){ return db.collection(n).get(); }; };
+  var got = await Promise.all([ read(true, all('staff')), read(ppSeesPapers(), all('contractors')), read(ppSeesPapers(), all('certificates')),
+    read(true, function(){ return ppSeesSafety() ? db.collection('incidents').get() : db.collection('incidents').where('byUid', '==', ceUid()).get(); }), read(true, all('hazards')), read(ppSeesSafety(), all('firstAidChecks')) ]);
+  var byName = function(a, b){ return String(a.name).localeCompare(String(b.name)); }, newest = function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')) || ceMs(b.atServer) - ceMs(a.atServer); };
+  staff = got[0].sort(byName); contractors = got[1].sort(byName); certificates = got[2]; incidents = got[3].sort(newest); firstAidChecks = got[5].sort(newest);
+  var risk = { high:0, medium:1, low:2 }; hazards = got[4].sort(function(a, b){ return risk[a.level] - risk[b.level] || byName(a, b); });
+  ppFillLists();
+}
+var _fw5LoadOps = loadOpsData;
+loadOpsData = async function() { await Promise.all([_fw5LoadOps(), ppLoad()]); };
+function ppFillLists() {
+  var fill = function(id, list){ var el = document.getElementById(id); if (el) el.innerHTML = list.map(function(n){ return '<option value="' + fwEsc(n) + '"></option>'; }).join(''); };
+  fill('pp-people', ppNames()); fill('pp-contractors', contractors.filter(function(c){ return !c.archived; }).map(function(c){ return c.name; }));
+}
+function ppNames() { return staff.filter(function(p){ return !p.archived; }).map(function(p){ return p.name; }); }
+function ppById(list, id) { return list.find(function(x){ return x.id === id; }) || null; }
+function ppByName(list, name) { var k = ceKey(name); return k ? list.find(function(x){ return !x.archived && ceKey(x.name) === k; }) || list.find(function(x){ return ceKey(x.name) === k; }) || null : null; }
+
+// ---------- certificates and papers
+var PP_STAFF = { permanent:'Permanent', seasonal:'Seasonal or casual', contractor:'Works for a contractor', family:'Family or volunteer' };
+var PP_PAPERS = {
+  staff:{ spray:'Spraying certificate', firstaid:'First aid', driving:'Vehicle or forklift licence', food:'Food safety and hygiene', safety:'Health and safety training', induction:'Site induction', other:'Other' },
+  contractors:{ insurance:'Insurance', calibration:'Sprayer calibration', spray:'Spraying licence', scheme:'Quality or audit scheme', safety:'Health and safety plan', agreement:'Signed agreement', other:'Other' }
+};
+function ppPaperName(c) { var n = (PP_PAPERS[c.ownerType] || {})[c.kind] || c.kind; return c.kind === 'other' && c.title ? c.title : n; }
+function ppCountry() { return String((settings && (settings.addressCountry || settings.weatherCountry)) || '').toUpperCase(); }
+function ppSprayHint() { return { NZ:'e.g. GROWSAFE certificate', AU:'e.g. ChemCert accreditation', GB:'e.g. PA1 and PA6', US:'e.g. certified applicator licence' }[ppCountry()] || 'Name of the course or licence'; }
+function ppLast(c) { return c.expires || '9999-12-31'; }
+// The newest paper of each kind. An older one that has been renewed no longer matters.
+function ppPapers(type, id) {
+  var by = {};
+  certificates.forEach(function(c){ if (c.ownerType !== type || c.ownerId !== id || c.archived) return; var k = c.kind + '|' + ceKey(c.title); if (!by[k] || ppLast(c) > ppLast(by[k])) by[k] = c; });
+  return Object.keys(by).map(function(k){ return by[k]; }).sort(function(a, b){ return ppLast(a).localeCompare(ppLast(b)); });
+}
+function ppPaperState(c, on) {
+  if (!c.expires) return { cls:'fw-ok', t:'No expiry' };
+  if (c.expires < on) return { cls:'fw-bad', t:'Expired', bad:true };
+  return fwDaysBetween(on, c.expires) <= 30 ? { cls:'fw-warn', t:'Expires soon', soon:true } : { cls:'fw-ok', t:'Valid' };
+}
+// Was this person or company covered on that day? Looks at every paper kept, so old records stay right after a renewal.
+function ppCover(type, id, kind, on) {
+  var all = certificates.filter(function(c){ return c.ownerType === type && c.ownerId === id && c.kind === kind && !c.archived; }).sort(function(a, b){ return ppLast(b).localeCompare(ppLast(a)); });
+  var ok = all.find(function(c){ return (!c.issued || c.issued <= on) && (!c.expires || c.expires >= on); });
+  return { ok:ok || null, none:!all.length, last:all[0] || null };
+}
+// Warnings for a spray: { t:text, stop:true } when a paper had run out on the day.
+function ppSprayWarn(name, company, date, ownSprayer) {
+  var w = [], p = ppByName(staff, name), co = ppByName(contractors, company), c;
+  if (!ppSeesPapers()) return w;
+  var old = function(owner, what, cover){ if (cover.none || cover.ok) return; w.push({ stop:true, t:cover.last.expires && cover.last.expires < date ? owner + ': ' + what + ' expired on ' + formatDate(cover.last.expires) + '.' : owner + ': ' + what + ' was not valid on this date.' }); };
+  if (p) { c = ppCover('staff', p.id, 'spray', date); if (c.none) w.push({ t:'No spraying certificate is recorded for ' + p.name + '.' }); else old(p.name, 'spraying certificate', c); }
+  else if (ceTrim(name) && staff.length) w.push({ t:ceTrim(name) + ' is not on the staff list, so the certificate cannot be checked.' });
+  if (co) {
+    old(co.name, 'insurance', ppCover('contractors', co.id, 'insurance', date)); old(co.name, 'spraying licence', ppCover('contractors', co.id, 'spray', date)); old(co.name, 'quality scheme', ppCover('contractors', co.id, 'scheme', date));
+    if (!ownSprayer) old(co.name, 'sprayer calibration', ppCover('contractors', co.id, 'calibration', date));
+  } else if (ceTrim(company) && contractors.length) w.push({ t:ceTrim(company) + ' is not on the contractor list.' });
+  return w;
+}
+// Choosing who sprayed fills in the certificate number and the company they work for.
+function ppOperatorChanged() {
+  var p = ppByName(staff, document.getElementById('spray-operator').value), cert = document.getElementById('spray-cert'), co = document.getElementById('spray-contractor');
+  if (!p) return false;
+  var on = document.getElementById('spray-date').value || fwLocalToday(), cover = ppCover('staff', p.id, 'spray', on), paper = cover.ok || cover.last, firm = ppById(contractors, p.contractorId);
+  var put = function(el, v){ if (!el.value || el.getAttribute('data-auto') === el.value) { el.value = v || ''; el.setAttribute('data-auto', v || ''); } };
+  put(cert, paper && paper.number); put(co, p.kind === 'contractor' && firm ? firm.name : '');
+  return true;
+}
+// Who harvested: the staff list, or the logins while no staff have been added.
+function ppHarvestBy(h) {
+  var sel = document.getElementById('harvest-harvested-by'), was = (h && h.harvestedBy) || '';
+  var draw = function(list, extra){ sel.innerHTML = '<option value="">Choose a person</option>' + list.map(function(p){ return '<option value="' + fwEsc(p.id) + '">' + fwEsc(p.name) + '</option>'; }).join('') + (extra ? '<option value="' + fwEsc(was) + '">' + fwEsc(extra) + '</option>' : ''); sel.value = extra ? was : (match ? match.id : was); };
+  var match = was ? ppById(staff, was) || staff.find(function(p){ return p.loginUid === was; }) || ppByName(staff, was) : null;
+  var list = staff.filter(function(p){ return !p.archived || (match && p.id === match.id); });
+  if (list.length) draw(list, was && !match ? (h.harvestedByName || 'Not on the staff list') : '');
+  else draw([], was ? (h.harvestedByName || was) : '');
+  if (list.length && (!was || match)) return;
+  db.collection('users').get().then(function(snap){
+    var people = snap.docs.map(function(d){ var u = d.data(); return { id:d.id, name:u.name || u.email || 'No name', off:u.active === false }; }), mine = people.find(function(p){ return p.id === was; });
+    if (list.length) { if (mine && sel.value === was) draw(list, mine.name); }
+    else if (sel.options.length < 3) draw(people.filter(function(p){ return !p.off || p.id === was; }), was && !mine ? (h.harvestedByName || was) : '');
+  }).catch(function(){});
+}
+function ppHarvesterName() { var s = document.getElementById('harvest-harvested-by'); return s.value ? s.options[s.selectedIndex].text : ''; }
+
+// ---------- the page
+var PP_TABS = [['staff', 'Staff', ppSeesStaff], ['contractors', 'Contractors', ppSeesStaff], ['incidents', 'Safety reports', function(){ return true; }], ['hazards', 'Hazards', function(){ return true; }], ['firstaid', 'First aid', ppSeesSafety], ['visitors', 'Visitors', function(){ return true; }]];
+function ppGo(t) { _ppTab = t; ppRender(); }
+function ppBadge(s) { return '<span class="badge ' + fwEsc(s.cls) + '">' + fwEsc(s.t) + '</span>'; }
+function ppShort(t, n) { t = String(t || ''); return t.length > n ? t.slice(0, n - 1).trim() + '\u2026' : t; }
+function ppPaperCell(type, id) {
+  var today = fwLocalToday(), all = ppPapers(type, id); if (!all.length) return '<span class="fw-muted">None added</span>';
+  var odd = all.filter(function(c){ var s = ppPaperState(c, today); return s.bad || s.soon; });
+  return odd.length ? odd.map(function(c){ var s = ppPaperState(c, today); return '<div>' + ppBadge(s) + ' ' + fwEsc(ppPaperName(c)) + '<div class="sp-muted">' + fwEsc(formatDate(c.expires)) + '</div></div>'; }).join('') : '<span class="badge fw-ok">' + all.length + ' valid</span>';
+}
+function ppAct(label, fn, id) { return '<button class="btn btn-ghost btn-sm" onclick="' + fwEsc(fn) + '(\'' + fwJs(id) + '\')">' + fwEsc(label) + '</button>'; }
+function ppRow(kind, id, title) { return '<tr class="fw-click-row" data-open="' + fwEsc(kind) + '" data-id="' + fwEsc(id) + '" tabindex="0" title="' + fwEsc(title) + '"><td>'; }
+var PP_ACTS = '</td><td><div class="gap-8">', PP_END = '</div></td></tr>';
+function ppArchiveBtn(col, x) { return '<button class="btn btn-ghost btn-sm" onclick="ppArchive(\'' + fwEsc(col) + '\',\'' + fwJs(x.id) + '\')">' + (x.archived ? 'Bring back' : 'Archive') + '</button>'; }
+function ppGoneBtn(l) { return l.some(function(x){ return x.archived; }) ? '<button type="button" class="btn btn-ghost" onclick="_ppLeft=!_ppLeft;ppRender()">' + (_ppLeft ? 'Hide archived' : 'Show archived') + '</button>' : ''; }
+function ppRender() {
+  var body = document.getElementById('pp-tbody'); if (!body) return;
+  var tabs = PP_TABS.filter(function(t){ return t[2](); });
+  if (!tabs.some(function(t){ return t[0] === _ppTab; })) _ppTab = tabs[0][0];
+  document.getElementById('pp-tabs').innerHTML = tabs.map(function(t){ var on = t[0] === _ppTab; return '<button type="button" class="sp-tab' + (on ? ' active' : '') + '" aria-pressed="' + on + '" onclick="ppGo(\'' + fwEsc(t[0]) + '\')">' + fwEsc(t[1]) + '</button>'; }).join('');
+  var vis = _ppTab === 'visitors'; document.getElementById('pp-visitors').hidden = !vis; document.getElementById('pp-table').hidden = vis;
+  var today = fwLocalToday(), edit = hasPermission('staff_edit'), safe = hasPermission('safety_edit'), acts = '', note = '', head = [], rows = '';
+  var order = function(l){ var on = l.filter(function(x){ return !x.archived; }); return _ppLeft ? on.concat(l.filter(function(x){ return x.archived; })) : on; };
+  if (vis) { acts = ceBtn('+ Sign in visitor', 'openVisitorSignIn()', 1); loadVisitorRegister(); }
+  else if (_ppTab === 'staff') {
+    acts = ppGoneBtn(staff) + (staff.length ? ceBtn('CSV', 'ppCsv()') : '') + (edit ? ceBtn('Add from logins', 'ppAddLogins()') + ceBtn('+ Add person', 'ppStaffForm()', 1) : '');
+    note = 'Everyone who works here, with or without a login. Contact details show only to people who may view staff.';
+    head = ['Name', 'Type', 'Certificates', 'SOPs signed', 'Actions'];
+    rows = order(staff).map(function(p){
+      var signed = sops.filter(function(s){ return fwSopSigners(s).some(function(x){ return x.current && fwStaffKey(x.staffName) === fwStaffKey(p.name); }); }).length;
+      return ppRow('person', p.id, 'Open person') + ['<strong>' + fwEsc(p.name) + '</strong>' + (p.archived ? ' <span class="badge">Archived</span>' : '') + (p.job ? '<div class="sp-muted">' + fwEsc(p.job) + '</div>' : ''), fwEsc(PP_STAFF[p.kind] || '\u2013') + (p.contractorName ? '<div class="sp-muted">' + fwEsc(p.contractorName) + '</div>' : ''), ppPaperCell('staff', p.id), sops.length ? signed + ' of ' + sops.length : '\u2013'].join('</td><td>') + PP_ACTS
+        + ppAct('Open', 'ppStaffView', p.id) + (edit ? '<button class="btn btn-ghost btn-sm" onclick="ppPaperForm(\'staff\',\'' + fwJs(p.id) + '\')">Add certificate</button>' + ppAct('Edit', 'ppStaffForm', p.id) + ppArchiveBtn('staff', p) : '') + PP_END;
+    }).join('') || ceEmpty(5, edit ? 'No staff yet. Add people one by one, or start with everyone who has a login.' : 'No staff added yet.');
+  } else if (_ppTab === 'contractors') {
+    acts = ppGoneBtn(contractors) + (contractors.length ? ceBtn('CSV', 'ppCsv()') : '') + (edit ? ceBtn('+ Add contractor', 'ppFirmForm()', 1) : '');
+    note = 'Companies that work on your farm. Add the people who come on site under Staff.';
+    head = ['Company', 'Work', 'People', 'Papers', 'Actions'];
+    rows = order(contractors).map(function(c){
+      var who = staff.filter(function(p){ return p.contractorId === c.id && !p.archived; }).map(function(p){ return p.name; });
+      return ppRow('firm', c.id, 'Open contractor') + ['<strong>' + fwEsc(c.name) + '</strong>' + (c.archived ? ' <span class="badge">Archived</span>' : ''), fwEsc(c.work || '\u2013'), fwEsc(who.join(', ') || '\u2013'), ppPaperCell('contractors', c.id)].join('</td><td>') + PP_ACTS
+        + ppAct('Open', 'ppFirmView', c.id) + (edit ? '<button class="btn btn-ghost btn-sm" onclick="ppPaperForm(\'contractors\',\'' + fwJs(c.id) + '\')">Add paper</button>' + ppAct('Edit', 'ppFirmForm', c.id) + ppArchiveBtn('contractors', c) : '') + PP_END;
+    }).join('') || ceEmpty(5, 'No contractors yet. Add spray contractors first, with their insurance and sprayer calibration.');
+  } else if (_ppTab === 'incidents') {
+    acts = (ppSeesSafety() && incidents.length ? ceBtn('CSV', 'ppCsv()') : '') + ceBtn('Report a problem', 'ppReportForm()', 1);
+    note = ppSeesSafety() ? 'Reports cannot be deleted. A correction needs a reason and keeps the first version.' : 'Only your own reports show here. The people who manage safety see all of them.';
+    head = ['Date', 'What happened', 'Who was hurt', 'Follow-up', 'Status', 'Actions'];
+    rows = incidents.map(function(n){
+      return ppRow('incident', n.id, 'Open report') + [fwEsc(formatDate(n.date)) + (n.time ? '<div class="sp-muted">' + fwEsc(n.time) + '</div>' : ''), '<strong>' + fwEsc(PP_REPORTS[n.kind] || n.kind) + '</strong><div class="sp-muted">' + fwEsc(ppShort(n.what, 110)) + '</div>', fwEsc(n.who || '\u2013'),
+        n.action ? fwEsc(ppShort(n.action, 90)) + '<div class="sp-muted">' + fwEsc([n.actionOwner, n.actionDue ? 'by ' + formatDate(n.actionDue) : ''].filter(Boolean).join(', ')) + '</div>' : '\u2013', ppBadge(ppReportState(n, today))].join('</td><td>') + PP_ACTS
+        + ppAct('Open', 'ppReportView', n.id) + (safe && !n.closedAt ? ppAct('Plan follow-up', 'ppFollowForm', n.id) + ppAct('Close', 'ppCloseForm', n.id) : '') + PP_END;
+    }).join('') || ceEmpty(6, 'No reports yet. Report near misses too. They show what to fix before someone is hurt.');
+  } else if (_ppTab === 'hazards') {
+    acts = ppGoneBtn(hazards) + (hazards.length ? ceBtn('CSV', 'ppCsv()') : '') + (safe ? ceBtn('+ Add hazard', 'ppHazardForm()', 1) : '');
+    note = 'Things on this farm that could hurt someone, and how everyone stays safe.';
+    head = ['Hazard', 'Risk', 'How we stay safe', 'Review due', 'Actions'];
+    rows = order(hazards).map(function(z){
+      return ppRow('hazard', z.id, 'Open hazard') + ['<strong>' + fwEsc(z.name) + '</strong>' + (z.archived ? ' <span class="badge">Archived</span>' : '') + (z.place ? '<div class="sp-muted">' + fwEsc(z.place) + '</div>' : ''), ppBadge(PP_RISK[z.level] || PP_RISK.low), fwEsc(ppShort(z.controls, 140)), z.reviewDate ? fwEsc(formatDate(z.reviewDate)) + (z.reviewDate < today ? '<br><span class="badge fw-warn">Overdue</span>' : '') : '\u2013'].join('</td><td>') + PP_ACTS
+        + ppAct('Open', 'ppHazardView', z.id) + (safe ? ppAct('Edit', 'ppHazardForm', z.id) + ppArchiveBtn('hazards', z) : '') + PP_END;
+    }).join('') || ceEmpty(5, 'No hazards listed yet. Start with vehicles, chemicals, wet floors, machinery and working at height.');
+  } else {
+    acts = (spIsAdmin() ? ceBtn('Edit kits and checklist', 'ppKitSettings()') : '') + (safe ? ceBtn('Check a kit', 'ppKitForm()', 1) : '');
+    note = ppKitsDue().map(function(k){ return k.kit + ': ' + (k.due ? 'next check ' + formatDate(k.due) : 'not checked yet'); }).join('. ') + '.';
+    head = ['Date', 'Kit', 'Result', 'Problems', 'Checked by', 'Actions'];
+    rows = firstAidChecks.map(function(k){
+      var bad = (k.items || []).filter(function(i){ return i.ok === false; });
+      return '<tr><td>' + fwEsc(formatDate(k.date)) + '</td><td><strong>' + fwEsc(k.kit) + '</strong></td><td>' + (!bad.length ? '<span class="badge fw-ok">All OK</span>' : k.fixedAt ? '<span class="badge fw-ok">Fixed</span>' : '<span class="badge fw-bad">' + bad.length + ' to fix</span>') + '</td>'
+        + '<td>' + (bad.map(function(i){ return fwEsc(i.text) + (i.note ? '<div class="sp-muted">' + fwEsc(i.note) + '</div>' : ''); }).join('') || '\u2013') + (k.fixedNote ? '<div class="sp-muted">Fixed by ' + fwEsc(k.fixedBy) + ': ' + fwEsc(k.fixedNote) + '</div>' : '') + '</td><td>' + fwEsc(k.by) + '</td><td>' + (bad.length && !k.fixedAt && safe ? ppAct('Mark as fixed', 'ppKitFixed', k.id) : '') + '</td></tr>';
+    }).join('') || ceEmpty(6, 'No first aid checks yet.');
+  }
+  document.getElementById('pp-actions').innerHTML = acts;
+  document.getElementById('pp-note').textContent = note;
+  document.getElementById('pp-thead').innerHTML = '<tr>' + head.map(function(h){ return '<th>' + fwEsc(h) + '</th>'; }).join('') + '</tr>';
+  body.innerHTML = rows; // every cell above is built with fwEsc
+}
+async function ppArchive(col, id) {
+  var x = ppById(ceListOf(col), id); if (!x) return;
+  if (col === 'staff' && !x.archived && !confirm('Archive ' + x.name + '? Old records keep the name. You can bring them back later.')) return;
+  await ceArchive(col, id);
+}
+function ppCsv() {
+  var out, name = _ppTab, papers = function(t, id){ return ppPapers(t, id).map(function(c){ return ppPaperName(c) + (c.number ? ' ' + c.number : '') + (c.expires ? ' (expires ' + c.expires + ')' : ''); }).join('; '); };
+  if (name === 'staff') out = [['Name', 'Type', 'Works for', 'Job', 'Started', 'Left', 'Archived', 'Certificates']].concat(staff.map(function(p){ return [p.name, PP_STAFF[p.kind] || '', p.contractorName, p.job, p.starts, p.ends, p.archived ? 'Yes' : 'No', papers('staff', p.id)]; }));
+  else if (name === 'contractors') out = [['Company', 'Work', 'Contact', 'Phone', 'Email', 'Archived', 'Papers']].concat(contractors.map(function(c){ return [c.name, c.work, c.contact, c.phone, c.email, c.archived ? 'Yes' : 'No', papers('contractors', c.id)]; }));
+  else if (name === 'hazards') out = [['Hazard', 'Where', 'Who could be hurt', 'Risk', 'How we stay safe', 'Person in charge', 'Last reviewed', 'Review due', 'Archived']].concat(hazards.map(function(z){ return [z.name, z.place, z.harm, PP_RISK[z.level].t, z.controls, z.owner, z.reviewedDate, z.reviewDate, z.archived ? 'Yes' : 'No']; }));
+  else out = [['Date', 'Time', 'Type', 'Where', 'What happened', 'Who was hurt', 'Injury', 'Treatment', 'Done straight away', 'Told the regulator', 'Follow-up', 'Person in charge', 'Due', 'Status', 'What was done', 'Closed by', 'Reported by', 'Reported at']].concat(incidents.map(function(n){ return [n.date, n.time, PP_REPORTS[n.kind], n.place, n.what, n.who, n.injury, n.treatment, n.immediate, PP_TOLD[n.regulator] || '', n.action, n.actionOwner, n.actionDue, n.closedAt ? 'Closed' : 'Open', n.closedNote, n.closedBy, n.by, ceWhen(n.atServer)]; }));
+  fwDownload((name === 'incidents' ? 'safety-reports' : name) + '-' + fwLocalToday() + '.csv', out.map(function(r){ return r.map(fwCsvEscape).join(','); }).join('\n'));
+}
+
+// ---------- staff
+async function ppStaffForm(id) {
+  var p = id ? ppById(staff, id) : null, priv = {}, canPriv = true, logins = [];
+  try { if (id) { var s = await db.collection('staffPrivate').doc(id).get(); priv = s.exists ? s.data() : {}; } } catch (e) { canPriv = false; }
+  try { logins = (await db.collection('users').get()).docs.map(function(d){ return [d.id, d.data().name || d.data().email || 'No name']; }); } catch (e) {}
+  var build = function(v){
+    var kind = v.kind || 'permanent', firms = contractors.filter(function(c){ return !c.archived || c.id === v.contractorId; }).map(function(c){ return [c.id, c.name]; });
+    return [ { k:'name', label:'Full name', v:v.name, req:1 }, { k:'kind', label:'Type', type:'select', opts:Object.keys(PP_STAFF).map(function(x){ return [x, PP_STAFF[x]]; }), v:kind, redraw:1 } ]
+      .concat(kind === 'contractor' ? [{ k:'contractorId', label:'Company', type:'select', opts:[['', firms.length ? 'Choose a company' : 'Add the company under Contractors first']].concat(firms), v:v.contractorId, req:1 }] : [])
+      .concat([{ k:'job', label:'Job', v:v.job, ph:'e.g. Picker, spray operator' }, { k:'starts', label:'Started on', type:'date', v:v.starts }, { k:'ends', label:'Left on', type:'date', v:v.ends },
+        { k:'loginUid', label:'Login', type:'select', opts:[['', 'No login']].concat(logins), v:v.loginUid || '', hint:'Only if this person signs in to ' + BRAND.product + '.' }])
+      .concat(canPriv ? [{ k:'phone', label:'Phone', type:'tel', v:v.phone }, { k:'email', label:'Email', type:'email', v:v.email }, { k:'emergencyName', label:'Emergency contact', v:v.emergencyName, ph:'Name and relationship' }, { k:'emergencyPhone', label:'Emergency phone', type:'tel', v:v.emergencyPhone }, { k:'notes', label:'Private notes', type:'textarea', wide:1, v:v.notes, hint:'Do not write health details here.' }] : []);
+  };
+  ceForm({ title:p ? 'Edit person' : 'Add person', done:'Person saved', build:build, fields:build(Object.assign({}, priv, p)), onSave:function(v){
+    var twin = staff.find(function(x){ return x.id !== id && ceKey(x.name) === ceKey(v.name); }); if (twin) throw new Error(twin.name + ' is already on the list' + (twin.archived ? ', in the archive' : '') + '. Add a middle name or initial to tell them apart.');
+    if (v.starts && v.ends && v.ends < v.starts) throw new Error('The last day is before the first day.');
+    var used = v.loginUid && staff.find(function(x){ return x.id !== id && x.loginUid === v.loginUid; }); if (used) throw new Error('That login already belongs to ' + used.name + '.');
+    var firm = v.kind === 'contractor' ? ppById(contractors, v.contractorId) : null, newId = id || db.collection('staff').doc().id;
+    var data = { name:v.name, kind:v.kind, contractorId:firm ? firm.id : '', contractorName:firm ? firm.name : '', job:v.job, starts:v.starts, ends:v.ends, loginUid:v.loginUid || '', updatedAt:ceNow() };
+    return ceSaveListing('staff', id, newId, data, [], function(b){
+      if (!canPriv) return;
+      var x = { phone:v.phone, email:v.email, emergencyName:v.emergencyName, emergencyPhone:v.emergencyPhone, notes:v.notes, updatedAt:ceNow() }; if (priv.demo) x.demo = true;
+      if (id || v.phone || v.email || v.emergencyName || v.emergencyPhone || v.notes) b.set(db.collection('staffPrivate').doc(newId), x);
+    });
+  } });
+}
+async function ppAddLogins() {
+  try {
+    var have = {}, b = db.batch(), n = 0; staff.forEach(function(p){ have[p.loginUid || '-'] = 1; have[ceKey(p.name)] = 1; });
+    (await db.collection('users').get()).docs.forEach(function(d){ var u = d.data(), name = ceTrim(u.name || u.email); if (u.active === false || !name || have[d.id] || have[ceKey(name)]) return; have[ceKey(name)] = 1; n++; b.set(db.collection('staff').doc(), { name:name, kind:'permanent', contractorId:'', contractorName:'', job:'', starts:'', ends:'', loginUid:d.id, archived:false, createdAt:ceNow(), updatedAt:ceNow() }); });
+    if (!n) { toast('Everyone with a login is already on the list.'); return; }
+    if (!confirm('Add ' + n + (n === 1 ? ' person' : ' people') + ' from your logins to the staff list?')) return;
+    var r = await ceCommit(b); await ppLoad(); ppRender(); ceSaid(r, n + (n === 1 ? ' person' : ' people') + ' added');
+  } catch (e) { toast('Not added: ' + e.message, true); }
+}
+function ppPaperRows(type, id) {
+  var today = fwLocalToday(), edit = hasPermission('staff_edit'), now = ppPapers(type, id), all = certificates.filter(function(c){ return c.ownerType === type && c.ownerId === id; }).sort(function(a, b){ return ppLast(b).localeCompare(ppLast(a)); });
+  return all.length ? all.map(function(c){
+    var cur = now.indexOf(c) >= 0, s = c.archived ? { cls:'', t:'Archived' } : cur ? ppPaperState(c, today) : { cls:'', t:'Renewed' };
+    return '<div class="fw-row" style="padding:8px 0;"><div class="fw-row-text"><span>' + fwEsc(ppPaperName(c)) + (c.title && c.kind !== 'other' ? ', ' + fwEsc(c.title) : '') + '</span><span class="fw-muted">' + fwEsc([c.number ? 'No. ' + c.number : '', c.issuer, c.expires ? 'expires ' + formatDate(c.expires) : ''].filter(Boolean).join(', ')) + '</span></div>' + ppBadge(s)
+      + (edit && !c.archived ? (cur ? '<button type="button" class="btn btn-ghost btn-sm" onclick="ppPaperForm(\'' + fwEsc(type) + '\',\'' + fwJs(id) + '\',\'\',\'' + fwJs(c.id) + '\')">Renew</button>' : '') + '<button type="button" class="btn btn-ghost btn-sm" onclick="ppPaperForm(\'' + fwEsc(type) + '\',\'' + fwJs(id) + '\',\'' + fwJs(c.id) + '\')">Edit</button>' : '') + '</div>';
+  }).join('') : '<p class="sp-muted">None added yet.</p>';
+}
+var PP_FILES = '<h3 class="ce-h">Files</h3><div id="ce-files"><p class="sp-muted">Loading.</p></div>', PP_HIST = '<h3 class="ce-h">Changes</h3><div id="ce-hist"></div>';
+function ppPaperIds(type, id) { return certificates.filter(function(c){ return c.ownerType === type && c.ownerId === id; }).map(function(c){ return c.id; }); }
+function ppStaffView(id) {
+  var p = ppById(staff, id); if (!p || !ppSeesStaff()) return;
+  var edit = hasPermission('staff_edit'), jid = fwJs(id), signed = [];
+  sops.forEach(function(s){ var x = fwSopSigners(s).find(function(y){ return fwStaffKey(y.staffName) === fwStaffKey(p.name); }); signed.push([s.title, x]); });
+  ceView(p.name, ceFacts([['Type', PP_STAFF[p.kind]], ['Works for', p.contractorName], ['Job', p.job], ['Started', p.starts ? formatDate(p.starts) : ''], ['Left', p.ends ? formatDate(p.ends) : ''], ['Login', p.loginUid ? 'Yes' : 'No']]) + '<div id="pp-private"></div>'
+    + '<h3 class="ce-h">Certificates</h3>' + ppPaperRows('staff', id)
+    + (canSeePage('sops') && signed.length ? '<h3 class="ce-h">SOPs</h3>' + signed.map(function(x){ return '<div class="fw-row" style="padding:8px 0;"><div class="fw-row-text"><span>' + fwEsc(x[0]) + '</span>' + (x[1] ? '<span class="fw-muted">Signed ' + fwEsc(x[1].signedAt || '') + '</span>' : '') + '</div>' + (!x[1] ? '<span class="badge">Not signed</span>' : x[1].current ? '<span class="badge fw-ok">Current</span>' : '<span class="badge fw-warn">Sign again</span>') + '</div>'; }).join('') : '')
+    + PP_FILES + PP_HIST,
+    edit ? ceBtn('Edit person', "closeModal('ce-view-modal');ppStaffForm('" + jid + "')") + ceBtn('Add certificate', "closeModal('ce-view-modal');ppPaperForm('staff','" + jid + "')", 1) : '');
+  ceShowFiles(ppPaperIds('staff', id), 'people'); ceShowHistory('staff', p); ppShowPrivate(id);
+}
+async function ppShowPrivate(id) {
+  try {
+    var s = await db.collection('staffPrivate').doc(id).get(), el = document.getElementById('pp-private'), x = s.exists ? s.data() : null; if (!el || !x) return;
+    el.innerHTML = '<h3 class="ce-h">Contact details</h3>' + ceFacts([['Phone', x.phone], ['Email', x.email], ['Emergency contact', x.emergencyName], ['Emergency phone', x.emergencyPhone], ['Private notes', x.notes]])
+      + (hasPermission('staff_edit') ? '<button type="button" class="btn btn-ghost btn-sm" onclick="ppForget(\'' + fwJs(id) + '\')">Delete contact details</button>' : '');
+  } catch (e) { console.warn('contact details:', e); }
+}
+async function ppForget(id) {
+  if (!confirm('Delete the phone numbers, email, emergency contact and notes for this person? This cannot be undone. Their name stays on old records.')) return;
+  try { var b = db.batch(); b.delete(db.collection('staffPrivate').doc(id)); var r = await ceCommit(b); var el = document.getElementById('pp-private'); if (el) el.innerHTML = ''; ceSaid(r, 'Contact details deleted'); }
+  catch (e) { toast('Not deleted: ' + e.message, true); }
+}
+
+// ---------- certificates and papers: add, renew, correct
+function ppPaperForm(type, ownerId, id, renewId) {
+  var owner = ppById(ceListOf(type), ownerId), c = id ? ppById(certificates, id) : null, from = renewId ? ppById(certificates, renewId) : null, kinds = PP_PAPERS[type]; if (!owner) return;
+  closeModal('ce-view-modal');
+  var build = function(v){
+    var kind = v.kind || Object.keys(kinds)[0];
+    return [ { k:'kind', label:'What is it?', type:'select', opts:Object.keys(kinds).map(function(x){ return [x, kinds[x]]; }), v:kind, redraw:1 }, { k:'title', label:kind === 'other' ? 'Name' : 'Course, class or scheme name', v:v.title, req:kind === 'other', ph:kind === 'spray' ? ppSprayHint() : '' },
+      { k:'number', label:'Number', v:v.number }, { k:'issuer', label:kind === 'insurance' ? 'Insurer' : 'Issued by', v:v.issuer }, { k:'issued', label:'Start date', type:'date', v:v.issued }, { k:'expires', label:'Expiry date', type:'date', v:v.expires, hint:'Leave empty if it never runs out.' },
+      { k:'file', label:'Copy (PDF or photo)', type:'file', wide:1 } ].concat(c ? [{ k:'archived', label:'Entered by mistake or no longer needed. Keep it, but stop reminders.', type:'check', v:v.archived }] : []);
+  };
+  ceForm({ title:(c ? 'Edit' : from ? 'Renew' : 'Add') + (type === 'staff' ? ' certificate: ' : ' paper: ') + owner.name, intro:from ? 'The old one is kept.' : '', done:'Saved', build:build, fields:build(c || (from ? { kind:from.kind, title:from.title, number:from.number, issuer:from.issuer, issued:from.expires ? fwAddDays(from.expires, 1) : '' } : {})),
+    after:function(){ if (type === 'staff') ppStaffView(ownerId); else ppFirmView(ownerId); },
+    onSave:async function(v){
+      if (v.issued && v.expires && v.expires < v.issued) throw new Error('The expiry date is before the start date.');
+      var newId = id || db.collection('certificates').doc().id, files = v.file ? [await ceFile(v.file, newId, ppPaperName({ ownerType:type, kind:v.kind, title:v.title }), 'people')] : [];
+      var data = { kind:v.kind, title:v.title, number:v.number, issuer:v.issuer, issued:v.issued, expires:v.expires, updatedAt:ceNow() };
+      if (id) data.archived = !!v.archived; else data = ceStamp(Object.assign(data, { ownerType:type, ownerId:ownerId }));
+      return ceSaveListing('certificates', id, newId, data, files);
+    } });
+}
+
+// ---------- contractors
+function ppFirmForm(id) {
+  var c = id ? ppById(contractors, id) : null;
+  ceForm({ title:c ? 'Edit contractor' : 'Add contractor', done:'Contractor saved', intro:c ? '' : 'Save the company first, then add its insurance, calibration and other papers.', fields:[ { k:'name', label:'Company name', v:c && c.name, req:1 }, { k:'work', label:'Work they do', v:c && c.work, ph:'e.g. Spraying, harvest crew' },
+    { k:'contact', label:'Contact person', v:c && c.contact }, { k:'phone', label:'Phone', type:'tel', v:c && c.phone }, { k:'email', label:'Email', type:'email', v:c && c.email }, { k:'notes', label:'Notes', type:'textarea', wide:1, v:c && c.notes } ],
+    onSave:function(v){
+      var twin = contractors.find(function(x){ return x.id !== id && ceKey(x.name) === ceKey(v.name); }); if (twin) throw new Error(twin.name + ' is already on the list.');
+      return ceSaveListing('contractors', id, id || db.collection('contractors').doc().id, { name:v.name, work:v.work, contact:v.contact, phone:v.phone, email:v.email, notes:v.notes, updatedAt:ceNow() }, []);
+    } });
+}
+function ppFirmView(id) {
+  var c = ppById(contractors, id); if (!c || !ppSeesStaff()) return;
+  var jid = fwJs(id), people = staff.filter(function(p){ return p.contractorId === id; }), jobs = sprayLogs.filter(function(s){ return s.contractorId === id || (s.contractor && ceKey(s.contractor) === ceKey(c.name)); });
+  ceView(c.name, ceFacts([['Work', c.work], ['Contact', c.contact], ['Phone', c.phone], ['Email', c.email], ['Notes', c.notes]]) + '<h3 class="ce-h">Papers</h3>' + ppPaperRows('contractors', id)
+    + '<h3 class="ce-h">People</h3>' + (people.length ? people.map(function(p){ var s = ppCover('staff', p.id, 'spray', fwLocalToday()); return '<div class="fw-row" style="padding:8px 0;"><div class="fw-row-text"><span>' + fwEsc(p.name) + '</span><span class="fw-muted">' + fwEsc(p.job || '') + '</span></div>' + (s.ok ? '<span class="badge fw-ok">Can spray</span>' : s.none ? '<span class="badge">No spraying certificate</span>' : '<span class="badge fw-bad">Spraying certificate expired</span>') + '</div>'; }).join('') : '<p class="sp-muted">None yet. Add them under Staff and choose this company.</p>')
+    + (jobs.length ? '<h3 class="ce-h">Sprays on this farm</h3>' + jobs.slice(0, 20).map(function(s){ return '<div class="fw-row" style="padding:8px 0;"><div class="fw-row-text"><span>' + fwEsc(s.product) + '</span><span class="fw-muted">' + fwEsc([formatDate(s.date), s.operator].filter(Boolean).join(', ')) + '</span></div></div>'; }).join('') : '') + PP_FILES + PP_HIST,
+    hasPermission('staff_edit') ? ceBtn('Edit contractor', "closeModal('ce-view-modal');ppFirmForm('" + jid + "')") + ceBtn('Add paper', "closeModal('ce-view-modal');ppPaperForm('contractors','" + jid + "')", 1) : '');
+  ceShowFiles(ppPaperIds('contractors', id), 'people'); ceShowHistory('contractors', c);
+}
+
+// ---------- safety reports
+var PP_REPORTS = { injury:'Someone was hurt or ill', nearmiss:'Near miss', hazard:'Something unsafe', damage:'Damage or spill' };
+var PP_TOLD = { no:'No need', unsure:'Not sure yet', due:'Yes, not told yet', done:'Yes, they have been told' };
+function ppRegulator() { return { NZ:'WorkSafe', AU:'the state or territory work safety regulator', GB:'the HSE', IE:'the HSA', US:'OSHA' }[ppCountry()] || 'the work safety regulator'; }
+function ppReportState(n, today) { return n.closedAt ? { cls:'fw-ok', t:'Closed' } : n.regulator === 'due' ? { cls:'fw-bad', t:'Regulator not told' } : n.actionDue && n.actionDue < today ? { cls:'fw-bad', t:'Overdue' } : n.action ? { cls:'fw-info', t:'Being fixed' } : { cls:'fw-warn', t:'Open' }; }
+function ppAreaNames() { return fwFarmAreas().map(function(a){ return a.name; }).concat(['Packhouse', 'Chemical store', 'Yard']); }
+function ppFollowFields(v) { return [ { k:'regulator', label:'Does ' + ppRegulator() + ' need to be told?', type:'select', opts:[['', 'Not decided']].concat(Object.keys(PP_TOLD).map(function(x){ return [x, PP_TOLD[x]]; })), v:v.regulator || '', wide:1, hint:'Serious injuries and some near misses must be reported by law. Check the rules where you are.' },
+  { k:'action', label:'What needs to be done so it does not happen again?', type:'textarea', wide:1, v:v.action }, { k:'actionOwner', label:'Person in charge', v:v.actionOwner, list:ppNames() }, { k:'actionDue', label:'Due date', type:'date', v:v.actionDue } ]; }
+function ppReportForm(id) {
+  var n = id ? ppById(incidents, id) : null, safe = hasPermission('safety_edit');
+  var build = function(v){
+    var kind = v.kind || 'injury';
+    return [ { k:'kind', label:'What are you reporting?', type:'select', opts:Object.keys(PP_REPORTS).map(function(x){ return [x, PP_REPORTS[x]]; }), v:kind, redraw:1 }, { k:'place', label:'Where', v:v.place, list:ppAreaNames() }, { k:'date', label:'Date', type:'date', v:v.date || fwLocalToday(), req:1 }, { k:'time', label:'Time', type:'time', v:v.time },
+      { k:'what', label:kind === 'hazard' ? 'What is unsafe?' : 'What happened?', type:'textarea', rows:3, wide:1, v:v.what, req:1 } ]
+      .concat(kind === 'injury' ? [{ k:'who', label:'Who was hurt or ill', v:v.who, req:1, list:ppNames() }, { k:'treatment', label:'Treatment', type:'select', opts:['None needed', 'First aid on the farm', 'Doctor or clinic', 'Hospital'].map(function(x){ return [x, x]; }), v:v.treatment }, { k:'injury', label:'Injury or illness', v:v.injury, wide:1, ph:'e.g. Cut on left hand' }] : [])
+      .concat([{ k:'immediate', label:'What was done straight away?', type:'textarea', wide:1, v:v.immediate }]).concat(safe && !n ? ppFollowFields(v) : [])
+      .concat([n ? { k:'reason', label:'Why is this report being corrected?', wide:1, req:1, v:v.reason } : { k:'file', label:'Photo or PDF', type:'file', wide:1 }]);
+  };
+  ceForm({ title:n ? 'Correct report' : 'Report a problem', save:n ? 'Save correction' : 'Send report', done:n ? 'Correction saved' : 'Report sent', build:build, fields:build(n || {}), onSave:async function(v){
+    ceNotFuture(v.date); if (v.what.length < 3) throw new Error('Say what happened.');
+    var data = { kind:v.kind, place:v.place, date:v.date, time:v.time, what:v.what, who:v.who || '', treatment:v.kind === 'injury' ? v.treatment : '', injury:v.injury || '', immediate:v.immediate };
+    if (n) { if (v.reason.length < 3) throw new Error('Give a reason.'); return ppReportSave(id, data, v.reason, 'corrected'); }
+    data = ceStamp(Object.assign(data, { regulator:v.regulator || '', action:v.action || '', actionOwner:v.actionOwner || '', actionDue:v.actionDue || '' }));
+    var ref = db.collection('incidents').doc(), b = db.batch(), files = v.file ? [await ceFile(v.file, ref.id, 'Photo of the problem', 'safety')] : [];
+    b.set(ref, data); return ceWithFiles(await ceCommit(b), files);
+  } });
+}
+async function ppReportSave(id, data, reason, action) { var k = await ceKeptBatch('incidents', id, action, reason); k.batch.update(k.ref, Object.assign(data, { historyId:k.historyId, updatedAt:ceNow() })); return ceCommit(k.batch); }
+function ppFollowForm(id) {
+  var n = ppById(incidents, id); if (!n) return;
+  ceForm({ title:'Plan follow-up', done:'Follow-up saved', intro:ppShort(n.what, 160), fields:ppFollowFields(n), onSave:function(v){ return ppReportSave(id, { regulator:v.regulator, action:v.action, actionOwner:v.actionOwner, actionDue:v.actionDue }, 'Follow-up planned', 'changed'); } });
+}
+function ppCloseForm(id) {
+  var n = ppById(incidents, id); if (!n) return;
+  if (n.regulator === 'due') { toast('First record that ' + ppRegulator() + ' has been told, under Plan follow-up.', true); return; }
+  ceForm({ title:'Close report', save:'Close report', done:'Report closed', intro:n.action ? 'Planned: ' + ppShort(n.action, 200) : '', fields:[{ k:'note', label:'What was done?', type:'textarea', rows:3, wide:1, req:1 }], onSave:function(v){
+    if (v.note.length < 3) throw new Error('Say what was done.');
+    var b = db.batch(); b.update(db.collection('incidents').doc(id), { closedAt:ceNow(), closedBy:spWho(), closedByUid:ceUid(), closedNote:v.note }); return ceCommit(b);
+  } });
+}
+function ppReportView(id) {
+  var n = ppById(incidents, id); if (!n) return;
+  var safe = hasPermission('safety_edit'), jid = fwJs(id), s = ppReportState(n, fwLocalToday()), shut = "closeModal('ce-view-modal');";
+  ceView(PP_REPORTS[n.kind] || 'Safety report', '<div class="ce-lock ' + fwEsc(s.cls) + '"><div><strong>' + fwEsc(s.t) + '</strong>' + (n.closedAt ? '<div>' + fwEsc(n.closedNote) + ' (' + fwEsc(n.closedBy) + ', ' + fwEsc(ceWhen(n.closedAt)) + ')</div>' : '') + '</div></div>'
+    + ceFacts([['Date', formatDate(n.date) + (n.time ? ', ' + n.time : '')], ['Where', n.place], ['What happened', n.what], ['Who was hurt or ill', n.who], ['Injury or illness', n.injury], ['Treatment', n.treatment], ['Done straight away', n.immediate], ['Told ' + ppRegulator(), PP_TOLD[n.regulator]], ['Follow-up', n.action], ['Person in charge', n.actionOwner], ['Due', n.actionDue ? formatDate(n.actionDue) : ''], ['Reported by', n.by], ['Reported at', ceWhen(n.atServer)]])
+    + (ppSeesSafety() ? PP_FILES + PP_HIST : ''),
+    safe ? ceBtn('Correct', shut + "ppReportForm('" + jid + "')") + ceBtn('Add to hazards', shut + "ppHazardForm('','" + jid + "')") + (n.closedAt ? '' : ceBtn('Plan follow-up', shut + "ppFollowForm('" + jid + "')") + ceBtn('Close report', shut + "ppCloseForm('" + jid + "')", 1)) : '');
+  if (ppSeesSafety()) { ceShowFiles([id], 'safety'); ceShowHistory('incidents', n); }
+}
+
+// ---------- hazards
+var PP_RISK = { high:{ cls:'fw-bad', t:'High' }, medium:{ cls:'fw-warn', t:'Medium' }, low:{ cls:'fw-ok', t:'Low' } };
+function ppHazardForm(id, reportId) {
+  var z = id ? ppById(hazards, id) : null, n = reportId ? ppById(incidents, reportId) : null, v = z || (n ? { name:ppShort(n.what, 80), place:n.place, controls:n.action, owner:n.actionOwner } : {});
+  ceForm({ title:z ? 'Edit or review hazard' : 'Add hazard', done:'Hazard saved', fields:[ { k:'name', label:'What could hurt someone?', v:v.name, req:1, ph:'e.g. Forklift in the packhouse' }, { k:'place', label:'Where', v:v.place, list:ppAreaNames() },
+    { k:'harm', label:'Who could be hurt, and how?', v:v.harm, wide:1 }, { k:'level', label:'Risk with the safety steps in place', type:'select', opts:['high', 'medium', 'low'].map(function(x){ return [x, PP_RISK[x].t]; }), v:v.level || 'medium' }, { k:'owner', label:'Person in charge', v:v.owner, list:ppNames() },
+    { k:'controls', label:'How do we stay safe?', type:'textarea', rows:4, wide:1, v:v.controls, req:1, hint:'Everyone on the farm can read this. Do not name an injured person.' }, { k:'reviewedDate', label:'Reviewed on', type:'date', v:fwLocalToday(), req:1 }, { k:'reviewDate', label:'Review again on', type:'date', v:z && z.reviewDate > fwLocalToday() ? z.reviewDate : fwAddDays(fwLocalToday(), 365), req:1 } ],
+    onSave:function(v){
+      ceNotFuture(v.reviewedDate); if (v.reviewDate <= v.reviewedDate) throw new Error('The next review must be after this one.');
+      return ceSaveListing('hazards', id, id || db.collection('hazards').doc().id, { name:v.name, place:v.place, harm:v.harm, level:v.level, owner:v.owner, controls:v.controls, reviewedDate:v.reviewedDate, reviewDate:v.reviewDate, updatedAt:ceNow() }, []);
+    } });
+}
+function ppHazardView(id) {
+  var z = ppById(hazards, id); if (!z) return; var safe = hasPermission('safety_edit');
+  ceView(z.name, ceFacts([['Where', z.place], ['Risk', (PP_RISK[z.level] || {}).t], ['Who could be hurt', z.harm], ['How we stay safe', z.controls], ['Person in charge', z.owner], ['Last reviewed', z.reviewedDate ? formatDate(z.reviewedDate) : ''], ['Review due', z.reviewDate ? formatDate(z.reviewDate) : '']]) + (ppSeesSafety() ? PP_HIST : ''),
+    safe ? ceBtn('Edit or review', "closeModal('ce-view-modal');ppHazardForm('" + fwJs(id) + "')", 1) : '');
+  if (ppSeesSafety()) ceShowHistory('hazards', z);
+}
+
+// ---------- first aid kits
+var PP_KIT_ITEMS = ['Kit is where the sign says and easy to reach', 'Plasters, dressings and bandages are full', 'Nothing is past its expiry date', 'Eye wash is full and in date', 'Disposable gloves are in the kit', 'Emergency numbers and first aider names are on show'];
+function ppKits() { return Array.isArray(settings.firstAidKits) && settings.firstAidKits.length ? settings.firstAidKits : ['Main first aid kit']; }
+function ppKitItems() { return Array.isArray(settings.firstAidItems) && settings.firstAidItems.length ? settings.firstAidItems : PP_KIT_ITEMS; }
+function ppKitDays() { return settings.firstAidDays > 0 ? Number(settings.firstAidDays) : 90; }
+function ppKitsDue() { return ppKits().map(function(k){ var l = firstAidChecks.find(function(c){ return ceKey(c.kit) === ceKey(k); }); return { kit:k, due:l ? fwAddDays(l.date, ppKitDays()) : '' }; }); }
+function ppKitForm() {
+  var next = ppKitsDue().sort(function(a, b){ return a.due.localeCompare(b.due); })[0];
+  ceForm({ title:'Check a first aid kit', save:'Save check', done:'First aid check saved', fields:[ { k:'kit', label:'Which kit?', type:'select', wide:1, opts:ppKits().map(function(k){ return [k, k]; }), v:next.kit }, { k:'items', type:'checks', items:ppKitItems() } ], onSave:function(v){
+    var bad = ceCheckProblems(v.items), b = db.batch(); b.set(db.collection('firstAidChecks').doc(), ceStamp({ date:fwLocalToday(), kit:v.kit, items:v.items, problems:bad })); return ceCommit(b);
+  } });
+}
+function ppKitFixed(id) { ceFixedForm(id, 'firstAidChecks'); }
+function ppKitSettings() {
+  ceForm({ title:'First aid kits and checklist', done:'Checklist saved', fields:[ { k:'kits', label:'Kits, one per line', type:'textarea', rows:3, wide:1, req:1, v:ppKits().join('\n') }, { k:'items', label:'One question per line', type:'textarea', rows:8, wide:1, req:1, v:ppKitItems().join('\n') }, { k:'days', label:'Days between checks', type:'number', req:1, v:ppKitDays() } ], onSave:function(v){
+    var lines = function(t, n){ return t.split('\n').map(ceTrim).filter(Boolean).slice(0, n); }, d = { firstAidKits:lines(v.kits, 30), firstAidItems:lines(v.items, 60), firstAidDays:Math.round(v.days) };
+    if (!d.firstAidKits.length || !d.firstAidItems.length || !(v.days >= 1)) throw new Error('Add at least one kit and one question, and 1 day or more between checks.');
+    Object.assign(settings, d); var b = db.batch(); b.set(db.collection('settings').doc('company'), d, { merge:true }); return ceCommit(b);
+  } });
+}
+
+// ---------- Home
+function ppAttention(today) {
+  var a = [], n = function(k, one, many){ return k + ' ' + (k === 1 ? one : many); }, names = function(l){ return l.slice(0, 2).join(', ') + (l.length > 2 ? ' and ' + (l.length - 2) + ' more' : ''); }, go = function(t){ return "_ppTab='" + t + "';showPage('people')"; };
+  if (ppSeesStaff()) [['staff', staff, 'certificate'], ['contractors', contractors, 'contractor paper']].forEach(function(g){
+    var gone = [], soon = [];
+    g[1].forEach(function(x){ if (x.archived) return; ppPapers(g[0], x.id).forEach(function(c){ var s = ppPaperState(c, today), t = x.name + ', ' + ppPaperName(c).toLowerCase(); if (s.bad) gone.push(t); else if (s.soon) soon.push(t + ' on ' + fwShortDate(c.expires)); }); });
+    if (gone.length) a.push({ ic:'badge', cls:'fw-bad', t:n(gone.length, g[2] + ' has', g[2] + 's have') + ' expired', s:names(gone), a:'Open', go:go(g[0]) });
+    if (soon.length) a.push({ ic:'badge', cls:'fw-warn', t:n(soon.length, g[2] + ' expires', g[2] + 's expire') + ' within 30 days', s:names(soon), a:'Open', go:go(g[0]) });
+  });
+  if (!ppSeesSafety()) return a;
+  var open = incidents.filter(function(x){ return !x.closedAt; }), late = open.filter(function(x){ return ppReportState(x, today).cls === 'fw-bad'; });
+  if (open.length) a.push({ ic:'flag', cls:late.length ? 'fw-bad' : 'fw-warn', t:n(open.length, 'safety report is', 'safety reports are') + ' still open' + (late.length ? ', ' + late.length + ' urgent' : ''), s:ppShort((late[0] || open[0]).what, 90), a:'Open', go:go('incidents') });
+  var rev = hazards.filter(function(z){ return !z.archived && z.reviewDate && z.reviewDate <= today; }); if (rev.length) a.push({ ic:'flag', cls:'fw-warn', t:n(rev.length, 'hazard needs', 'hazards need') + ' a review', s:names(rev.map(function(z){ return z.name; })), a:'Open', go:go('hazards') });
+  var fix = firstAidChecks.filter(function(k){ return k.problems > 0 && !k.fixedAt; }); if (fix.length) a.push({ ic:'flag', cls:'fw-bad', t:'First aid kit has problems to fix', s:names(fix.map(function(k){ return k.kit; })), a:'Open', go:go('firstaid') });
+  var due = firstAidChecks.length || settings.firstAidKits ? ppKitsDue().filter(function(k){ return !k.due || k.due <= today; }) : []; if (due.length) a.push({ ic:'flag', cls:'fw-warn', t:n(due.length, 'first aid check is', 'first aid checks are') + ' due', s:names(due.map(function(k){ return k.kit; })), a:'Open', go:go('firstaid') });
   return a;
 }
 </script>

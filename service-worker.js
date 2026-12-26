@@ -2,7 +2,7 @@
 // - The app page is fetched fresh when there is signal (so updates arrive), and the saved copy is used when there is not.
 // - Scripts, fonts and icons are served from the saved copy and refreshed in the background.
 // - Database and login traffic is never touched here.
-const CACHE = 'farmwise-v9';
+const CACHE = 'farmwise-v10';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './favicon.svg', './favicon-32.png',
   './vendor/fonts.css', './vendor/fonts/inter-latin-400-normal.woff2', './vendor/fonts/inter-latin-600-normal.woff2',
   './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-firestore-compat.js', './vendor/chart.umd.js'];

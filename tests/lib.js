@@ -1,14 +1,15 @@
 // Shared helpers: serves the real app and points it at the local Firebase emulators. Never touches the live database.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
-const ROOT = path.join(__dirname, '..'), PROJECT = 'demo-farmwise', PORT = 5055;
-const FS = 'http://127.0.0.1:8080/v1/projects/' + PROJECT + '/databases/(default)/documents', AUTH = 'http://127.0.0.1:9099';
+const ROOT = path.join(__dirname, '..'), PROJECT = 'demo-farmwise', PORT = Number(process.env.FW_TEST_PORT || 5055);
+const DB_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080', AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
+const FS = 'http://' + DB_HOST + '/v1/projects/' + PROJECT + '/databases/(default)/documents', AUTH = 'http://' + AUTH_HOST;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 function appHtml() {
   let h = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const swap = (a, b) => { if (h.split(a).length !== 2) throw new Error('Test set-up: expected exactly one ' + a); h = h.replace(a, () => b); };
-  swap('firebase.initializeApp(firebaseConfig);', `firebaseConfig.projectId='${PROJECT}'; firebaseConfig.apiKey='demo'; (function(){ var init=firebase.initializeApp.bind(firebase); firebase.initializeApp=function(c,n){ var a=n?init(c,n):init(c); a.auth().useEmulator('${AUTH}',{disableWarnings:true}); a.firestore().useEmulator('127.0.0.1',8080,{merge:true}); return a; }; })(); firebase.initializeApp(firebaseConfig);`);
-  swap("connect-src 'self'", "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8080");
+  swap('firebase.initializeApp(firebaseConfig);', `firebaseConfig.projectId='${PROJECT}'; firebaseConfig.apiKey='demo'; (function(){ var init=firebase.initializeApp.bind(firebase); firebase.initializeApp=function(c,n){ var a=n?init(c,n):init(c); a.auth().useEmulator('${AUTH}',{disableWarnings:true}); a.firestore().useEmulator('127.0.0.1',${DB_HOST.split(':')[1]},{merge:true}); return a; }; })(); firebase.initializeApp(firebaseConfig);`);
+  swap("connect-src 'self'", "connect-src 'self' http://" + AUTH_HOST + " http://" + DB_HOST);
   return h;
 }
 function serve() {
@@ -31,13 +32,13 @@ async function ok(r) { if (!r.ok) throw new Error(r.status + ' ' + await r.text(
 const put = (p, d) => fetch(FS + '/' + p, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: fields(d) }) }).then(ok);
 const get = p => fetch(FS + '/' + p, { headers: H }).then(r => r.status === 404 ? null : ok(r).then(d => decF(d.fields)));
 const list = p => fetch(FS + '/' + p + '?pageSize=300', { headers: H }).then(ok).then(r => (r.documents || []).map(d => ({ id: d.name.split('/').pop(), ...decF(d.fields) })));
-const wipe = async () => { await fetch('http://127.0.0.1:8080/emulator/v1/projects/' + PROJECT + '/databases/(default)/documents', { method: 'DELETE', headers: H }); await fetch(AUTH + '/emulator/v1/projects/' + PROJECT + '/accounts', { method: 'DELETE', headers: H }); };
+const wipe = async () => { await fetch('http://' + DB_HOST + '/emulator/v1/projects/' + PROJECT + '/databases/(default)/documents', { method: 'DELETE', headers: H }); await fetch(AUTH + '/emulator/v1/projects/' + PROJECT + '/accounts', { method: 'DELETE', headers: H }); };
 const PW = 'correct-horse-9';
 const login = email => fetch(AUTH + '/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PW, returnSecureToken: true }) }).then(ok).then(r => r.localId);
 const URL_ = 'http://127.0.0.1:' + PORT + '/';
 async function open(browser, opts) {
   const ctx = await browser.newContext(Object.assign({ viewport: { width: 1360, height: 900 }, serviceWorkers: 'block' }, opts)), page = await ctx.newPage();
-  page.problems = [];
+  page.problems = []; page.setDefaultTimeout(Number(process.env.FW_TIMEOUT || 30000));
   page.on('pageerror', e => page.problems.push('page error: ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
   page.on('console', m => { const t = m.text(); if (/Content Security Policy|Refused to/.test(t) && !/frame-ancestors/.test(t)) page.problems.push('blocked by CSP: ' + t); });
   page.on('dialog', d => d.accept());

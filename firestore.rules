@@ -248,6 +248,7 @@ service cloud.firestore {
         }
         allow read: if can(farmId, ['ops_view', 'ops_edit', 'harvest_view', 'ops_spray', 'spray_approve']);
         allow create: if safeId(id) && (moving(farmId) || (goodAmounts() && can(farmId, ['ops_edit', 'ops_spray'])
+          && (!('enteredByUid' in incoming()) || incoming().enteredByUid == request.auth.uid)
           && ((!markedDemo() && !incoming().keys().hasAny(approvalKeys())) || (isAdmin(farmId) && markedDemo()))));
         allow update: if moving(farmId);
         // Approve: once, by the person signed in, at the server's time, and nothing else changes.
@@ -317,7 +318,7 @@ service cloud.firestore {
       match /storeChecks/{id} {
         allow read: if seesChemicals();
         allow create: if safeId(id) && can(farmId, ['chem_add']) && stamped() && incoming().items is list && incoming().items.size() <= 60
-          && !incoming().keys().hasAny(['fixedAt', 'fixedByUid']) && (!markedDemo() || isAdmin(farmId));
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() && !incoming().keys().hasAny(['fixedAt', 'fixedByUid', 'fixedBy', 'fixedNote'])));
         // A problem can be marked as fixed once. The check itself stays as it was.
         allow update: if can(farmId, ['chem_add']) && !('fixedAt' in resource.data)
           && onlyChanges(['fixedAt', 'fixedBy', 'fixedByUid', 'fixedNote']) && hasText('fixedNote', 3)

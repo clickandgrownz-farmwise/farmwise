@@ -15,7 +15,7 @@ The product started from a private farm dashboard. **No data, name, logo, addres
 ## Files
 ```
 index.html            the whole app (~13.6k lines: HTML, CSS, JS inline). This IS the source. No build step.
-service-worker.js     caching worker (cache name farmwise-v9). Network-first for html/js/json, stale-while-revalidate for the rest. Skips Firebase/Google hosts.
+service-worker.js     caching worker (cache name farmwise-v10). Network-first for html/js/json, stale-while-revalidate for the rest. Skips Firebase/Google hosts.
 manifest.json, icon-192.png, icon-512.png, favicon.svg, favicon-32.png, logo-mark.svg   branding
 templates/SOP-template.docx   Word template users download for SOP import
 docs/ROADMAP.md       decisions, backlog, known issues
@@ -40,6 +40,10 @@ Collections: buyers, products, invoices, documents, germBatches, transplantLogs,
 - Farm settings (in `settings/company`): `farmStyle` ('hydro' | 'field' | 'mixed', default hydro; styles live in `FW_FARM_STYLES`, add dairy etc. there), `farmSize` + `farmSizeUnit` (ha, acre, m2, ft2), `areas:[{name,size}]` (bays/blocks; empty means the style's defaults), `harvestUnit`.
 - Harvest: new fields `qty, unit` (kg, t, lb, crates, bunches, trays, bins, units), `unitKg`, `kg`, `block`, `areaHarvested`, `areaUnit`. Old records with only `crates` are read as crates. Products may have `harvestUnit`, `harvestUnitKg`.
 - SOP sign-off: collection `sopSignoffs` `{sopId,sopTitle,sopVersion,sopRevision,staffName,signedAt (farm tz text),tz,signedAtMs,signedAtServer,signedByUid,signedByEmail,statement}`. SOPs carry `revision`; editing title, version or text bumps it and older signatures show "Sign again".
+- Chemicals: `chemicals` `{name,active,approvalNo,form:'liquid'|'powder',phi,reentryHours,crops,supplier,minStock,archived}`. Stock is never stored: it is the sum of `stockMoves` `{chemicalId,type:'delivery'|'use'|'useBack'|'count'|'disposal',qty (signed, mL or g),unit,batch,expiry,date,sprayId,reason,by,byUid,atServer}`, which can only be added to. `storeChecks` (`items:[{text,ok,note}]`, can be marked fixed once), `chemDisposals`, `equipment`, `equipmentLogs` (`type:'clean'|'calibrate'|'service'|'repair'|'fault'`; condition and due dates are worked out from these). Labels, invoices and certificates are in `farmFiles` `{area:'chem',linkId,kind,mimeType,fileData}`. The store checklist and its interval are in `settings/company` (`storeCheckItems`, `storeCheckDays`).
+- Spray log extras: `finishTime, crop, mixed, reentryHours, reentryUntil, windSpeed, windUnit, windDir, applicatorCert, contractor, stockFrom:'own'|'contractor', equipmentId, equipmentName, used:[{chemicalId,name,active,approvalNo,qty,unit,batch}], enteredBy, enteredByUid`. Approval (`approvedBy, approvedByUid, approvedAt, approvedAtServer`) locks it. Every later save needs a `history` record.
+- `history` `{col,recId,action,reason,before,by,byUid,atServer}`: how a record looked before a change. The rules check that `before` is true and that sprays, chemicals and equipment cannot be changed without one. Use `ceKeptBatch()`.
+- Harvest inside a withholding period needs an admin and a reason, kept as `phiOverride` on the harvest.
 - Delivery: signed packing slip fields on the invoice: `deliveryStatus:'delivered', deliveredAt (text, farm time zone), deliveredAtServer (server timestamp), deliveryTz, receiverName, receiverRole, signatureData, deliveryNotes`.
 
 ## Features and where they live
@@ -50,6 +54,8 @@ Collections: buyers, products, invoices, documents, germBatches, transplantLogs,
 - CSV import centre: `IMP_TYPES` (products, expenses, spray/nutrient/IPM logs, invoices) with downloadable templates. Buyers have no import on purpose.
 - Invoice PDF import (the Invoices page "Import invoices" button): `parseInvoicePages` (pure parser, reads PDF.js text items by position), `handlePDFImportFiles`, `showImportPreview`, `confirmInvoiceImport` near the end of `index.html`. It detects unknown buyers and offers to add them (prefilled from the invoice), skips duplicates, checks totals. Tested only on one invoice layout; add a new test file for each new layout.
 - FarmWise v3 block (search `FarmWise v3`, last script): settings save feedback, farm style labels (`data-fs` attributes, `fwApplyFarmStyle`), 7-day forecast and spray windows (`fwBuildWeek`, Open-Meteo), Today on the farm items on Home, clickable rows (`tr.fw-click-row` with `data-open`), stepped spray calculator (`spx*`), harvest units (`FW_HARVEST_UNITS`, `fwHarvestKg`), SOP sign-off and training records (`fwSignSop`, `fwOpenTraining`).
+- FarmWise v4 block (search `FarmWise v4`, last script): Chemicals and Equipment pages (`ce*`, `eq*`), one shared form window (`ceForm`), products used and warnings on the spray form (`_spUsed`, `ceSprayWarn`), spray approval and corrections (`openSprayView`, `approveSpray`), harvest stop (`ceHarvestHold`), due soon items on Home (`ceAttention`). `ceCommit()` saves without signal and says so.
+- Dates: use `fwLocalToday()` and `fwAddDays()`. `todayStr()` is UTC and can be a day out.
 - Delivery stamping: `serverNow()`, `fmtInTz()`, `farmTz()`; date/time inputs on the delivery modal are read-only; signed slips are locked; signing is refused offline. Settings has a Time zone select (defaults to browser zone).
 
 ## Product decisions already made (do not reverse without asking)

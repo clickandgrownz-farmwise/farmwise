@@ -15,6 +15,9 @@ npm run app          the app in a browser: login, moving old records, every page
 
 - `rules.test.js`: who is allowed and who is refused, for each kind of record.
 - `app.test.js`, `files.test.js`: use the app the way a person would. `lib.js` holds the shared set-up.
+- `chemicals.test.js`: products, stock, equipment, spray approval and corrections, the harvest stop, and saving without signal.
 - `check-escaping.js`: reads `index.html`. `escaping-allowed.json` lists the few expressions a person read and judged safe.
+
+Run one test file on its own with `npx firebase emulators:exec --config ../firebase.json --project demo-farmwise --only auth,firestore "node chemicals.test.js"`.
 
 When adding a new invoice layout to the PDF import, add a made-up example of it here. Never use a real customer's invoice.

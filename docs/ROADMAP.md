@@ -10,6 +10,13 @@ Order is a suggestion; Chintan decides. "Now" items block selling to a second fa
 5. **Privacy policy and terms.** Needed before other farms join. A lawyer should check them.
 6. **Decide on the "bulk mark delivered" (unsigned) action**: keep, limit to admins, or remove.
 
+## Audit records, agreed 26 Dec 2026 (one pull request per section, in this order)
+1. Chemicals and equipment: built. Products, stock, store checks, disposal, equipment, full spray record with approval, harvest stop.
+2. People and safety. 3. Trace and recall. 4. Water, soil and tests (must work in every country). 5. Audit centre. Then harvest timesheets.
+6. Money: expenses and payments with receipt photos linked to crops and blocks, invoicing and payment receipts, then Xero, then MYOB. FarmWise stays the farm system, not the ledger.
+
+Waiting on Chintan: the NZGAP checklist and a sample water report. Until then those lists stay editable in the app. Do not say the app is GlobalG.A.P. compliant.
+
 ## UI/UX redesign (priority)
 Chintan wants a premium, polished look and said the design work will happen in Claude Code. Questions to ask him first: a reference app he likes, keep or change the forest/cream/gold palette, redesign everything vs bug pass first. Mobile-first for the spray calculator and packing slips (used in the field). Keep one file unless he agrees otherwise.
 

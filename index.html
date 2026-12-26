@@ -1487,7 +1487,7 @@ td .gap-8{align-items:center;}
       <!-- LOG -->
       <div class="sp-panel" id="sp-panel-log">
         <div class="page-header-row" style="margin-bottom:12px;">
-          <div class="sp-muted">Record every spray application for compliance.</div>
+          <div class="sp-muted">Record each spray the same day. Approving a record locks it.</div>
           <div class="gap-8">
             <button class="btn btn-ghost btn-sm" onclick="exportSectionPDF('spraylog')">PDF</button>
             <button class="btn btn-ghost btn-sm" onclick="exportSectionCSV('spraylog')">CSV</button>
@@ -1496,10 +1496,38 @@ td .gap-8{align-items:center;}
           </div>
         </div>
         <div class="table-wrap"><table>
-          <thead><tr><th>Date</th><th>Product/Mix</th><th>Bays treated</th><th>Rate/Notes</th><th>Operator</th><th>Weather</th><th>PHI (days)</th><th>Safe harvest</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Date</th><th>Product or mix</th><th>Area and crop</th><th>Rate</th><th>Sprayed by</th><th>Safe harvest</th><th>Approval</th><th>Actions</th></tr></thead>
           <tbody id="spray-tbody"></tbody>
         </table></div>
       </div>
+    </div>
+
+    <!-- CHEMICALS: products, stock, store checks, disposal -->
+    <div class="page" id="page-chemicals">
+      <div class="page-header-row page-header">
+        <div><h1>Chemicals</h1><p>What is in the store, what came in, what was used and how it was thrown away.</p></div>
+        <div class="gap-8" id="ce-actions"></div>
+      </div>
+      <div class="sp-tabs" id="ce-tabs">
+        <button type="button" class="sp-tab" data-tab="products" onclick="ceTab('products')">Products</button>
+        <button type="button" class="sp-tab" data-tab="stock" onclick="ceTab('stock')">Stock movements</button>
+        <button type="button" class="sp-tab" data-tab="checks" onclick="ceTab('checks')">Store checks</button>
+        <button type="button" class="sp-tab" data-tab="disposal" onclick="ceTab('disposal')">Disposal</button>
+      </div>
+      <div id="ce-note" class="sp-muted" style="margin-bottom:12px;"></div>
+      <div class="table-wrap"><table><thead id="ce-thead"></thead><tbody id="ce-tbody"></tbody></table></div>
+    </div>
+
+    <!-- EQUIPMENT: cleaning, calibration, service, faults -->
+    <div class="page" id="page-equipment">
+      <div class="page-header-row page-header">
+        <div><h1>Equipment</h1><p>Sprayers, scales and meters, with their cleaning, calibration and repairs.</p></div>
+        <div class="gap-8" id="eq-actions"></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Equipment</th><th>Condition</th><th>Last cleaned</th><th>Last calibrated</th><th>Next due</th><th>Actions</th></tr></thead>
+        <tbody id="eq-tbody"></tbody>
+      </table></div>
     </div>
 
     <!-- OPERATIONS: NUTRIENT LOG -->
@@ -1867,7 +1895,7 @@ td .gap-8{align-items:center;}
       <!-- DEMO DATA -->
       <div class="card" style="max-width:620px;margin-top:24px;">
         <div class="section-title" style="margin-top:0;">Demo data</div>
-        <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:12px;">Fill every section with a made-up farm so you can try FarmWise or show it to someone: buyers, crops, invoices and packing slips, germination to harvest, spray recipes and logs, SOPs, tasks and visitors. A few records are left incomplete on purpose, so you can see how gaps look before an audit. Your own records are not touched, and removing the demo deletes only the demo records. Admins only.</p>
+        <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:12px;">Fill every section with a made-up farm so you can try FarmWise or show it to someone: buyers, crops, invoices and packing slips, germination to harvest, spray recipes and logs, chemicals, equipment, SOPs, tasks and visitors. A few records are left incomplete on purpose, so you can see how gaps look before an audit. Your own records are not touched, and removing the demo deletes only the demo records. Admins only.</p>
         <div id="demo-status" style="font-size:var(--fs-sm);font-weight:500;margin-bottom:10px;"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" id="demo-load-btn" class="btn btn-outline btn-sm" onclick="fwLoadDemoData()">Load demo data</button>
@@ -2765,39 +2793,84 @@ Please find attached your account statement..."></textarea></div>
 </div>
 
 <div class="modal-overlay" id="spray-modal">
-  <div class="modal modal-lg">
-    <h2>Log spray application</h2>
+  <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="spray-modal-title">
+    <h2 id="spray-modal-title">Log spray application</h2>
     <input type="hidden" id="spray-id">
-    <div class="form-row">
-      <div class="form-group"><label>Date</label><input type="date" id="spray-date"></div>
-      <div class="form-group"><label>Time</label><input type="time" id="spray-time"></div>
+    <div class="sp-warn" id="spray-correct-note" style="margin:0 0 14px;" hidden></div>
+    <div class="ce-row3">
+      <div class="form-group"><label for="spray-date">Date</label><input type="date" id="spray-date" onchange="calcSafeHarvest()"></div>
+      <div class="form-group"><label for="spray-time">Start time</label><input type="time" id="spray-time" onchange="calcSafeHarvest()"></div>
+      <div class="form-group"><label for="spray-finish">Finish time</label><input type="time" id="spray-finish" onchange="calcSafeHarvest()"></div>
     </div>
-    <div class="form-group"><label>Product / mix</label>
-      <select id="spray-product-select" onchange="onSprayProductSelect()" style="margin-bottom:6px;"><option value="">-- Select from register or type custom --</option></select>
-      <input type="text" id="spray-product" placeholder="Product or mix name">
+    <div class="form-group"><label for="spray-product-select">Recipe or product</label>
+      <select id="spray-product-select" onchange="onSprayProductSelect()" style="margin-bottom:6px;"><option value="">Choose a recipe, or type a name below</option></select>
+      <input type="text" id="spray-product" aria-label="Product or mix name" placeholder="Product or mix name">
     </div>
     <div class="form-group"><label><span data-fs="areasLabel">Bays</span> treated</label>
       <div id="spray-area-list" class="fw-area-list" data-name="spray-bay" data-all="1"></div>
     </div>
+    <div class="form-row">
+      <div class="form-group"><label for="spray-crop">Crop treated</label><input type="text" id="spray-crop" list="spray-crop-list" placeholder="Separate several with a comma" onchange="ceSprayWarn()"><datalist id="spray-crop-list"></datalist></div>
+      <div class="form-group"><label for="spray-target">Target pest / disease</label><input type="text" id="spray-target" placeholder="e.g. Aphids, Pythium"></div>
+    </div>
     <div class="form-group fw-field-only" id="spray-area-wrap"><label for="spray-area-treated">Area sprayed <small style="font-weight:400;" data-fs="sizeUnitShort">(ha)</small></label><input type="number" id="spray-area-treated" min="0" step="any" inputmode="decimal" placeholder="e.g. 1.5"></div>
     <div class="form-row">
-      <div class="form-group"><label>Rate / dilution</label><input type="text" id="spray-rate" placeholder="e.g. 5ml per litre"></div>
-      <div class="form-group"><label>Volume applied (L)</label><input type="number" id="spray-volume" placeholder="e.g. 10" step="0.1"></div>
+      <div class="form-group"><label for="spray-volume">Volume applied (L)</label><input type="number" id="spray-volume" min="0" step="any" inputmode="decimal" placeholder="e.g. 10" oninput="ceVolumeChanged()"></div>
+      <div class="form-group"><label for="spray-mixed">New mix made (L)</label><input type="number" id="spray-mixed" min="0" step="any" inputmode="decimal" oninput="ceMixedChanged()"><div class="fw-hint">Sets how much product left the store. Leave out mix already in the tank.</div></div>
     </div>
+    <div class="form-group"><label for="spray-rate">Rate / dilution</label><input type="text" id="spray-rate" placeholder="e.g. 5 mL per litre"></div>
+
+    <div class="ce-used">
+      <div class="ce-used-head"><strong>Products used</strong>
+        <select id="spray-stockfrom" aria-label="Where the products came from" onchange="ceUsedRender()"><option value="own">From our store</option><option value="contractor">Brought by a contractor</option></select></div>
+      <div id="spray-used"></div>
+      <button type="button" class="btn btn-outline btn-sm" onclick="ceUsedAdd()">+ Add product</button>
+    </div>
+    <div class="sp-warn" id="spray-warn" role="status" style="margin:0 0 14px;" hidden></div>
+
     <div class="form-row">
-      <div class="form-group"><label>Target pest / disease</label><input type="text" id="spray-target" placeholder="e.g. Aphids, Pythium"></div>
-      <div class="form-group"><label>PHI (days until harvest)</label><input type="number" id="spray-phi" placeholder="0" min="0" oninput="calcSafeHarvest()"></div>
+      <div class="form-group"><label for="spray-phi">Days until harvest (PHI)</label><input type="number" id="spray-phi" placeholder="0" min="0" oninput="calcSafeHarvest()"></div>
+      <div class="form-group"><label for="spray-reentry">Hours until people can go back in</label><input type="number" id="spray-reentry" placeholder="0" min="0" step="any" oninput="calcSafeHarvest()"></div>
     </div>
-    <div class="form-row">
-      <div class="form-group"><label>Weather conditions</label><input type="text" id="spray-weather" placeholder="e.g. Calm, low humidity"></div>
-      <div class="form-group"><label>Operator</label><input type="text" id="spray-operator" placeholder="Name"></div>
+    <div id="spray-safe-harvest" style="font-size:var(--fs-sm);padding:8px 12px;background:var(--fw-ok-bg);border-radius:var(--radius);display:none;color:var(--fw-ok);margin-bottom:14px;"></div>
+
+    <div class="ce-row3">
+      <div class="form-group"><label for="spray-wind">Wind speed (<span id="spray-wind-unit">km/h</span>)</label><input type="number" id="spray-wind" min="0" step="any" inputmode="decimal"></div>
+      <div class="form-group"><label for="spray-winddir">Wind from</label><select id="spray-winddir"><option value="">Not recorded</option><option>Calm</option><option>Indoors</option><option>N</option><option>NE</option><option>E</option><option>SE</option><option>S</option><option>SW</option><option>W</option><option>NW</option></select></div>
+      <div class="form-group"><label for="spray-weather">Weather</label><input type="text" id="spray-weather" placeholder="e.g. 14 degrees, dry"></div>
     </div>
-    <div id="spray-safe-harvest" style="font-size:var(--fs-sm);padding:8px 12px;background:var(--fw-ok-bg);border-radius:var(--radius);display:none;color:var(--forest);"></div>
-    <div class="form-group"><label>Notes</label><textarea id="spray-notes" rows="2" placeholder="Additional notes"></textarea></div>
+    <div class="ce-row3">
+      <div class="form-group"><label for="spray-operator">Sprayed by</label><input type="text" id="spray-operator" placeholder="Name" onchange="ceOperatorChanged()"></div>
+      <div class="form-group"><label for="spray-cert">Applicator certificate no.</label><input type="text" id="spray-cert"></div>
+      <div class="form-group"><label for="spray-contractor">Contractor company</label><input type="text" id="spray-contractor" placeholder="If not your own staff"></div>
+    </div>
+    <div class="form-group"><label for="spray-equipment">Sprayer used</label><select id="spray-equipment" onchange="ceSprayWarn()"></select></div>
+    <div class="form-group"><label for="spray-notes">Notes</label><textarea id="spray-notes" rows="2" placeholder="Leftover mix, drift, anything unusual"></textarea></div>
+    <div class="form-group" id="spray-reason-wrap" hidden><label for="spray-reason">Why is this record being changed?</label><input type="text" id="spray-reason" maxlength="500"></div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('spray-modal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveSpray()">Save log</button>
+      <button class="btn btn-primary" id="spray-save-btn" onclick="saveSpray()">Save log</button>
     </div>
+  </div>
+</div>
+
+<!-- CHEMICALS AND EQUIPMENT: one form window and one record window, filled by the FarmWise v4 script -->
+<div class="modal-overlay" id="ce-form-modal">
+  <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="ce-form-title">
+    <h2 id="ce-form-title"></h2>
+    <form id="ce-form-body" onsubmit="event.preventDefault();ceFormSave();"></form>
+    <div class="sp-err" id="ce-form-error" role="alert" hidden></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="closeModal('ce-form-modal')">Cancel</button>
+      <button type="button" class="btn btn-primary" id="ce-form-save" onclick="ceFormSave()">Save</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="ce-view-modal">
+  <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="ce-view-title">
+    <h2 id="ce-view-title"></h2>
+    <div id="ce-view-body"></div>
+    <div class="modal-footer" id="ce-view-foot"></div>
   </div>
 </div>
 
@@ -3255,6 +3328,7 @@ Please find attached your account statement..."></textarea></div>
   <div class="modal modal-lg">
     <h2 id="harvest-modal-title">New harvest entry</h2>
     <input type="hidden" id="harvest-id">
+    <div class="ce-hold" id="harvest-hold" role="alert" hidden></div>
 
     <div class="form-row">
       <div class="form-group">
@@ -4864,15 +4938,37 @@ async function fwFileKind(file) {
   return '';
 }
 const FW_FILE_HELP = 'Only PDF, JPG and PNG files can be added.';
+// The database holds about 1 MB per record, and a stored file grows by a third, so 750 KB is the real limit.
+const FW_FILE_MAX = 750000;
+// Makes a large photo small enough to keep. Phone photos are usually 2 to 5 MB.
+async function fwShrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('This photo could not be opened.')); i.src = url; });
+    for (const [side, q] of [[1800, 0.8], [1400, 0.7], [1000, 0.6]]) {
+      const k = Math.min(1, side / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      const small = await new Promise(ok => c.toBlob(ok, 'image/jpeg', q));
+      if (small && small.size <= FW_FILE_MAX) return small;
+    }
+  } finally { URL.revokeObjectURL(url); }
+  throw new Error('This photo is too large to keep. Try a smaller one.');
+}
 async function fwReadFile(file) {
-  if (file.size > 900000) throw new Error('File too large (max 900 KB).');
-  const kind = await fwFileKind(file);
+  let kind = await fwFileKind(file);
   if (!kind) throw new Error(FW_FILE_HELP);
+  if (file.size > FW_FILE_MAX) {
+    if (kind === 'application/pdf') throw new Error('This PDF is too large (max 750 KB). A photo of the page also works.');
+    file = await fwShrinkPhoto(file); kind = 'image/jpeg';
+  }
   const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
   return { kind, data: 'data:' + kind + ';base64,' + String(url).split(',')[1] };
 }
 function viewDoc(id) {
-  const doc = docs.find(d => d.id === id);
+  fwOpenFile(docs.find(d => d.id === id));
+}
+function fwOpenFile(doc) {
   if (!doc || !doc.fileData) return;
   try {
     // Opened as exactly a PDF or a picture, never as a web page, whatever was stored.
@@ -5101,6 +5197,8 @@ function _origShowPage(name){
   if(name==='germination'){renderGermination();}
   if(name==='transplant'){renderTransplantLog();}
   if(name==='spray'){spOnShow();}
+  if(name==='chemicals'){ceRender();}
+  if(name==='equipment'){eqRender();}
   if(name==='spraylog'){renderSprayLog();}
   if(name==='nutrientlog'){renderNutrientLog();}
   if(name==='ipmlog'){renderIPMLog();}
@@ -6559,13 +6657,17 @@ const ALL_PERMISSIONS = [
   { key: 'ops_ipm',      label: 'IPM Log',                group: 'Crop Management' },
   { key: 'ops_sops',     label: 'View SOPs',              group: 'Crop Management' },
   { key: 'ops_edit',     label: 'Add/Edit Operations Records', group: 'Crop Management' },
+  { key: 'spray_approve', label: 'Approve and Correct Sprays', group: 'Chemicals & Equipment' },
+  { key: 'chem_view',    label: 'View Chemicals & Equipment', group: 'Chemicals & Equipment' },
+  { key: 'chem_add',     label: 'Record Deliveries, Checks & Equipment Work', group: 'Chemicals & Equipment' },
+  { key: 'chem_edit',    label: 'Add/Edit Products, Equipment & Stock Counts', group: 'Chemicals & Equipment' },
   { key: 'visitor_records', label: 'View & Export Visitor Records', group: 'Admin' },
   { key: 'harvest_view', label: 'View & Add Harvest Log', group: 'Crop Management' },
 ];
 
 const ROLE_PRESETS = {
   admin: ALL_PERMISSIONS.map(p => p.key),
-  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit'],
+  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit'],
   accounts: ['inv_view','inv_pay','inv_send','ps_view','buy_view','sales_view','exp_view','exp_edit','stmt_view','stmt_send','aging_view','docs_view'],
   driver: ['ps_view','ps_deliver','inv_view','ops_view','ops_transplant'],
   custom: []
@@ -7013,12 +7115,13 @@ const PAGE_PERMISSIONS = {
   'aging':'aging_view','comms':'comms_view','documents':'docs_view',
   'germination':'ops_view','transplant':'ops_view','spraylog':'ops_spray',
   'nutrientlog':'ops_nutrient','ipmlog':'ops_ipm','sprayregister':'ops_spray','spray':'ops_spray',
-  'sops':'ops_sops','cropregister':'ops_view','tasks':'admin_tasks','settings':'settings_access','my-profile':'dashboard','users-manage':'settings_access'
+  'chemicals':'chem_view','equipment':'chem_view','sops':'ops_sops','cropregister':'ops_view','tasks':'admin_tasks','settings':'settings_access','my-profile':'dashboard','users-manage':'settings_access'
 };
 function canSeePage(page) {
   if (!page || page==='dashboard' || page==='my-profile' || page==='visitor-register') return true;
   if (page==='harvestlog') return currentUserRole==='admin' || hasPermission('harvest_view') || hasPermission('ops_view');
   if (page==='users-manage') return currentUserRole==='admin' || hasPermission('settings_access');
+  if (page==='chemicals' || page==='equipment') return currentUserRole==='admin' || hasPermission('chem_view') || hasPermission('chem_add') || hasPermission('chem_edit');
   if (currentUserRole==='admin') return true;
   const perm = PAGE_PERMISSIONS[page];
   if (!perm) return true;
@@ -7558,79 +7661,28 @@ function renderTransplantLog(){
 // ===== SPRAY LOG =====
 function _origOpenSprayModal() {
   document.getElementById('spray-id').value = '';
-  document.getElementById('spray-date').value = todayStr();
+  document.getElementById('spray-date').value = fwLocalToday();
   document.getElementById('spray-time').value = new Date().toTimeString().slice(0, 5);
   ['spray-product','spray-rate','spray-volume','spray-target','spray-phi','spray-weather','spray-operator','spray-notes','spray-area-treated'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   document.querySelectorAll('input[name="spray-bay"]').forEach(cb => cb.checked = false);
   document.getElementById('spray-safe-harvest').style.display = 'none';
   // Populate spray register dropdown
   const sel = document.getElementById('spray-product-select');
-  if (sel) sel.innerHTML = '<option value="">-- Select from register --</option>' + sprayRegister.map(s => '<option value="' + fwEsc(s.id) + '">' + fwEsc(s.name) + '</option>').join('');
+  if (sel) sel.innerHTML = '<option value="">Choose a recipe, or type a name below</option>'
+    + (sprayRegister.length ? '<optgroup label="Recipes">' + sprayRegister.map(s => '<option value="' + fwEsc(s.id) + '">' + fwEsc(s.name) + '</option>').join('') + '</optgroup>' : '')
+    + (chemicals.some(c => !c.archived) ? '<optgroup label="Single products">' + chemicals.filter(c => !c.archived).map(c => '<option value="chem:' + fwEsc(c.id) + '">' + fwEsc(c.name) + '</option>').join('') + '</optgroup>' : '');
   openModal('spray-modal');
 }
 
 function calcSafeHarvest() {
-  const phi = parseInt(document.getElementById('spray-phi').value) || 0;
-  const date = document.getElementById('spray-date').value;
-  if (!date || phi <= 0) { document.getElementById('spray-safe-harvest').style.display = 'none'; return; }
-  const safeDate = new Date(date);
-  safeDate.setDate(safeDate.getDate() + phi);
-  const el = document.getElementById('spray-safe-harvest');
-  el.style.display = 'block';
-  el.textContent = 'Safe harvest date: ' + formatDate(safeDate.toISOString().split('T')[0]) + ' (after ' + phi + ' day PHI)';
-}
-
-async function saveSpray() {
-  const date = document.getElementById('spray-date').value;
-  const product = document.getElementById('spray-product').value.trim();
-  if (!date || !product) { toast('Date and product are required', true); return; }
-  const bays = [...document.querySelectorAll('input[name="spray-bay"]:checked')].map(cb => cb.value);
-  const phi = parseInt(document.getElementById('spray-phi').value) || 0;
-  let safeHarvestDate = '';
-  if (phi > 0) { const sd = new Date(date); sd.setDate(sd.getDate() + phi); safeHarvestDate = sd.toISOString().split('T')[0]; }
-  const data = {
-    date, time: document.getElementById('spray-time').value,
-    product, rate: document.getElementById('spray-rate').value.trim(),
-    volume: parseFloat(document.getElementById('spray-volume').value) || 0,
-    bays, target: document.getElementById('spray-target').value.trim(),
-    phi, safeHarvestDate,
-    weather: document.getElementById('spray-weather').value.trim(),
-    operator: document.getElementById('spray-operator').value.trim(),
-    notes: document.getElementById('spray-notes').value.trim(),
-    createdAt: firebase.firestore.FieldValue.serverTimestamp()
-  };
-  const id = document.getElementById('spray-id').value;
-  if (id) await db.collection('sprayLogs').doc(id).update(data);
-  else await db.collection('sprayLogs').add(data);
-  closeModal('spray-modal');
-  await loadOpsData();
-  renderSprayLog();
-  toast('Spray log saved!');
-}
-
-function renderSprayLog() {
-  const tbody = document.getElementById('spray-tbody');
-  if (!tbody) return;
-  if (!sprayLogs.length) { tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state"><p>No spray logs yet.</p></div></td></tr>'; return; }
-  tbody.innerHTML = sprayLogs.map(s => '<tr>'
-    + '<td>' + fwEsc(formatDate(s.date)) + (s.time ? ' ' + fwEsc(s.time) : '') + '</td>'
-    + '<td><strong>' + (fwEsc(s.product || '–')) + '</strong></td>'
-    + '<td>' + (s.bays && s.bays.length ? s.bays.map(b => fwEsc(fwAreaLabel(b))).join(', ') : '–') + '</td>'
-    + '<td style="font-size:var(--fs-sm);">' + (fwEsc(s.rate || '–')) + (s.volume ? ' / ' + fwEsc(s.volume) + 'L' : '') + '</td>'
-    + '<td>' + (fwEsc(s.operator || '–')) + '</td>'
-    + '<td style="font-size:0.8rem;color:var(--text-light);">' + (fwEsc(s.weather || '–')) + '</td>'
-    + '<td>' + (fwEsc(s.phi || 0)) + ' days</td>'
-    + '<td>' + (s.safeHarvestDate ? fwEsc(formatDate(s.safeHarvestDate)) : '–') + '</td>'
-    + '<td><div class="gap-8">'
-    + '<button class="btn btn-ghost btn-sm" onclick="editSpray(\'' + fwJs(s.id) + '\')">Edit</button>'
-    + '<button class="btn btn-danger btn-sm" onclick="deleteSpray(\'' + fwJs(s.id) + '\')">Delete</button>'
-    + '</div></td></tr>').join('');
-}
-
-async function deleteSpray(id) {
-  if (!confirm('Delete this spray log?')) return;
-  await db.collection('sprayLogs').doc(id).delete();
-  await loadOpsData(); renderSprayLog(); toast('Deleted.');
+  const phi = parseInt(document.getElementById('spray-phi').value) || 0, date = document.getElementById('spray-date').value;
+  const until = ceReentryUntil(date, document.getElementById('spray-time').value, document.getElementById('spray-finish').value, fwNum(document.getElementById('spray-reentry').value));
+  const el = document.getElementById('spray-safe-harvest'), parts = [];
+  if (date && phi > 0) parts.push('Safe to harvest from ' + formatDate(fwAddDays(date, phi)) + '.');
+  if (until) parts.push('People can go back in from ' + ceUntilText(until) + '.');
+  el.style.display = parts.length ? 'block' : 'none';
+  el.textContent = parts.join(' ');
+  ceSprayWarn();
 }
 
 // ===== NUTRIENT LOG =====
@@ -8344,11 +8396,15 @@ function getTransplantRows() {
 
 function getSprayRows() {
   return sprayLogs.map(s => ({
-    'Date': formatDate(s.date), 'Time': s.time||'', 'Product': s.product||'',
-    'Bays': (s.bays||[]).join(', '), 'Rate': s.rate||'', 'Volume (L)': s.volume||'',
+    'Date': formatDate(s.date), 'Time': s.time||'', 'Finish': s.finishTime||'', 'Product': s.product||'',
+    'Products used': (s.used||[]).map(u=>u.name+' '+ceAmount(Number(u.qty)||0,u.unit)+(u.batch?' batch '+u.batch:'')).join('; '),
+    'Active ingredients': (s.used||[]).map(u=>u.active||'').filter(Boolean).join('; '), 'Registration numbers': (s.used||[]).map(u=>u.approvalNo||'').filter(Boolean).join('; '),
+    'Bays': (s.bays||[]).join(', '), 'Crop': s.crop||'', 'Rate': s.rate||'', 'Volume (L)': s.volume||'',
     'Target Pest': s.target||'', 'PHI (days)': s.phi||0,
     'Safe Harvest Date': s.safeHarvestDate?formatDate(s.safeHarvestDate):'',
-    'Weather': s.weather||'', 'Operator': s.operator||'', 'Notes': s.notes||''
+    'Re-entry': s.reentryUntil?ceUntilText(s.reentryUntil):'', 'Weather': s.weather||'', 'Wind': [s.windSpeed!=null?s.windSpeed+' '+(s.windUnit||'km/h'):'',s.windDir||''].filter(Boolean).join(' '),
+    'Operator': s.operator||'', 'Certificate': s.applicatorCert||'', 'Contractor': s.contractor||'', 'Sprayer': s.equipmentName||'', 'Notes': s.notes||'',
+    'Approved by': s.approvedBy||'', 'Approved at': s.approvedAt||''
   }));
 }
 
@@ -9207,14 +9263,14 @@ function fwWmo(code, isDay) { var w = FW_WMO[code] || ['03', 'cloudy']; return {
 
 async function fwFetchOpenMeteo(coords) {
   var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + coords.lat + '&longitude=' + coords.lng
-    + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day'
+    + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day,wind_speed_10m'
     + '&hourly=temperature_2m,relative_humidity_2m,weather_code,is_day&forecast_days=2&timezone=auto&timeformat=unixtime';
   var res = await fetch(url);
   if (!res.ok) throw new Error('Open-Meteo error ' + res.status);
   var j = await res.json();
   var cur = j.current || {};
   var w = fwWmo(cur.weather_code, cur.is_day);
-  var current = { main: { temp: cur.temperature_2m, humidity: Math.round(cur.relative_humidity_2m), feels_like: cur.apparent_temperature }, weather: [w] };
+  var current = { main: { temp: cur.temperature_2m, humidity: Math.round(cur.relative_humidity_2m), feels_like: cur.apparent_temperature }, weather: [w], wind: { speed: (cur.wind_speed_10m || 0) / 3.6 } };
   var list = [], h = j.hourly || {}, now = Date.now() / 1000;
   (h.time || []).forEach(function (t, i) {
     if (t > now && list.length < 24) list.push({ dt: t, main: { temp: h.temperature_2m[i], humidity: Math.round(h.relative_humidity_2m[i]) } });
@@ -9580,6 +9636,8 @@ function openSprayModal() {
       const el = document.getElementById('spray-weather');
       if (el && !el.value) {
         el.value = fwTemp(c.main.temp, true) + ', ' + c.main.humidity + '% humidity, ' + (c.weather[0]?.description || '');
+        const wind = document.getElementById('spray-wind');
+        if (wind && !wind.value && c.wind && c.wind.speed >= 0) wind.value = parseInt(fwWindKmh(c.wind.speed * 3.6)); // forecast is in metres per second
       }
     }, 100);
   }
@@ -12407,8 +12465,8 @@ function exportSectionPDF(section) {
     })); title='Transplant Log';
     cols=['Batch #','Date Transplanted','Crop','Bay','Beds','Qty Transplanted','Qty Sown','Success %'];
   } else if (section === 'spraylog') {
-    rows = sprayLogs.map(s => ({'Date':formatDate(s.date),'Time':s.time||'','Product':s.product||'','Bays':(s.bays||[]).join(', '),'Rate':s.rate||'','Target':s.target||'','PHI (days)':s.phi||0,'Safe Harvest':formatDate(s.safeHarvestDate),'Operator':s.operator||'','Weather':s.weather||'','Notes':s.notes||''}));
-    title='Spray Log'; cols=['Date','Time','Product','Bays','Rate','Target','PHI (days)','Safe Harvest','Operator','Weather','Notes'];
+    rows = getSprayRows();
+    title='Spray Log'; cols=['Date','Time','Finish','Product','Products used','Bays','Crop','Target Pest','Safe Harvest Date','Operator','Sprayer','Approved by'];
   } else if (section === 'nutrientlog') {
     rows = nutrientLogs.map(n => ({'Date':formatDate(n.date),'Time':n.time||'','EC Target':n.ecTarget||'','EC Actual':n.ecActual||'','pH Target':n.phTarget||'','pH Actual':n.phActual||'','Nutrients':n.nutrients||'','Tank Vol (L)':n.tankVol||'','Operator':n.operator||'','Notes':n.notes||''}));
     title='Nutrient Log'; cols=['Date','Time','EC Target','EC Actual','pH Target','pH Actual','Nutrients','Tank Vol (L)','Operator','Notes'];
@@ -12423,7 +12481,7 @@ function exportSectionPDF(section) {
     cols = ['Batch #','Date Transplanted','Crop','Bay(s)','Beds','Qty Transplanted','Success %'];
   } else if (section === 'spraylog') {
     rows = getSprayRows(); title = 'Spray Log';
-    cols = ['Date','Time','Product','Bays','Rate','Target Pest','PHI (days)','Safe Harvest Date','Operator'];
+    cols = ['Date','Time','Finish','Product','Products used','Bays','Crop','Target Pest','Safe Harvest Date','Operator','Sprayer','Approved by'];
   } else if (section === 'nutrientlog') {
     rows = getNutrientRows(); title = 'Nutrient Log';
     cols = ['Date','Time','EC Target','EC Actual','pH Target','pH Actual','Nutrients Added','Operator'];
@@ -13030,6 +13088,8 @@ function fwJs(s){ return String(s==null?'':s).replace(/[^A-Za-z0-9_ .-]/g,functi
 function fwUrl(u){ u=String(u==null?'':u).trim(); return /^(https:\/\/|blob:|data:image\/(png|jpeg|webp|svg\+xml)[;,])/i.test(u)?fwEsc(u):''; }
 function fwNum(s){ if(typeof s==='number') return s; var t=String(s==null?'':s).replace(/[$,\s]/g,''); if(t==='') return NaN; return parseFloat(t); }
 function fwIso(y,mo,d){ if(mo<1||mo>12||d<1||d>31) return ''; var dt=new Date(Date.UTC(y,mo-1,d)); if(dt.getUTCMonth()!==mo-1) return ''; return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
+// Adds days to a yyyy-mm-dd date. Works in UTC, so a clock change (daylight saving) never moves it by a day.
+function fwAddDays(iso,n){ var d=new Date(iso+'T00:00:00Z'); if(isNaN(d)) return ''; d.setUTCDate(d.getUTCDate()+Number(n)); return d.toISOString().slice(0,10); }
 var FW_MONTHS={jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
 // Dates are read day-first (31/01/2026) as used in NZ, AU and the UK. ISO (2026-01-31) always works.
 function fwParseDate(s){
@@ -13201,7 +13261,7 @@ function spEditRender(){
     var powder=ing.form==='powder';
     var unit=ing.rateType==='percent'?(powder?'% w/v':'% v/v'):ing.rateType==='perHa'?(powder?'kg/ha':'L/ha'):(powder?'g/L':'mL/L');
     h+='<div class="sp-edit-grid">'
-      +'<input type="text" value="'+fwEsc(ing.name)+'" placeholder="Product name" oninput="spIng('+i+',\'name\',this.value)">'
+      +'<input type="text" list="sp-chem-list" value="'+fwEsc(ing.name)+'" placeholder="Product name" oninput="spIng('+i+',\'name\',this.value)">'
       +'<select onchange="spIng('+i+',\'form\',this.value);spEditRender()"><option value="liquid"'+(!powder?' selected':'')+'>Liquid</option><option value="powder"'+(powder?' selected':'')+'>Powder</option></select>'
       +'<select onchange="spIng('+i+',\'rateType\',this.value);spEditRender()"><option value="perL"'+(ing.rateType==='perL'?' selected':'')+'>Per litre</option><option value="perHa"'+(ing.rateType==='perHa'?' selected':'')+'>Per hectare</option><option value="percent"'+(ing.rateType==='percent'?' selected':'')+'>Percentage</option></select>'
       +'<div style="display:flex;gap:6px;align-items:center;"><input type="number" step="any" min="0" value="'+fwEsc(ing.rate)+'" placeholder="0" oninput="spIng('+i+',\'rate\',this.value)"><span class="sp-muted">'+unit+'</span></div>'
@@ -13211,6 +13271,7 @@ function spEditRender(){
   h+='<button type="button" class="btn btn-outline btn-sm" onclick="spAddIng()">+ Add ingredient</button>';
   if(needsHa) h+='<div class="form-group" style="margin-top:14px;"><label>Spray volume per hectare (L/ha)</label><input type="number" min="0" step="any" value="'+fwEsc(e.sprayVolPerHa)+'" oninput="spEdit.sprayVolPerHa=this.value;spPreviewAll()" placeholder="e.g. 500"><div class="sp-muted">Needed to turn per-hectare rates into an amount per litre.</div></div>';
   h+='<div class="form-group" style="margin-top:14px;"><label>Notes (mixing order, safety, storage)</label><textarea rows="3" oninput="spEdit.notes=this.value">'+fwEsc(e.notes)+'</textarea></div>';
+  h+='<datalist id="sp-chem-list">'+chemicals.filter(function(c){return !c.archived;}).map(function(c){return '<option value="'+fwEsc(c.name)+'"></option>';}).join('')+'</datalist>';
   document.getElementById('sp-edit-body').innerHTML=h; spPreviewAll();
 }
 function spIng(i,k,v){ spEdit.rateSets[spEdit.active].ingredients[i][k]=v; spPreviewAll(); }
@@ -13219,7 +13280,8 @@ function spPreviewAll(){
   set.ingredients.forEach(function(ing,i){
     var el=document.getElementById('sp-pl-'+i); if(!el) return;
     var p=spPerLitre(ing,spEdit.sprayVolPerHa);
-    el.textContent=p.error?('Not ready: '+p.error):('= '+(Math.round(p.value*1000)/1000)+' '+p.unit+' per litre of spray');
+    var c=ceChemByName(ing.name);
+    el.textContent=(p.error?('Not ready: '+p.error):('= '+(Math.round(p.value*1000)/1000)+' '+p.unit+' per litre of spray'))+(!ing.name?'':c?'. Linked to stock.':chemicals.length?'. Not on the Chemicals page, so stock will not change.':'');
   });
 }
 function spAddIng(){ spEdit.rateSets[spEdit.active].ingredients.push(spNewIngredient()); spEditRender(); }
@@ -13235,7 +13297,7 @@ async function saveSprayReg(){
   if(!spIsAdmin()){ toast('Only administrators can save recipes',true); return; }
   var e=spEdit; var name=(e.name||'').trim();
   if(!name){ toast('Recipe name is required',true); return; }
-  var needHa=false, sets=[];
+  var needHa=false, sets=[], needPhi={days:0,name:''};
   for(var s=0;s<e.rateSets.length;s++){
     var set=e.rateSets[s], ings=[];
     for(var i=0;i<set.ingredients.length;i++){
@@ -13244,14 +13306,18 @@ async function saveSprayReg(){
       var rate=fwNum(ing.rate);
       if(!(rate>=0)){ toast('Enter a rate for '+ing.name,true); return; }
       if(ing.rateType==='perHa') needHa=true;
-      ings.push({name:ing.name.trim(),form:ing.form==='powder'?'powder':'liquid',rateType:ing.rateType||'perL',rate:rate});
+      var chem=ceChemByName(ing.name), powder=ing.form==='powder';
+      if(chem&&(ceUnit(chem)==='g')!==powder){ toast(chem.name+' is a '+(powder?'liquid':'powder')+' on the Chemicals page. Change the form here to match.',true); return; }
+      if(chem&&(chem.phi||0)>needPhi.days) needPhi={days:chem.phi,name:chem.name};
+      ings.push({name:chem?chem.name:ing.name.trim(),chemicalId:chem?chem.id:'',form:powder?'powder':'liquid',rateType:ing.rateType||'perL',rate:rate});
     }
     if(!ings.length){ toast('Rate set "'+(set.name||('Set '+(s+1)))+'" needs at least one ingredient',true); return; }
     sets.push({name:(set.name||'').trim()||('Rate set '+(s+1)),ingredients:ings});
   }
   var vol=fwNum(e.sprayVolPerHa);
   if(needHa&&!(vol>0)){ toast('Enter the spray volume per hectare (needed for per-hectare rates)',true); return; }
-  var who=spWho(), today=todayStr();
+  if((parseInt(e.phi)||0)<needPhi.days){ toast(needPhi.name+' needs '+needPhi.days+' days before harvest. Set the PHI to at least that.',true); return; }
+  var who=spWho(), today=fwLocalToday();
   var data={name:name,target:(e.target||'').trim(),phi:parseInt(e.phi)||0,notes:(e.notes||'').trim(),sprayVolPerHa:vol>0?vol:0,rateSets:sets,approvedBy:who,approvedAt:today,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
   try{
     if(e.id){
@@ -13369,7 +13435,8 @@ function spUpdateLogSnapshot(){
   var idx=rs&&rs.style.display!=='none'?(parseInt(rs.value)||0):(parseInt(rs&&rs.value)||0);
   var set=r.rateSets[idx]||r.rateSets[0];
   _spSnapshot={recipeId:r.id,recipeName:r.name,recipeVersion:r.version||1,rateSetName:set.name,sprayVolPerHa:r.sprayVolPerHa||0,
-    ingredients:set.ingredients.map(function(i){var p=spPerLitre(i,r.sprayVolPerHa);return {name:i.name,form:i.form,rateType:i.rateType,rate:i.rate,perLitre:Math.round(p.value*1000)/1000,unit:p.unit};})};
+    ingredients:set.ingredients.map(function(i){var p=spPerLitre(i,r.sprayVolPerHa);return {name:i.name,chemicalId:i.chemicalId||'',form:i.form,rateType:i.rateType,rate:i.rate,perLitre:Math.round(p.value*1000)/1000,unit:p.unit};})};
+  ceUsedFromRecipe();
   var rateEl=document.getElementById('spray-rate');
   if(rateEl) rateEl.value=_spSnapshot.ingredients.map(function(i){return i.name+' '+i.perLitre+' '+i.unit+'/L';}).join('; ');
 }
@@ -13381,6 +13448,11 @@ function onSprayProductSelect(){
     var anchor=document.getElementById('spray-product-select'); anchor.parentNode.insertBefore(rs,document.getElementById('spray-product'));
   }
   if(!id){ _spSnapshot=null; rs.style.display='none'; return; }
+  if(id.indexOf('chem:')===0){
+    var c=ceChem(id.slice(5)); _spSnapshot=null; rs.style.display='none'; if(!c) return;
+    document.getElementById('spray-product').value=c.name; document.getElementById('spray-phi').value=c.phi||0; document.getElementById('spray-reentry').value=c.reentryHours||'';
+    _spUsed=[]; ceUsedAdd(c.id); calcSafeHarvest(); return;
+  }
   var r=sprayRegister.find(function(x){return x.id===id;}); if(!r) return;
   document.getElementById('spray-product').value=r.name;
   document.getElementById('spray-phi').value=r.phi||0;
@@ -13390,6 +13462,7 @@ function onSprayProductSelect(){
     rs.innerHTML=r.rateSets.map(function(s,i){return '<option value="'+i+'">'+fwEsc(s.name)+'</option>';}).join('');
     rs.style.display=r.rateSets.length>1?'block':'none'; spUpdateLogSnapshot();
   } else { _spSnapshot=null; rs.style.display='none'; }
+  calcSafeHarvest();
 }
 function spLogFromCalc(){
   var r=sprayRegister.find(function(x){return x.id===spCalc.recipeId;}); if(!r) return;
@@ -13397,50 +13470,114 @@ function spLogFromCalc(){
   openSprayModal();
   document.getElementById('spray-product-select').value=r.id; onSprayProductSelect();
   var rs=document.getElementById('spray-rateset-select'); if(rs&&rs.options.length){ rs.value=String(spCalc.setIdx); spUpdateLogSnapshot(); }
-  document.getElementById('spray-volume').value=c.tank;
+  document.getElementById('spray-volume').value=c.tank; document.getElementById('spray-mixed').value=c.make; ceMixedChanged();
   document.getElementById('spray-notes').value=spCalc.mode==='top'?('Top-up: '+spFmtL(c.left)+' left in tank + '+spFmtL(c.make)+' new mix = '+spFmtL(c.tank)+'.'):('Fresh batch: '+spFmtL(c.tank)+'.');
   spTab('log');
 }
 var _spOrigOpenSprayModal=window.openSprayModal;
-window.openSprayModal=function(){ _spSnapshot=null; var rs=document.getElementById('spray-rateset-select'); if(rs) rs.style.display='none'; _spOrigOpenSprayModal(); };
+window.openSprayModal=function(){
+  _spSnapshot=null; _spUsed=[]; _spUsedWas=null;
+  var rs=document.getElementById('spray-rateset-select'); if(rs) rs.style.display='none';
+  ['spray-finish','spray-crop','spray-mixed','spray-reentry','spray-wind','spray-winddir','spray-cert','spray-contractor','spray-reason'].forEach(function(k){ document.getElementById(k).value=''; });
+  document.getElementById('spray-mixed').removeAttribute('data-typed'); document.getElementById('spray-stockfrom').value='own';
+  document.getElementById('spray-wind-unit').textContent=fwTempUnit()==='F'?'mph':'km/h';
+  document.getElementById('spray-crop-list').innerHTML=(getCropProducts().length?getCropProducts():crops).map(function(c){return '<option value="'+fwEsc(c.name)+'"></option>';}).join('');
+  spFillSprayers('');
+  document.getElementById('spray-modal-title').textContent='Log spray application'; document.getElementById('spray-save-btn').textContent='Save log';
+  document.getElementById('spray-correct-note').hidden=true; document.getElementById('spray-reason-wrap').hidden=true;
+  _spOrigOpenSprayModal(); ceUsedRender();
+};
+function spFillSprayers(current){
+  document.getElementById('spray-equipment').innerHTML='<option value="">'+(equipment.length?'Not recorded':'None yet. Add sprayers on the Equipment page.')+'</option>'+equipment.filter(function(q){return (!q.archived&&(q.kind==='Sprayer'||q.kind==='Vehicle'||q.kind==='Other'))||q.id===current;}).map(function(q){return '<option value="'+fwEsc(q.id)+'"'+(q.id===current?' selected':'')+'>'+fwEsc(q.name)+'</option>';}).join('');
+}
 function editSpray(id){
   var s=sprayLogs.find(function(x){return x.id===id;}); if(!s) return;
+  var locked=!!s.approvedAtServer;
+  if(!hasPermission(locked?'spray_approve':'ops_edit')){ toast(locked?'This spray is approved and locked. Someone who approves sprays can correct it.':'You do not have permission to change spray records.',true); return; }
   openSprayModal();
   var set=function(k,v){ var el=document.getElementById(k); if(el) el.value=(v==null?'':v); };
-  set('spray-id',s.id); set('spray-date',s.date); set('spray-time',s.time); set('spray-product',s.product); set('spray-rate',s.rate);
-  set('spray-volume',s.volume||''); set('spray-target',s.target); set('spray-phi',s.phi||''); set('spray-weather',s.weather); set('spray-operator',s.operator); set('spray-notes',s.notes); set('spray-area-treated',s.areaTreated||'');
+  set('spray-id',s.id); set('spray-date',s.date); set('spray-time',s.time); set('spray-finish',s.finishTime); set('spray-product',s.product); set('spray-rate',s.rate); set('spray-crop',s.crop);
+  set('spray-volume',s.volume||''); set('spray-mixed',s.mixed||''); set('spray-target',s.target); set('spray-phi',s.phi||''); set('spray-reentry',s.reentryHours||''); set('spray-weather',s.weather||' '); set('spray-wind',s.windSpeed); set('spray-winddir',s.windDir);
+  set('spray-operator',s.operator); set('spray-cert',s.applicatorCert); set('spray-contractor',s.contractor); set('spray-notes',s.notes); set('spray-area-treated',s.areaTreated||''); set('spray-stockfrom',s.stockFrom||'own');
+  if(s.windUnit) document.getElementById('spray-wind-unit').textContent=s.windUnit;
+  if(s.mixed) document.getElementById('spray-mixed').setAttribute('data-typed','1');
   document.querySelectorAll('input[name="spray-bay"]').forEach(function(cb){ cb.checked=(s.bays||[]).indexOf(cb.value)>=0; });
   _spSnapshot=s.recipeSnapshot||null;
-  if(typeof calcSafeHarvest==='function') calcSafeHarvest();
-  setTimeout(function(){ set('spray-weather',s.weather); },250);
+  _spUsed=(s.used||[]).map(function(u){ return Object.assign({typed:true},u); }); _spUsedWas=s.stockFrom==='contractor'?[]:(s.used||[]);
+  spFillSprayers(s.equipmentId||''); ceUsedRender(); calcSafeHarvest();
+  document.getElementById('spray-modal-title').textContent=locked?'Correct approved spray':'Edit spray';
+  document.getElementById('spray-save-btn').textContent=locked?'Save correction':'Save changes';
+  document.getElementById('spray-reason-wrap').hidden=!locked;
+  var n=document.getElementById('spray-correct-note'); n.hidden=!locked; n.textContent='Approved by '+(s.approvedBy||'')+' on '+(s.approvedAt||'')+'. The approved version stays in the change history.';
 }
 async function saveSpray(){
-  var date=document.getElementById('spray-date').value, product=document.getElementById('spray-product').value.trim();
+  var val=function(k){ return ceTrim((document.getElementById(k)||{}).value); }, num=function(k){ var n=fwNum((document.getElementById(k)||{}).value); return n>=0?n:0; };
+  var date=val('spray-date'), product=val('spray-product'), id=val('spray-id'), btn=document.getElementById('spray-save-btn');
+  if(btn.disabled) return;
   if(!date||!product){ toast('Date and product are required',true); return; }
-  var bays=[].slice.call(document.querySelectorAll('input[name="spray-bay"]:checked')).map(function(cb){return cb.value;});
-  var phi=parseInt(document.getElementById('spray-phi').value)||0, safe='';
-  if(phi>0){ var sd=new Date(date); sd.setDate(sd.getDate()+phi); safe=sd.toISOString().split('T')[0]; }
-  var data={date:date,time:document.getElementById('spray-time').value,product:product,rate:document.getElementById('spray-rate').value.trim(),
-    volume:parseFloat(document.getElementById('spray-volume').value)||0,bays:bays,target:document.getElementById('spray-target').value.trim(),
-    phi:phi,safeHarvestDate:safe,weather:document.getElementById('spray-weather').value.trim(),operator:document.getElementById('spray-operator').value.trim(),
+  if(date>fwLocalToday()){ toast('The spray date is in the future.',true); return; }
+  var old=id?sprayLogs.find(function(x){return x.id===id;}):null, locked=!!(old&&old.approvedAtServer), reason=val('spray-reason');
+  if(locked&&reason.length<3){ toast('Say why this approved record is being changed.',true); return; }
+  var phi=Math.ceil(num('spray-phi')), need=ceMaxPhi();
+  if(phi<need.days){ toast(need.name+' needs '+need.days+' days before harvest. Set the days until harvest to at least that.',true); return; }
+  var picked=[].slice.call(document.querySelectorAll('input[name="spray-bay"]:checked')).map(function(cb){return cb.value;});
+  // Keep areas that are no longer in Settings, so editing an old record never drops where it was sprayed.
+  var shown=[].slice.call(document.querySelectorAll('input[name="spray-bay"]')).map(function(cb){return cb.value;});
+  var bays=picked.concat(old?(old.bays||[]).filter(function(b){return shown.indexOf(b)<0;}):[]);
+  var used=_spUsed.filter(function(u){return u.name&&(u.chemicalId||u.qty>0);}).map(function(u){ var c=ceChem(u.chemicalId)||{}; return {chemicalId:u.chemicalId||'',name:u.name,active:c.active||u.active||'',approvalNo:c.approvalNo||u.approvalNo||'',qty:Number(u.qty)||0,unit:u.unit,batch:u.chemicalId?(u.batch||''):''}; });
+  var blank=used.find(function(u){return u.chemicalId&&!(u.qty>0);}); if(blank){ toast('Enter how much '+blank.name+' was used, or remove it.',true); return; }
+  var eqEl=document.getElementById('spray-equipment'), hours=num('spray-reentry'), wind=val('spray-wind');
+  var data={date:date,time:val('spray-time'),finishTime:val('spray-finish'),product:product,rate:val('spray-rate'),crop:val('spray-crop'),
+    volume:num('spray-volume'),mixed:num('spray-mixed'),bays:bays,target:val('spray-target'),
+    phi:phi,safeHarvestDate:phi>0?fwAddDays(date,phi):'',reentryHours:hours,reentryUntil:ceReentryUntil(date,val('spray-time'),val('spray-finish'),hours),
+    weather:val('spray-weather'),windSpeed:wind===''?null:num('spray-wind'),windUnit:document.getElementById('spray-wind-unit').textContent,windDir:val('spray-winddir'),
+    operator:val('spray-operator'),applicatorCert:val('spray-cert'),contractor:val('spray-contractor'),stockFrom:val('spray-stockfrom')||'own',
+    equipmentId:eqEl.value,equipmentName:eqEl.value?eqEl.options[eqEl.selectedIndex].text:'',used:used,
     notes:document.getElementById('spray-notes').value.trim(),recipeSnapshot:_spSnapshot||null,
-    areaTreated:parseFloat((document.getElementById('spray-area-treated')||{}).value)||0,areaUnit:(settings.farmSizeUnit||'ha'),createdAt:firebase.firestore.FieldValue.serverTimestamp()};
-  var id=document.getElementById('spray-id').value;
-  if(id) await db.collection('sprayLogs').doc(id).update(data); else await db.collection('sprayLogs').add(data);
-  closeModal('spray-modal'); await loadOpsData(); renderSprayLog(); toast('Spray log saved!');
+    areaTreated:num('spray-area-treated'),areaUnit:(old&&old.areaUnit)||settings.farmSizeUnit||'ha'};
+  var label=btn.textContent; btn.disabled=true; btn.textContent='Saving...';
+  try{
+    var b, ref, was=[];
+    if(id){
+      var k=await ceKeptBatch('sprayLogs',id,locked?'corrected':'changed',reason); b=k.batch; ref=k.ref;
+      was=k.before.stockFrom==='contractor'?[]:(k.before.used||[]);
+      data.updatedAt=ceNow(); data.historyId=k.historyId; b.update(ref,data);
+    } else {
+      b=db.batch(); ref=db.collection('sprayLogs').doc();
+      data.enteredBy=spWho(); data.enteredByUid=ceUid(); data.createdAt=ceNow(); b.set(ref,data);
+    }
+    ceUsedMoves(was,data.stockFrom==='own'?used:[],ref.id,date,id?'Spray record changed: '+product:product).forEach(function(m){ b.set(db.collection('stockMoves').doc(),m); });
+    var r=await ceCommit(b);
+    closeModal('spray-modal'); await loadOpsData(); renderSprayLog(); renderSidebar(); ceSaid(r,locked?'Correction saved':'Spray log saved');
+  }catch(e){ toast(fwDenied(e)?'Not saved. You do not have permission, or someone approved or changed this record since you opened it. Reload and try again.':'Not saved: '+e.message,true); }
+  finally{ btn.disabled=false; btn.textContent=label; }
+}
+async function deleteSpray(id){
+  var s=sprayLogs.find(function(x){return x.id===id;}); if(!s) return;
+  if(s.approvedAtServer){ toast('This spray is approved, so it cannot be deleted. Correct it instead.',true); return; }
+  if(!confirm('Delete this spray record? Any stock it used goes back into the store. A copy stays in the change history.')) return;
+  try{
+    var k=await ceKeptBatch('sprayLogs',id,'deleted','');
+    k.batch.delete(k.ref);
+    ceUsedMoves(k.before.stockFrom==='contractor'?[]:k.before.used,[],id,fwLocalToday(),'Spray record deleted: '+(s.product||'')).forEach(function(m){ k.batch.set(db.collection('stockMoves').doc(),m); });
+    var r=await ceCommit(k.batch); await loadOpsData(); renderSprayLog(); ceSaid(r,'Spray record deleted');
+  }catch(e){ toast(fwDenied(e)?'Not deleted. You do not have permission, or the record is approved.':'Not deleted: '+e.message,true); }
 }
 function renderSprayLog(){
   var tbody=document.getElementById('spray-tbody'); if(!tbody) return;
-  if(!sprayLogs.length){ tbody.innerHTML='<tr><td colspan="9"><div class="empty-state"><p>No spray logs yet.</p></div></td></tr>'; return; }
+  if(!sprayLogs.length){ tbody.innerHTML='<tr><td colspan="8"><div class="empty-state"><p>No sprays recorded yet.</p></div></td></tr>'; return; }
+  var edit=hasPermission('ops_edit'), approve=hasPermission('spray_approve');
   tbody.innerHTML=sprayLogs.map(function(s){
-    var sn=s.recipeSnapshot;
-    return '<tr><td>'+fwEsc(formatDate(s.date))+(s.time?' '+fwEsc(s.time):'')+'</td>'
-      +'<td><strong>'+fwEsc(s.product||'–')+'</strong>'+(sn?'<div class="sp-muted">Recipe v'+fwEsc(sn.recipeVersion)+(sn.rateSetName?' - '+fwEsc(sn.rateSetName):'')+'</div>':'')+'</td>'
-      +'<td>'+(s.bays&&s.bays.length?s.bays.map(function(b){return fwEsc(fwAreaLabel(b));}).join(', ')+(s.areaTreated?'<br><small class="fw-muted">'+fwEsc(s.areaTreated+' '+fwAreaUnitShort(s.areaUnit))+'</small>':''):'–')+'</td>'
-      +'<td style="font-size:var(--fs-sm);">'+fwEsc(s.rate||'–')+(s.volume?' / '+fwEsc(s.volume)+'L':'')+'</td>'
-      +'<td>'+fwEsc(s.operator||'–')+'</td><td style="font-size:0.8rem;color:var(--text-light);">'+fwEsc(s.weather||'–')+'</td>'
-      +'<td>'+(fwEsc(s.phi||0))+' days</td><td>'+(s.safeHarvestDate?fwEsc(formatDate(s.safeHarvestDate)):'–')+'</td>'
-      +'<td><div class="gap-8"><button class="btn btn-ghost btn-sm" onclick="editSpray(\''+fwJs(s.id)+'\')">Edit</button><button class="btn btn-danger btn-sm" onclick="deleteSpray(\''+fwJs(s.id)+'\')">Delete</button></div></td></tr>';
+    var sn=s.recipeSnapshot, ok=!!s.approvedAtServer, jid=fwJs(s.id);
+    return '<tr class="fw-click-row" data-open="spray" data-id="'+fwEsc(s.id)+'" tabindex="0" title="Open spray record"><td>'+fwEsc(formatDate(s.date))+(s.time?'<div class="sp-muted">'+fwEsc([s.time,s.finishTime].filter(Boolean).join(' to '))+'</div>':'')+'</td>'
+      +'<td><strong>'+fwEsc(s.product||'–')+'</strong>'+(sn?'<div class="sp-muted">Recipe v'+fwEsc(sn.recipeVersion)+(sn.rateSetName?', '+fwEsc(sn.rateSetName):'')+'</div>':'')+'</td>'
+      +'<td>'+(s.bays&&s.bays.length?s.bays.map(function(b){return fwEsc(fwAreaLabel(b));}).join(', ')+(s.areaTreated?'<br><small class="fw-muted">'+fwEsc(s.areaTreated+' '+fwAreaUnitShort(s.areaUnit))+'</small>':''):'–')+(s.crop?'<div class="sp-muted">'+fwEsc(s.crop)+'</div>':'')+'</td>'
+      +'<td style="font-size:var(--fs-sm);">'+fwEsc(s.rate||'–')+(s.volume?'<div class="sp-muted">'+fwEsc(s.volume)+' L applied</div>':'')+'</td>'
+      +'<td>'+fwEsc(s.operator||'–')+(s.contractor?'<div class="sp-muted">'+fwEsc(s.contractor)+'</div>':'')+'</td>'
+      +'<td>'+(s.safeHarvestDate?fwEsc(formatDate(s.safeHarvestDate)):'–')+'</td>'
+      +'<td>'+(ok?'<span class="badge fw-ok">Approved</span><div class="sp-muted">'+fwEsc(s.approvedBy)+'</div>':'<span class="badge">Not approved</span>')+'</td>'
+      +'<td><div class="gap-8">'+(!ok&&approve?'<button class="btn btn-ghost btn-sm" onclick="openSprayView(\''+fwEsc(jid)+'\')">Review</button>':'<button class="btn btn-ghost btn-sm" onclick="openSprayView(\''+fwEsc(jid)+'\')">Open</button>')
+      +(ok?(approve?'<button class="btn btn-ghost btn-sm" onclick="editSpray(\''+fwEsc(jid)+'\')">Correct</button>':''):(edit?'<button class="btn btn-ghost btn-sm" onclick="editSpray(\''+fwEsc(jid)+'\')">Edit</button><button class="btn btn-danger btn-sm" onclick="deleteSpray(\''+fwEsc(jid)+'\')">Delete</button>':''))+'</div></td></tr>';
   }).join('');
 }
 
@@ -13666,7 +13803,7 @@ var IMP_TYPES={
     cols:[['date','Date',1,'EXAMPLE 2026-01-31'],['time','Time',0,'08:30'],['product','Product / mix',1,'Sample Mix'],['rate','Rate / dilution',0,'5 mL per litre'],['volume','Volume applied (L)',0,'100'],['bays','Bays treated',0,'1;2'],['target','Target',0,''],['phi','PHI (days)',0,'3'],['weather','Weather',0,''],['operator','Operator',0,''],['notes','Notes',0,'']],
     build:function(r){
       var d=fwParseDate(r.date); if(!d) throw new Error('Date not understood ("'+(r.date||'')+'")'); if(!r.product) throw new Error('Product is missing');
-      var phi=parseInt(r.phi)||0, safe=''; if(phi>0){ var s=new Date(d); s.setDate(s.getDate()+phi); safe=s.toISOString().split('T')[0]; }
+      var phi=parseInt(r.phi)||0, safe=''; if(phi>0) safe=fwAddDays(d,phi);
       return {collection:'sprayLogs',summary:d+' '+r.product,doc:{date:d,time:r.time||'',product:r.product,rate:r.rate||'',volume:fwNum(r.volume)||0,bays:String(r.bays||'').split(/[;|]/).map(function(x){return x.trim().toLowerCase();}).filter(Boolean),target:r.target||'',phi:phi,safeHarvestDate:safe,weather:r.weather||'',operator:r.operator||'',notes:r.notes||'',recipeSnapshot:null,createdAt:firebase.firestore.FieldValue.serverTimestamp()}};
     }},
   nutrientlog:{ title:'Nutrient dosing log', help:'One row per dosing record.',
@@ -14202,6 +14339,7 @@ var FW_ICONS = {
   book:'M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z', msg:'M21 12a8 8 0 0 1-12 7l-6 2 2-5a8 8 0 1 1 16-4',
   folder:'M3 6h6l2 2h10v11H3z', task:'M4 4h16v16H4zM8 12l3 3 5-6', badge:'M5 3h14v18H5zM12 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6M8 17a4 4 0 0 1 8 0',
   gear:'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4', person:'M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8M4 21c0-4 3.6-7 8-7s8 3 8 7',
+  lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', wrench:'M14.5 6.5a4 4 0 0 1 5-3.8l-2.6 2.6 1.8 1.8 2.6-2.6a4 4 0 0 1-5.4 4.9L7 18.3a2 2 0 1 1-2.8-2.8L13 6.6',
   flag:'M5 21V4h11l-1.5 4L16 12H5'
 };
 function fwIcon(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (FW_ICONS[k] || '') + '"></path></svg>'; }
@@ -14215,7 +14353,7 @@ var FW_NAV = [
   { title:'', items:[ ['dashboard','Home','home'], ['tasks','Tasks','task'] ] },
   { title:'Sales', items:[ ['invoices','Invoices','inv'], ['packingslips','Packing slips','truck'], ['buyers','Buyers','users'], ['products','Products','box'], ['statements','Statements','list'], ['aging','Aging report','clock'] ] },
   { title:'Money', items:[ ['sales','Sales report','chart'], ['expenses','Expenses','wallet'], ['rebates','Rebates','pct'] ] },
-  { title:'Growing', items:[ ['germination','Germination','sprout'], ['transplant','Transplant','move'], ['spray','Spray','drop'], ['nutrientlog','Nutrients','flask'], ['ipmlog','Pest control (IPM)','bug'], ['harvestlog','Harvest','basket'], ['sops','SOPs','book'] ] },
+  { title:'Growing', items:[ ['cropregister','Crop list','list'], ['germination','Germination','sprout'], ['transplant','Transplant','move'], ['spray','Spray','drop'], ['chemicals','Chemicals','lock'], ['equipment','Equipment','wrench'], ['nutrientlog','Nutrients','flask'], ['ipmlog','Pest control (IPM)','bug'], ['harvestlog','Harvest','basket'], ['sops','SOPs','book'] ] },
   { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['visitor-register','Visitor register','badge'] ] },
   { title:'Admin', items:[ ['users-manage','Users','users'], ['settings','Settings','gear'], ['my-profile','My profile','person'] ] }
 ];
@@ -14246,7 +14384,7 @@ function renderSidebar() {
   var c = fwCounts();
   var count = { tasks:c.tasks.length, invoices:c.overdue.length, packingslips:c.slips.length, germination:c.ready.length, sops:c.sops.length };
   nav.innerHTML = FW_NAV.map(function(g){
-    var items = g.items.filter(function(it){ return canSeePage(it[0]); });
+    var items = g.items.filter(function(it){ return canSeePage(it[0]) && (it[0] !== 'cropregister' || crops.length || !getCropProducts().length); }); // farms that tick crops on Products do not need the older crop list
     if (!items.length) return '';
     return '<div class="fw-nav-group">' + (g.title ? '<span class="fw-nav-title">' + fwEsc(g.title) + '</span>' : '')
       + items.map(function(it){
@@ -14295,6 +14433,7 @@ function fwSearch(q) {
   if (canSeePage('products')) (products || []).forEach(function(p){
     if ((p.name || '').toLowerCase().indexOf(q) > -1) res.push({ kind:'Product', label:p.name, go:"fwCloseSearch();showPage('products')" });
   });
+  if (canSeePage('chemicals')) chemicals.forEach(function(x){ if ((x.name + ' ' + (x.active || '')).toLowerCase().indexOf(q) > -1) res.push({ kind:'Chemical', label:x.name, go:"fwCloseSearch();ceProductView('" + fwJs(x.id) + "')" }); });
   if (canSeePage('germination') && typeof germBatches !== 'undefined') germBatches.forEach(function(b){
     if (String(b.batchNumber || '').toLowerCase().indexOf(q) > -1) res.push({ kind:'Batch', label:b.batchNumber, go:"fwCloseSearch();showPage('germination')" });
   });
@@ -14380,6 +14519,7 @@ function renderDashboard() {
     att.push({ ic:'truck', cls:'fw-info', t:c.slips.length + ' packing slip' + (c.slips.length === 1 ? '' : 's') + ' waiting for a signature', s:getBuyerName(s0.buyerId) + (s0.number ? ', ' + s0.number : '') + (c.slips.length > 1 ? ' and ' + (c.slips.length - 1) + ' more' : ''), a:'Open slips', go:"showPage('packingslips')" });
   }
   if (ops) fwHarvestHolds(today).forEach(function(hh){ att.push(hh); });
+  ceAttention(today).forEach(function(x){ att.push(x); });
   if (canSeePage('sops') && c.sops.length) {
     att.push({ ic:'book', cls:'fw-none', t:c.sops.length + ' SOP review' + (c.sops.length === 1 ? ' is' : 's are') + ' overdue', s:(c.sops[0].title || c.sops[0].name || 'SOP') + (c.sops.length > 1 ? ' and ' + (c.sops.length - 1) + ' more' : ''), a:'Review', go:"showPage('sops')" });
   }
@@ -14599,7 +14739,7 @@ function fwRenderActivity(fin, ops) {
 // ===== DEMO DATA =====
 // Loads a made-up farm (buyers, crops, invoices, growing records, sprays, SOPs and more) so every page has something to show.
 // Every record is tagged demo:true, and "Remove demo data" deletes only records with that tag. Admins only.
-var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs'];
+var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','history'];
 
 function fwDemoDay(offset) { var d = new Date(); d.setDate(d.getDate() + offset); return fwLocalDate(d); }
 // A simple drawn line used as the demo signature (an SVG picture, no real person's signature).
@@ -14691,37 +14831,76 @@ function fwDemoBuild() {
   add('harvest', { date:D(-2), crop:P.butter.name, batchRef:g1n, buyerId:B.hsm, crates:6, unitsPerCrate:12, units:72, plantsConsumed:72, plantsPerUnit:1, grade:'A', harvestedBy:'Jane Smith', invoiceId:i5.id, notes:'' });
   add('harvest', { date:D(-2), crop:P.spinach.name, batchRef:g1n, buyerId:'', crates:2, unitsPerCrate:10, units:20, plantsConsumed:40, plantsPerUnit:2, grade:'B', harvestedBy:'Sam Lee', invoiceId:'', notes:'B grade, sold at the gate.' });
 
+  // Chemicals, stock, store checks, disposal and equipment
+  var C = {}, who = 'Jane Smith';
+  function stamp(d) { return Object.assign({ by:who, byUid:ceUid(), atServer:ts }, d); }
+  function chem(key, name, active, form, phi, reentry, crops, got, batch, expiry, min) {
+    C[key] = { id:newId('chemicals'), name:name, form:form, active:active, approvalNo:'DEMO-' + (100 + Object.keys(C).length), batch:batch };
+    add('chemicals', { name:name, active:active, approvalNo:C[key].approvalNo, form:form, phi:phi, reentryHours:reentry, crops:crops, supplier:'Example Farm Supplies', minStock:min, notes:'Made-up product. Always follow a real label.', archived:false }, C[key].id);
+    move(key, 'delivery', got, -70, { expiry:expiry, supplier:'Example Farm Supplies', invoiceRef:'EFS-2041' });
+  }
+  function move(key, type, qty, day, more) { var c = C[key]; add('stockMoves', stamp(Object.assign({ chemicalId:c.id, chemicalName:c.name, type:type, qty:Math.round(qty * 1000) / 1000, unit:c.form === 'powder' ? 'g' : 'mL', batch:c.batch, date:D(day) }, more))); }
+  chem('copper', 'Example copper fungicide', 'copper hydroxide 350 g/L', 'liquid', 7, 24, 'Lettuce, Spinach', 5000, 'CU-118', D(320), 1000);
+  chem('wet', 'Example wetting agent', 'alkoxylated alcohol 900 mL/L', 'liquid', 0, 0, '', 1000, 'WA-07', D(22), 200);
+  chem('soap', 'Example insecticidal soap', 'potassium salts of fatty acids 285 g/L', 'liquid', 1, 4, 'Lettuce, Spinach, Coriander', 5000, 'SO-52', D(200), 4000);
+  chem('sulphur', 'Example sulphur powder', 'sulphur 800 g/kg', 'powder', 1, 24, 'Lettuce, Spinach', 2000, 'SU-31', D(410), 500);
+  chem('calcium', 'Example calcium foliar feed', 'calcium 170 g/L', 'liquid', 0, 0, '', 10000, 'CA-90', D(500), 2000);
+  chem('seaweed', 'Example seaweed extract', 'seaweed concentrate', 'liquid', 0, 0, '', 5000, 'SW-14', D(260), 1000);
+  chem('old', 'Example fungicide B', 'made-up active 250 g/L', 'liquid', 14, 24, 'Lettuce', 600, 'FB-02', D(-12), 0);
+  move('sulphur', 'count', -40, -15, { reason:'Monthly stock count (counted 1.96 kg, records said 2 kg)' });
+  var checks = CE_CHECKS.map(function (t) { return { text:t, ok:true, note:'' }; });
+  add('storeChecks', stamp({ date:D(-62), items:checks.map(function (x, i) { return i === 5 ? { text:x.text, ok:false, note:'Absorbent is half used. Order more.' } : x; }), problems:1, fixedAt:ts, fixedBy:who, fixedByUid:ceUid(), fixedNote:'New bag of absorbent added.' }));
+  add('storeChecks', stamp({ date:D(-33), items:checks, problems:0 }));
+  add('chemDisposals', stamp({ date:D(-40), kind:'containers', chemicalId:'', chemicalName:'', batch:'', qty:6, unit:'containers', method:'Container recycling scheme', place:'Example collection depot', receiptNo:'R-1182', rinsed:true, notes:'' }));
+  var E = { pack:newId('equipment'), boom:newId('equipment'), scale:newId('equipment'), meter:newId('equipment') };
+  add('equipment', { name:'Knapsack sprayer 1', kind:'Sprayer', serial:'KS-2201', location:'Chemical store', calibrateDays:180, serviceDays:365, startDate:D(-400), notes:'', archived:false }, E.pack);
+  add('equipment', { name:'Trolley sprayer', kind:'Sprayer', serial:'TS-0417', location:'Packhouse', calibrateDays:180, serviceDays:365, startDate:D(-300), notes:'200 L tank', archived:false }, E.boom);
+  add('equipment', { name:'Packhouse scales', kind:'Scales', serial:'SC-88', location:'Packhouse', calibrateDays:365, serviceDays:0, startDate:D(-500), notes:'', archived:false }, E.scale);
+  add('equipment', { name:'pH and EC meter', kind:'pH or EC meter', serial:'PE-19', location:'Tank room', calibrateDays:30, serviceDays:0, startDate:D(-200), notes:'', archived:false }, E.meter);
+  [[E.pack, 'Knapsack sprayer 1', 'calibrate', -45, 'pass', '1.18 L per minute, within 5% of the last check'], [E.pack, 'Knapsack sprayer 1', 'service', -45, 'pass', 'New seals'], [E.pack, 'Knapsack sprayer 1', 'clean', -1, 'pass', 'Rinsed three times'],
+   [E.boom, 'Trolley sprayer', 'calibrate', -172, 'pass', 'All nozzles within 4%'], [E.boom, 'Trolley sprayer', 'service', -172, 'pass', 'Filters changed'], [E.boom, 'Trolley sprayer', 'clean', -4, 'pass', 'Tank and lines flushed'],
+   [E.scale, 'Packhouse scales', 'calibrate', -90, 'pass', '1 kg test weight read 1.000 kg'], [E.meter, 'pH and EC meter', 'calibrate', -12, 'pass', 'pH 4 and 7 buffers, EC 1.41'], [E.meter, 'pH and EC meter', 'fault', -2, 'fail', 'Reading jumps around. Probe may be cracked.']]
+  .forEach(function (l) { add('equipmentLogs', stamp({ equipmentId:l[0], equipmentName:l[1], type:l[2], date:D(l[3]), result:l[4], doneBy:'Sam Lee', details:l[5] })); });
+
   // Spray recipes: one example of each kind
   var R = { copper:newId('sprayRegister'), soap:newId('sprayRegister'), calcium:newId('sprayRegister'), old:newId('sprayRegister') };
   var demoNote = 'Made-up demo recipe. Always follow the product label and local rules.';
-  var copperSets = [{ name:'Standard', ingredients:[{ name:'Example copper fungicide', form:'liquid', rateType:'perL', rate:2.5 }, { name:'Example wetting agent', form:'liquid', rateType:'percent', rate:0.05 }] }];
+  var copperSets = [{ name:'Standard', ingredients:[{ name:'Example copper fungicide', chemicalId:C.copper.id, form:'liquid', rateType:'perL', rate:2.5 }, { name:'Example wetting agent', chemicalId:C.wet.id, form:'liquid', rateType:'percent', rate:0.05 }] }];
   add('sprayRegister', { name:'Downy mildew protectant', target:'Downy mildew', phi:7, notes:demoNote + ' Version 2 raised the rate after a wet month.', sprayVolPerHa:0, rateSets:copperSets,
     approvedBy:'Jane Smith', approvedAt:D(-20), version:2,
     history:[{ version:1, replacedBy:'Jane Smith', replacedAt:new Date(Date.now() - 20 * 864e5).toISOString(), snapshot:{ name:'Downy mildew protectant', target:'Downy mildew', phi:7, notes:demoNote, sprayVolPerHa:0,
-      rateSets:[{ name:'Standard', ingredients:[{ name:'Example copper fungicide', form:'liquid', rateType:'perL', rate:2 }] }], ingredients:[], approvedBy:'Jane Smith', approvedAt:D(-90) } }] }, R.copper);
-  var soapSets = [{ name:'Standard', ingredients:[{ name:'Example insecticidal soap', form:'liquid', rateType:'percent', rate:1 }, { name:'Example sulphur powder', form:'powder', rateType:'perL', rate:3 }] }];
+      rateSets:[{ name:'Standard', ingredients:[{ name:'Example copper fungicide', chemicalId:C.copper.id, form:'liquid', rateType:'perL', rate:2 }] }], ingredients:[], approvedBy:'Jane Smith', approvedAt:D(-90) } }] }, R.copper);
+  var soapSets = [{ name:'Standard', ingredients:[{ name:'Example insecticidal soap', chemicalId:C.soap.id, form:'liquid', rateType:'percent', rate:1 }, { name:'Example sulphur powder', chemicalId:C.sulphur.id, form:'powder', rateType:'perL', rate:3 }] }];
   add('sprayRegister', { name:'Aphid and mite soft option', target:'Aphids, two-spotted mite', phi:1, notes:demoNote + ' Shows a percent rate (1% = 10 mL/L) and a powder in g/L.', sprayVolPerHa:0, rateSets:soapSets, approvedBy:'Jane Smith', approvedAt:D(-60), version:1, history:[] }, R.soap);
-  var calSets = [{ name:'Seedlings', ingredients:[{ name:'Example calcium foliar feed', form:'liquid', rateType:'perHa', rate:1.5 }] },
-                 { name:'Established crop', ingredients:[{ name:'Example calcium foliar feed', form:'liquid', rateType:'perHa', rate:3 }, { name:'Example seaweed extract', form:'liquid', rateType:'perHa', rate:2 }] }];
+  var calSets = [{ name:'Seedlings', ingredients:[{ name:'Example calcium foliar feed', chemicalId:C.calcium.id, form:'liquid', rateType:'perHa', rate:1.5 }] },
+                 { name:'Established crop', ingredients:[{ name:'Example calcium foliar feed', chemicalId:C.calcium.id, form:'liquid', rateType:'perHa', rate:3 }, { name:'Example seaweed extract', chemicalId:C.seaweed.id, form:'liquid', rateType:'perHa', rate:2 }] }];
   add('sprayRegister', { name:'Tip burn prevention (calcium)', target:'Tip burn', phi:0, notes:demoNote + ' Rates per hectare at 600 L of spray per hectare; two rate sets by crop stage.', sprayVolPerHa:600, rateSets:calSets, approvedBy:'Jane Smith', approvedAt:D(-45), version:1, history:[] }, R.calcium);
   add('sprayRegister', { name:'Old format example (needs update)', target:'Leaf spot', rate:'5 mL per litre', phi:3, notes:'Saved in the old format, so it shows "Needs update" until an admin opens and saves it.', ingredients:[{ name:'Example fungicide B', rate:'5 mL/L' }], version:1, history:[] }, R.old);
 
   function snap(recipeId, name, version, set, volHa) {
     return { recipeId:recipeId, recipeName:name, recipeVersion:version, rateSetName:set.name, sprayVolPerHa:volHa,
-      ingredients:set.ingredients.map(function (i) { var p = spPerLitre(i, volHa); return { name:i.name, form:i.form, rateType:i.rateType, rate:i.rate, perLitre:Math.round(p.value * 1000) / 1000, unit:p.unit }; }) };
+      ingredients:set.ingredients.map(function (i) { var p = spPerLitre(i, volHa); return { name:i.name, chemicalId:i.chemicalId || '', form:i.form, rateType:i.rateType, rate:i.rate, perLitre:Math.round(p.value * 1000) / 1000, unit:p.unit }; }) };
   }
   function rateText(s) { return s.ingredients.map(function (i) { return i.name + ' ' + i.perLitre + ' ' + i.unit + '/L'; }).join('; '); }
-  function sprayLog(day, time, recipeName, s, volume, bays, target, phi, weather, operator, notes) {
-    var safe = ''; if (phi > 0) { var sd = new Date(D(day)); sd.setDate(sd.getDate() + phi); safe = sd.toISOString().split('T')[0]; }
-    add('sprayLogs', { date:D(day), time:time, product:recipeName, rate:s ? rateText(s) : '', volume:volume, bays:bays, target:target, phi:phi, safeHarvestDate:safe, weather:weather, operator:operator, notes:notes, recipeSnapshot:s || null });
+  function sprayLog(day, time, recipeName, s, volume, bays, target, phi, weather, operator, notes, more) {
+    var safe = ''; if (phi > 0) safe = fwAddDays(D(day), phi);
+    more = more || {};
+    var id = newId('sprayLogs'), hours = 0, used = s.ingredients.map(function (i) {
+      var k = Object.keys(C).find(function (x) { return C[x].id === i.chemicalId; }), qty = Math.round(i.perLitre * volume * 1000) / 1000;
+      if (recipeName.indexOf('Downy') === 0) hours = 24; else if (recipeName.indexOf('Aphid') === 0) hours = 24;
+      move(k, 'use', -qty, day, { sprayId:id, reason:recipeName });
+      return { chemicalId:i.chemicalId, name:i.name, active:C[k].active, approvalNo:C[k].approvalNo, qty:qty, unit:i.unit, batch:C[k].batch };
+    });
+    add('sprayLogs', Object.assign({ date:D(day), time:time, product:recipeName, rate:rateText(s), volume:volume, mixed:volume, bays:bays, target:target, phi:phi, safeHarvestDate:safe, weather:weather, operator:operator, notes:notes, recipeSnapshot:s, used:used, stockFrom:'own',
+      reentryHours:hours, reentryUntil:ceReentryUntil(D(day), time, more.finishTime || '', hours), enteredBy:operator || who, enteredByUid:ceUid() }, more), id);
   }
   var sCopper = snap(R.copper, 'Downy mildew protectant', 2, copperSets[0], 0);
   var sSoap = snap(R.soap, 'Aphid and mite soft option', 1, soapSets[0], 0);
   var sCal1 = snap(R.calcium, 'Tip burn prevention (calcium)', 1, calSets[0], 600);
   var sCal2 = snap(R.calcium, 'Tip burn prevention (calcium)', 1, calSets[1], 600);
-  sprayLog(-18, '07:30', 'Downy mildew protectant', sCopper, 200, ['1', '2'], 'Downy mildew', 7, '14\u00B0C, 72% humidity, light breeze', 'Sam Lee', 'Full tank.');
-  sprayLog(-10, '06:45', 'Aphid and mite soft option', sSoap, 120, ['2'], 'Aphids', 1, '16\u00B0C, 65% humidity, calm', 'Sam Lee', 'Spot spray on the north end.');
-  sprayLog(-6, '08:00', 'Tip burn prevention (calcium)', sCal1, 60, ['3'], 'Tip burn', 0, '18\u00B0C, 60% humidity, calm', 'Jane Smith', 'Seedling rate on the new planting.');
+  sprayLog(-18, '07:30', 'Downy mildew protectant', sCopper, 200, ['1', '2'], 'Downy mildew', 7, '14\u00B0C, 72% humidity, light breeze', 'Sam Lee', 'Full tank.', { crop:'Butterhead lettuce, Baby spinach', finishTime:'08:20', windSpeed:6, windUnit:'km/h', windDir:'SW', applicatorCert:'DEMO-CERT-1', equipmentId:E.boom, equipmentName:'Trolley sprayer', approvedBy:who, approvedByUid:ceUid(), approvedAt:D(-17) + ' 16:10', approvedTz:farmTz(), approvedAtServer:ts });
+  sprayLog(-10, '06:45', 'Aphid and mite soft option', sSoap, 120, ['2'], 'Aphids', 1, '16\u00B0C, 65% humidity, calm', 'Sam Lee', 'Spot spray on the north end.', { crop:'Baby spinach', finishTime:'07:15', windSpeed:3, windUnit:'km/h', windDir:'Calm', applicatorCert:'DEMO-CERT-1', equipmentId:E.pack, equipmentName:'Knapsack sprayer 1', approvedBy:who, approvedByUid:ceUid(), approvedAt:D(-9) + ' 16:10', approvedTz:farmTz(), approvedAtServer:ts });
+  sprayLog(-6, '08:00', 'Tip burn prevention (calcium)', sCal1, 60, ['3'], 'Tip burn', 0, '18\u00B0C, 60% humidity, calm', 'Jane Smith', 'Seedling rate on the new planting.', { crop:'Butterhead lettuce', finishTime:'08:25', windSpeed:4, windUnit:'km/h', windDir:'S', applicatorCert:'DEMO-CERT-1', equipmentId:E.pack, equipmentName:'Knapsack sprayer 1' });
   sprayLog(-4, '07:15', 'Tip burn prevention (calcium)', sCal2, 150, ['1'], 'Tip burn', 0, '15\u00B0C, 70% humidity', 'Jane Smith', 'Top-up: 50 L left in the tank, mixed for 150 L only.');
   sprayLog(-1, '17:30', 'Downy mildew protectant', sCopper, 100, ['all'], 'Downy mildew', 7, '', '', 'Example of a gap: operator and weather were not recorded.');
 
@@ -14775,7 +14954,7 @@ function fwDemoStatus() {
 async function fwLoadDemoData() {
   if (!spIsAdmin()) { toast('Only an admin can load demo data.', true); return; }
   if (settings.demoLoadedAt) { toast('Demo data is already loaded.'); return; }
-  if (!confirm('Add a made-up farm to every section (buyers, crops, invoices, growing records, spray recipes and logs, SOPs, tasks and visitors)?\n\nYour own records are not changed. Everything added is marked as demo, and "Remove demo data" deletes only those records.')) return;
+  if (!confirm('Add a made-up farm to every section (buyers, crops, invoices, growing records, spray recipes and logs, chemicals, equipment, SOPs, tasks and visitors)?\n\nYour own records are not changed. Everything added is marked as demo, and "Remove demo data" deletes only those records.')) return;
   var btn = document.getElementById('demo-load-btn'); if (btn) { btn.disabled = true; btn.textContent = 'Adding...'; }
   try {
     var ops = fwDemoBuild();
@@ -14937,6 +15116,37 @@ body:not(.fw-has-hydro) .fw-hydro-only{display:none!important}
 .fw-train td,.fw-train th{white-space:nowrap;font-size:var(--fs-sm)}
 .fw-train td.c{text-align:center}
 @media(max-width:560px){.fw-sign-form{grid-template-columns:1fr}}
+/* ===== FarmWise v4: chemicals, equipment, spray approval ===== */
+.ce-row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 14px;}
+.ce-form{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;}
+.ce-form .ce-wide{grid-column:1/-1;}
+.ce-form .ce-check{display:flex;gap:8px;align-items:center;font-size:var(--fs-base);font-weight:400;color:var(--fw-text);}
+.ce-form .ce-check input,.ce-ask input[type=radio]{width:auto;accent-color:var(--fw-forest);}
+.ce-ask{display:grid;grid-template-columns:1fr auto;gap:6px 16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--fw-line);}
+.ce-ask-opts{display:flex;gap:16px;}
+.ce-ask-opts label{display:flex;gap:6px;align-items:center;margin:0;min-height:32px;font-weight:500;color:var(--fw-text);}
+.ce-ask input[type=text]{grid-column:1/-1;}
+.ce-used{border:1px solid var(--fw-border);border-radius:var(--radius);padding:12px;margin-bottom:14px;}
+.ce-used-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;}
+.ce-used-head select{width:auto;}
+.ce-used-row{display:grid;grid-template-columns:2fr 1.1fr 1.6fr auto;gap:8px;align-items:center;}
+.ce-used-row .ce-amt{display:flex;gap:6px;align-items:center;}
+.ce-used-line{font-size:var(--fs-sm);color:var(--fw-text-3);margin:4px 0 12px;}
+.ce-used-line.bad{color:var(--fw-bad);font-weight:600;}
+.ce-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px 20px;margin:0 0 20px;}
+.ce-facts dt{font-size:var(--fs-sm);color:var(--fw-text-3);}
+.ce-facts dd{margin:0;font-weight:500;overflow-wrap:anywhere;}
+.ce-h{font-size:var(--fs-md);font-weight:650;margin:20px 0 8px;}
+.ce-lock{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--radius);margin-bottom:16px;}
+.ce-hist{border-left:2px solid var(--fw-border-strong);padding:0 0 14px 14px;}
+.ce-hist ul{margin:4px 0 0 18px;padding:0;font-size:var(--fs-sm);}
+.ce-hold{background:var(--fw-bad-bg);color:var(--fw-bad);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px;}
+.ce-hold label{color:var(--fw-bad);margin-top:10px;}
+@media (max-width:640px){
+  .ce-form{grid-template-columns:1fr;}
+  .ce-used-row{grid-template-columns:1fr 1fr;}
+  .ce-used-row>:first-child{grid-column:1/-1;}
+}
 </style>
 <script>
 // ===================================================================
@@ -15119,6 +15329,10 @@ function fwOpenRow(kind, id) {
   else if (kind === 'product') openProductModal(id);
   else if (kind === 'sop') viewSOP(id);
   else if (kind === 'harvest') openHarvestModal(id);
+  else if (kind === 'chemical') ceProductView(id);
+  else if (kind === 'equipment') eqView(id);
+  else if (kind === 'storecheck') ceStoreCheckView(id);
+  else if (kind === 'spray') openSprayView(id);
 }
 document.addEventListener('click', function(e){
   var tr = e.target.closest && e.target.closest('tr.fw-click-row');
@@ -15330,7 +15544,13 @@ openHarvestModal = function(id) {
     fwHarvestUnitChange(true);
   };
   fwHarvestUnitChange(false);
+  if (!id) document.getElementById('harvest-date').value = fwLocalToday();
+  var box = document.getElementById('harvest-hold'); box.hidden = true; box.innerHTML = '';
+  if (h && h.phiOverride) { box.hidden = false; box.innerHTML = '<strong>Harvested inside a withholding period.</strong><div>Allowed by ' + fwEsc(h.phiOverride.by) + ': ' + fwEsc(h.phiOverride.reason) + '</div>'; }
 };
+['harvest-date', 'harvest-batch', 'harvest-block', 'harvest-crop'].forEach(function(k){
+  var el = document.getElementById(k); if (el) el.addEventListener('change', function(){ setTimeout(function(){ ceHarvestHoldShow().catch(function(e){ console.warn('withholding check:', e); }); }, 0); });
+});
 async function saveHarvestEntry() {
   var crop = document.getElementById('harvest-crop').value || '';
   var date = document.getElementById('harvest-date').value;
@@ -15343,6 +15563,24 @@ async function saveHarvestEntry() {
   if (!date) { toast('Add the harvest date.', true); return; }
   if (!v.field && !batchRef) { toast('Choose the transplant batch, so the harvest links to its growing records.', true); return; }
   if (!(qty > 0)) { toast('Add the amount harvested.', true); return; }
+  var id = document.getElementById('harvest-id').value, old = id ? harvestRecords.find(function(x){ return x.id === id; }) : null, override = null;
+  var btn = document.querySelector('#harvest-modal .btn-primary');
+  // Withholding period: stop, unless an admin gives a reason (kept on the record).
+  if (btn) btn.disabled = true;
+  try {
+    var same = old && old.phiOverride && old.date === date && (old.block || '') === block && (old.batchRef || '') === batchRef;
+    var hold = same ? null : await ceHarvestHoldShow();
+    if (hold) {
+      var why = ceTrim((document.getElementById('harvest-hold-reason') || {}).value);
+      if (!spIsAdmin() || why.length < 3) {
+        document.getElementById('harvest-hold').scrollIntoView({ block:'nearest' });
+        toast(hold.unknown ? 'Not saved. Choose where this was picked.' : 'Not saved. This area cannot be harvested before ' + formatDate(hold.until) + '.', true);
+        if (btn) btn.disabled = false;
+        return;
+      }
+      override = { reason:why, by:spWho(), byUid:ceUid(), at:ceNow(), safeFrom:hold.until, sprays:hold.sprays.slice(0, 10).map(function(s){ return { id:s.id, product:s.product || '', date:s.date }; }) };
+    }
+  } catch (e) { if (btn) btn.disabled = false; toast('Not saved. The spray records could not be checked: ' + e.message, true); return; }
   var def = FW_HARVEST_UNITS[unit] || {};
   var upc = parseInt(document.getElementById('harvest-upc').value) || 0;
   var unitKg = def.kg ? 0 : (parseFloat(document.getElementById('harvest-unit-kg').value) || 0);
@@ -15362,8 +15600,7 @@ async function saveHarvestEntry() {
     notes:(document.getElementById('harvest-notes').value || '').trim(),
     updatedAt:firebase.firestore.FieldValue.serverTimestamp()
   };
-  var id = document.getElementById('harvest-id').value;
-  var btn = document.querySelector('#harvest-modal .btn-primary');
+  if (override) data.phiOverride = override;
   try {
     if (btn) { btn.textContent = 'Saving...'; btn.disabled = true; }
     if (id) await db.collection('harvest').doc(id).update(data);
@@ -15749,6 +15986,654 @@ function fwExportTraining() {
 
 // Apply the farm style once the page has loaded (settings may already be in memory)
 try { fwApplyFarmStyle(); } catch (e) {}
+</script>
+
+<script>
+// ===================================================================
+// FarmWise v4: chemicals (products, stock, store checks, disposal), equipment,
+// and the full spray record (products used, approval, corrections, history).
+// Stock is never typed in: it is the sum of stockMoves, which can only be added to.
+// firestore.rules enforces the locks; the checks here only explain them.
+// ===================================================================
+var chemicals = [], stockMoves = [], storeChecks = [], chemDisposals = [], equipment = [], equipmentLogs = [];
+var _ceTab = 'products', _ceForm = null, _spUsed = [];
+
+// ---------- shared helpers
+function ceNow() { return firebase.firestore.FieldValue.serverTimestamp(); }
+function ceUid() { var u = firebase.auth().currentUser; return u ? u.uid : ''; }
+function ceStamp(d) { return Object.assign({ by:spWho(), byUid:ceUid(), atServer:ceNow() }, d); }
+function ceMs(t) { return t && t.toMillis ? t.toMillis() : Date.now(); } // not sent yet = now
+function ceWhen(t) { return t && t.toDate ? fmtInTz(t.toDate()) : 'waiting to be sent'; }
+function ceTrim(v) { return String(v == null ? '' : v).trim().replace(/\s+/g, ' '); }
+function ceKey(v) { return ceTrim(v).toLowerCase(); }
+function ceSees() { return ['chem_view', 'chem_add', 'chem_edit'].some(hasPermission); }
+// Saves work without signal: the device keeps the record and sends it later. So wait for the server only a short time.
+function ceCommit(batch) {
+  var done = batch.commit();
+  if (navigator.onLine === false) { done.catch(ceLateError); return Promise.resolve('later'); }
+  var timer, slow = new Promise(function(ok){ timer = setTimeout(function(){ ok('later'); }, 6000); });
+  return Promise.race([done.then(function(){ return 'saved'; }), slow]).then(function(r){ clearTimeout(timer); if (r === 'later') done.catch(ceLateError); return r; });
+}
+function ceLateError(e) { toast('A record saved on this device was refused by the server: ' + (e && e.message ? e.message : 'unknown reason'), true); }
+function ceSaid(r, msg) { toast(r === 'later' ? 'Saved on this device. It will be sent when you are back online.' : msg); }
+// A change to a kept record: a copy of how it looked goes into "history" in the same save.
+async function ceKeptBatch(col, id, action, reason) {
+  var ref = db.collection(col).doc(id), snap = await ref.get();
+  if (!snap.exists) throw new Error('This record no longer exists.');
+  if (snap.metadata.hasPendingWrites) throw new Error('This record is still waiting to be sent. Connect to the internet, then change it.');
+  var before = snap.data(), hid = action === 'deleted' ? 'del_' + id : db.collection('history').doc().id, b = db.batch();
+  var h = ceStamp({ col:col, recId:id, action:action, reason:ceTrim(reason), before:before });
+  if (before.demo) h.demo = true;
+  b.set(db.collection('history').doc(hid), h);
+  return { batch:b, ref:ref, before:before, historyId:hid };
+}
+async function ceLoad() {
+  var names = ['chemicals', 'stockMoves', 'storeChecks', 'chemDisposals', 'equipment', 'equipmentLogs'];
+  try {
+    var got = await Promise.all(names.map(function(n){ return db.collection(n).get(); }));
+    var lists = got.map(function(s){ return s.docs.map(function(d){ return Object.assign({}, d.data(), { id:d.id }); }); });
+    var byName = function(a, b){ return String(a.name).localeCompare(String(b.name)); };
+    var newest = function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')) || ceMs(b.atServer) - ceMs(a.atServer); };
+    chemicals = lists[0].sort(byName); stockMoves = lists[1].sort(newest); storeChecks = lists[2].sort(newest);
+    chemDisposals = lists[3].sort(newest); equipment = lists[4].sort(byName); equipmentLogs = lists[5].sort(newest);
+  } catch (e) { console.error('chemicals:', e); }
+}
+var _fw4LoadOps = loadOpsData;
+loadOpsData = async function() { await Promise.all([_fw4LoadOps(), ceLoad()]); };
+
+// The number on the label has a different name in each country.
+function ceApprovalLabel() {
+  var cc = String((settings && (settings.addressCountry || settings.weatherCountry)) || '').toUpperCase();
+  return { NZ:'HSNO or ACVM number', AU:'APVMA number', US:'EPA registration number', GB:'MAPP number', IE:'PCS number', CA:'PCP registration number' }[cc] || 'Registration number';
+}
+function ceUnit(c) { return c && c.form === 'powder' ? 'g' : 'mL'; }
+function ceAmount(v, unit) { return v < 0 ? '-' + spFmt(-v, unit) : v === 0 ? '0 ' + unit : spFmt(v, unit); }
+function ceUnitOptions(unit) { return unit === 'g' ? [['g', 'g'], ['kg', 'kg']] : [['mL', 'mL'], ['L', 'L']]; }
+function ceToBase(v, unit) { return Math.round(v * (unit === 'L' || unit === 'kg' ? 1000 : 1) * 1000) / 1000; }
+function ceWait(n, unit) { n = Number(n) || 0; return n ? n + ' ' + unit + (n === 1 ? '' : 's') : 'No wait'; }
+function ceChem(id) { return chemicals.find(function(c){ return c.id === id; }) || null; }
+function ceChemByName(n) { var k = ceKey(n); return k ? chemicals.find(function(c){ return c.archived !== true && ceKey(c.name) === k; }) || null : null; }
+
+// ---------- stock, worked out from the movements
+function ceStock(id) {
+  var by = {}, total = 0;
+  stockMoves.forEach(function(m){
+    if (m.chemicalId !== id) return;
+    var b = by[m.batch || ''] = by[m.batch || ''] || { batch:m.batch || '', expiry:'', qty:0 };
+    b.qty += Number(m.qty) || 0; total += Number(m.qty) || 0;
+    if (m.type === 'delivery' && m.expiry) b.expiry = m.expiry;
+  });
+  var r = function(v){ return Math.round(v * 1000) / 1000; }, today = fwLocalToday();
+  var batches = Object.keys(by).map(function(k){ by[k].qty = r(by[k].qty); by[k].expired = !!(by[k].expiry && by[k].expiry < today); return by[k]; });
+  // Use the batch that expires first, but never suggest one that has already expired while another is left.
+  batches.sort(function(a, b){ return (a.expired - b.expired) || (a.expiry || '9999').localeCompare(b.expiry || '9999'); });
+  return { total:r(total), batches:batches, left:batches.filter(function(b){ return b.qty > 0; }) };
+}
+function ceBatchName(b) { return (b.batch || 'No batch number') + (b.expiry ? ', expires ' + fwShortDate(b.expiry) + ' ' + b.expiry.slice(0, 4) : ''); }
+
+// ---------- equipment condition and due dates, worked out from its log
+var EQ_KINDS = ['Sprayer', 'Scales', 'pH or EC meter', 'Thermometer', 'Measuring jug', 'Mixing equipment', 'Irrigation or dosing unit', 'Vehicle', 'Other'];
+var EQ_WORK = { clean:'Cleaned', calibrate:'Calibrated', service:'Serviced', repair:'Repaired', fault:'Fault found' };
+function eqState(q) {
+  var logs = equipmentLogs.filter(function(l){ return l.equipmentId === q.id; }); // newest first
+  var last = function(t, pass){ return logs.find(function(l){ return l.type === t && (!pass || l.result !== 'fail'); }); };
+  var out = { logs:logs, clean:last('clean'), calibrate:last('calibrate'), due:[], cls:'fw-ok', text:'Ready' };
+  var cond = logs.find(function(l){ return l.type === 'fault' || ((l.type === 'repair' || l.type === 'service') && l.result !== 'fail'); });
+  if (cond && cond.type === 'fault') { out.cls = 'fw-bad'; out.text = 'Out of use'; out.stop = 'has a fault that has not been repaired'; }
+  else if (out.calibrate && out.calibrate.result === 'fail') { out.cls = 'fw-bad'; out.text = 'Failed calibration'; out.stop = 'failed its last calibration'; }
+  [['calibrate', q.calibrateDays, 'Calibration'], ['service', q.serviceDays, 'Service']].forEach(function(x){
+    if (!(x[1] > 0)) return;
+    var l = last(x[0], true), from = l ? l.date : q.startDate || '';
+    out.due.push({ what:x[2], date:from ? fwAddDays(from, x[1]) : fwLocalToday() });
+  });
+  out.due.sort(function(a, b){ return a.date.localeCompare(b.date); });
+  if (!out.stop && out.due[0] && out.due[0].date < fwLocalToday()) { out.cls = 'fw-warn'; out.text = out.due[0].what + ' overdue'; out.stop = 'is overdue for ' + out.due[0].what.toLowerCase(); }
+  return out;
+}
+
+// ---------- store checks: the list can be changed to match the farm's own scheme
+var CE_CHECKS = ['Store is locked and only trained people have the key', 'Warning signs are up and easy to read', 'Shelves and floor are clean, with no leaks or spills',
+  'Everything is in its original container with a readable label', 'Liquids are stored below powders', 'Spill kit is full and close by', 'Protective gear is clean and in good order',
+  'Safety data sheets are easy to reach', 'Emergency numbers and eye wash are close by', 'Expired products are kept apart'];
+function ceCheckItems() { return Array.isArray(settings.storeCheckItems) && settings.storeCheckItems.length ? settings.storeCheckItems : CE_CHECKS; }
+function ceCheckDays() { return settings.storeCheckDays > 0 ? Number(settings.storeCheckDays) : 30; }
+function ceCheckDue() { return storeChecks.length ? fwAddDays(storeChecks[0].date, ceCheckDays()) : ''; }
+
+// ---------- one form window for every small form
+// fields: { k, label, type, v, opts:[[value,label]], wide, hint, ph, req, min }
+function ceForm(cfg) { _ceForm = cfg; ceFormDraw(); openModal('ce-form-modal'); }
+function ceFormDraw() {
+  var f = _ceForm;
+  document.getElementById('ce-form-title').textContent = f.title;
+  document.getElementById('ce-form-save').textContent = f.save || 'Save';
+  document.getElementById('ce-form-error').hidden = true;
+  document.getElementById('ce-form-body').innerHTML = (f.intro ? '<p class="sp-muted" style="margin:-10px 0 16px;">' + fwEsc(f.intro) + '</p>' : '') + '<div class="ce-form">' + f.fields.map(function(x){
+    var id = 'cef-' + x.k, val = x.v == null ? '' : x.v, box;
+    if (x.type === 'checks') return '<div class="ce-wide">' + x.items.map(function(t, i){
+      return '<div class="ce-ask"><span id="cek-t' + i + '">' + fwEsc(t) + '</span><div class="ce-ask-opts" role="radiogroup" aria-labelledby="cek-t' + i + '"><label><input type="radio" name="cek-' + i + '" value="ok">OK</label><label><input type="radio" name="cek-' + i + '" value="bad" onchange="document.getElementById(\'cek-n' + i + '\').hidden=false">Problem</label></div>'
+        + '<input type="text" id="cek-n' + i + '" maxlength="300" aria-label="What is wrong" placeholder="What is wrong, and what will be done" hidden></div>';
+    }).join('') + '</div>';
+    if (x.type === 'check') return '<div class="form-group ce-wide"><label class="ce-check"><input type="checkbox" id="' + fwEsc(id) + '"' + (val ? ' checked' : '') + '>' + fwEsc(x.label) + '</label></div>';
+    if (x.type === 'select') box = '<select id="' + fwEsc(id) + '"' + (x.redraw ? ' onchange="ceFormRedraw()"' : '') + (x.off ? ' disabled' : '') + '>' + x.opts.map(function(o){ return '<option value="' + fwEsc(o[0]) + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + fwEsc(o[1]) + '</option>'; }).join('') + '</select>';
+    else if (x.type === 'textarea') box = '<textarea id="' + fwEsc(id) + '" rows="' + (x.rows > 0 ? Number(x.rows) : 2) + '" maxlength="4000" placeholder="' + fwEsc(x.ph || '') + '">' + fwEsc(val) + '</textarea>';
+    else if (x.type === 'file') box = '<input type="file" id="' + fwEsc(id) + '" accept="application/pdf,image/jpeg,image/png">';
+    else box = '<input type="' + fwEsc(x.type || 'text') + '" id="' + fwEsc(id) + '" value="' + fwEsc(val) + '" placeholder="' + fwEsc(x.ph || '') + '"' + (x.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ' maxlength="500"') + '>';
+    return '<div class="form-group' + (x.wide ? ' ce-wide' : '') + '"><label for="' + fwEsc(id) + '">' + fwEsc(x.label) + (x.req ? ' <span style="color:var(--fw-bad)" aria-hidden="true">*</span>' : '') + '</label>' + box + (x.hint ? '<div class="fw-hint">' + fwEsc(x.hint) + '</div>' : '') + '</div>';
+  }).join('') + '</div>';
+}
+function ceFormValues() {
+  var v = {};
+  _ceForm.fields.forEach(function(x){
+    if (x.type === 'checks') { v[x.k] = x.items.map(function(t, i){ var r = document.querySelector('input[name="cek-' + i + '"]:checked'); return { text:t, ok:r ? r.value === 'ok' : null, note:ceTrim(document.getElementById('cek-n' + i).value) }; }); return; }
+    var el = document.getElementById('cef-' + x.k); if (!el) return;
+    v[x.k] = x.type === 'check' ? el.checked : x.type === 'file' ? (el.files[0] || null) : x.type === 'number' ? (el.value === '' ? null : fwNum(el.value)) : x.type === 'textarea' ? el.value.trim() : ceTrim(el.value);
+  });
+  return v;
+}
+function ceFormRedraw() { var v = ceFormValues(); _ceForm.fields = _ceForm.build(v); ceFormDraw(); }
+async function ceFormSave() {
+  var f = _ceForm, btn = document.getElementById('ce-form-save'), err = document.getElementById('ce-form-error');
+  if (!f || btn.disabled) return;
+  var v = ceFormValues(); err.hidden = true;
+  try {
+    f.fields.forEach(function(x){
+      if (x.req && (v[x.k] == null || v[x.k] === '')) throw new Error('Fill in: ' + x.label + '.');
+      if (x.type === 'number' && v[x.k] != null && !(v[x.k] >= 0)) throw new Error(x.label + ' must be 0 or more.');
+    });
+    btn.disabled = true; btn.textContent = 'Saving...';
+    var r = await f.onSave(v);
+    closeModal('ce-form-modal');
+    await loadOpsData(); ceRefresh();
+    ceSaid(r, f.done || 'Saved');
+  } catch (e) { err.textContent = fwDenied(e) ? 'Not saved. You do not have permission for that, or the record is locked.' : (e && e.message) || 'Not saved.'; err.hidden = false; }
+  finally { btn.disabled = false; btn.textContent = f.save || 'Save'; }
+}
+function ceRefresh() {
+  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
+  renderSidebar();
+}
+
+// ---------- files: labels, safety sheets, invoices, certificates
+async function ceFile(file, linkId, kind) {
+  var f = await fwReadFile(file);
+  return ceStamp({ area:'chem', linkId:linkId, kind:kind, fileName:String(file.name || '').slice(0, 200), mimeType:f.kind, fileData:f.data, date:fwLocalToday() });
+}
+var _ceFiles = [];
+async function ceShowFiles(ids) {
+  var el = document.getElementById('ce-files'); if (!el) return;
+  try {
+    var got = await Promise.all(ids.slice(0, 30).map(function(id){ return db.collection('farmFiles').where('area', '==', 'chem').where('linkId', '==', id).get(); }));
+    _ceFiles = []; got.forEach(function(s){ s.docs.forEach(function(d){ _ceFiles.push(d.data()); }); });
+    if (!document.getElementById('ce-files')) return;
+    el.innerHTML = _ceFiles.length ? _ceFiles.map(function(f, i){ return '<div class="fw-row" style="padding:8px 0;"><div class="fw-row-text"><span>' + fwEsc(f.kind) + '</span><span class="fw-muted">' + fwEsc(f.fileName) + ', added by ' + fwEsc(f.by) + '</span></div><button type="button" class="btn btn-ghost btn-sm" onclick="fwOpenFile(_ceFiles[' + i + '])">Open</button></div>'; }).join('') : '<p class="sp-muted">No files added.</p>';
+  } catch (e) { el.innerHTML = '<p class="sp-muted">Files could not be loaded. Check your connection.</p>'; }
+}
+
+// ---------- Chemicals page
+function ceTab(t) { _ceTab = t; ceRender(); }
+function ceBtn(label, call, primary) { return '<button type="button" class="btn ' + (primary ? 'btn-primary' : 'btn-ghost') + '" onclick="' + fwEsc(call) + '">' + fwEsc(label) + '</button>'; }
+function ceHead(list) { document.getElementById('ce-thead').innerHTML = '<tr>' + list.map(function(h){ return '<th>' + fwEsc(h) + '</th>'; }).join('') + '</tr>'; }
+function ceEmpty(n, text) { return '<tr><td colspan="' + Number(n) + '"><div class="empty-state"><p>' + fwEsc(text) + '</p></div></td></tr>'; }
+function ceRender() {
+  var body = document.getElementById('ce-tbody'); if (!body) return;
+  document.querySelectorAll('#ce-tabs .sp-tab').forEach(function(b){ var on = b.getAttribute('data-tab') === _ceTab; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+  var add = hasPermission('chem_add'), edit = hasPermission('chem_edit'), acts = '', note = '', today = fwLocalToday();
+  if (_ceTab === 'products') {
+    acts = (add && chemicals.length ? ceBtn('Record delivery', 'ceDeliveryForm()') : '') + (edit ? ceBtn('+ Add product', 'ceProductForm()', 1) : '');
+    note = 'Link recipes to these products and each spray lowers the stock by itself.';
+    ceHead(['Product', ceApprovalLabel(), 'In store', 'Next expiry', 'Harvest and re-entry', 'Actions']);
+    var list = chemicals.filter(function(c){ return c.archived !== true; }).concat(chemicals.filter(function(c){ return c.archived === true; }));
+    body.innerHTML = list.length ? list.map(function(c){
+      var s = ceStock(c.id), u = ceUnit(c), next = s.left.filter(function(b){ return b.expiry; }).sort(function(a, b){ return a.expiry.localeCompare(b.expiry); })[0];
+      var flag = s.total < 0 ? '<br><span class="badge fw-bad">Count needed</span>' : c.minStock > 0 && s.total < c.minStock ? '<br><span class="badge fw-warn">Low</span>' : '';
+      var exp = !next ? '\u2013' : fwEsc(formatDate(next.expiry)) + (next.expiry < today ? '<br><span class="badge fw-bad">Expired</span>' : fwDaysBetween(today, next.expiry) <= 30 ? '<br><span class="badge fw-warn">Soon</span>' : '');
+      return '<tr class="fw-click-row" data-open="chemical" data-id="' + fwEsc(c.id) + '" tabindex="0" title="Open product"><td><strong>' + fwEsc(c.name) + '</strong>' + (c.archived ? ' <span class="badge">Archived</span>' : '') + (c.active ? '<div class="sp-muted">' + fwEsc(c.active) + '</div>' : '') + '</td>'
+        + '<td>' + fwEsc(c.approvalNo || '\u2013') + '</td><td>' + fwEsc(ceAmount(s.total, u)) + flag + '</td><td>' + exp + '</td>'
+        + '<td>' + fwEsc(ceWait(c.phi, 'day')) + '<div class="sp-muted">Back in: ' + fwEsc(ceWait(c.reentryHours, 'hour').toLowerCase()) + '</div></td>'
+        + '<td><div class="gap-8">' + (add && !c.archived ? '<button class="btn btn-ghost btn-sm" onclick="ceDeliveryForm(\'' + fwJs(c.id) + '\')">Record delivery</button>' : '')
+        + '<button class="btn btn-ghost btn-sm" onclick="ceProductView(\'' + fwJs(c.id) + '\')">Open</button>'
+        + (edit ? '<button class="btn btn-ghost btn-sm" onclick="ceCountForm(\'' + fwJs(c.id) + '\')">Count stock</button><button class="btn btn-ghost btn-sm" onclick="ceProductForm(\'' + fwJs(c.id) + '\')">Edit</button><button class="btn btn-ghost btn-sm" onclick="ceArchive(\'chemicals\',\'' + fwJs(c.id) + '\')">' + (c.archived ? 'Bring back' : 'Archive') + '</button>' : '') + '</div></td></tr>';
+    }).join('') : ceEmpty(6, edit ? 'No products yet. Add each chemical in your store, then record what you have as a delivery.' : 'No products yet. Ask someone who manages the store to add them.');
+  } else if (_ceTab === 'stock') {
+    acts = (stockMoves.length ? ceBtn('CSV', 'ceStockCsv()') : '') + (edit && chemicals.length ? ceBtn('Count stock', 'ceCountForm()') : '') + (add && chemicals.length ? ceBtn('Record delivery', 'ceDeliveryForm()', 1) : '');
+    note = 'Movements cannot be changed or deleted. To put a mistake right, count the stock and give the reason.';
+    ceHead(['Date', 'Product', 'What happened', 'Amount', 'Batch', 'Recorded by']);
+    body.innerHTML = stockMoves.length ? stockMoves.slice(0, 300).map(function(m){ return '<tr><td>' + fwEsc(formatDate(m.date)) + '</td><td><strong>' + fwEsc(m.chemicalName) + '</strong></td>' + ceMoveCells(m) + '</tr>'; }).join('') : ceEmpty(6, 'No stock movements yet. The first one is usually a delivery.');
+    if (stockMoves.length > 300) note += ' Showing the latest 300 of ' + stockMoves.length + '; the CSV has them all.';
+  } else if (_ceTab === 'checks') {
+    var due = ceCheckDue();
+    acts = (spIsAdmin() ? ceBtn('Edit checklist', 'ceChecklistForm()') : '') + (add ? ceBtn('Check the store', 'ceStoreCheckForm()', 1) : '');
+    note = due ? 'Next check is due ' + formatDate(due) + '.' : 'Checks are due every ' + ceCheckDays() + ' days.';
+    ceHead(['Date', 'Result', 'Problems', 'Checked by', 'Actions']);
+    body.innerHTML = storeChecks.length ? storeChecks.map(function(k){
+      var bad = (k.items || []).filter(function(i){ return i.ok === false; });
+      return '<tr class="fw-click-row" data-open="storecheck" data-id="' + fwEsc(k.id) + '" tabindex="0" title="Open store check"><td>' + fwEsc(formatDate(k.date)) + '</td><td>' + (!bad.length ? '<span class="badge fw-ok">All OK</span>' : k.fixedAt ? '<span class="badge fw-ok">Fixed</span>' : '<span class="badge fw-bad">' + bad.length + ' to fix</span>') + '</td>'
+        + '<td>' + (bad.map(function(i){ return fwEsc(i.text) + (i.note ? '<div class="sp-muted">' + fwEsc(i.note) + '</div>' : ''); }).join('') || '\u2013') + (k.fixedNote ? '<div class="sp-muted">Fixed by ' + fwEsc(k.fixedBy) + ': ' + fwEsc(k.fixedNote) + '</div>' : '') + '</td><td>' + fwEsc(k.by) + '</td>'
+        + '<td><div class="gap-8">' + (bad.length && !k.fixedAt && add ? '<button class="btn btn-ghost btn-sm" onclick="ceFixedForm(\'' + fwJs(k.id) + '\')">Mark as fixed</button>' : '') + '</div></td></tr>';
+    }).join('') : ceEmpty(5, 'No store checks yet. A check takes about two minutes on a phone.');
+  } else {
+    acts = add ? ceBtn('Record disposal', 'ceDisposalForm()', 1) : '';
+    note = 'Empty containers, leftover mix and expired product, with where each went.';
+    ceHead(['Date', 'What', 'Amount', 'Where it went', 'Receipt', 'Recorded by']);
+    body.innerHTML = chemDisposals.length ? chemDisposals.map(function(d){
+      return '<tr><td>' + fwEsc(formatDate(d.date)) + '</td><td><strong>' + fwEsc(CE_DISPOSE[d.kind] || d.kind) + '</strong>' + (d.chemicalName ? '<div class="sp-muted">' + fwEsc(d.chemicalName) + (d.batch ? ', batch ' + fwEsc(d.batch) : '') + '</div>' : '') + (d.rinsed ? '<div class="sp-muted">Rinsed three times and pierced</div>' : '') + '</td>'
+        + '<td>' + fwEsc(d.unit === 'mL' || d.unit === 'g' ? ceAmount(d.qty, d.unit) : (d.qty || 0) + ' ' + (d.unit || '')) + '</td><td>' + fwEsc(d.method) + (d.place ? '<div class="sp-muted">' + fwEsc(d.place) + '</div>' : '') + (d.notes ? '<div class="sp-muted">' + fwEsc(d.notes) + '</div>' : '') + '</td><td>' + fwEsc(d.receiptNo || '\u2013') + '</td><td>' + fwEsc(d.by) + '</td></tr>';
+    }).join('') : ceEmpty(6, 'Nothing recorded yet.');
+  }
+  document.getElementById('ce-actions').innerHTML = acts;
+  document.getElementById('ce-note').textContent = note;
+}
+var CE_MOVES = { delivery:'Delivery', use:'Used in a spray', useBack:'Spray record changed', count:'Stock count', disposal:'Thrown away' };
+function ceMoveCells(m) {
+  var more = [m.supplier, m.invoiceRef ? 'invoice ' + m.invoiceRef : '', m.reason].filter(Boolean).join(', ');
+  return '<td>' + fwEsc(CE_MOVES[m.type] || m.type) + (more ? '<div class="sp-muted">' + fwEsc(more) + '</div>' : '') + '</td><td style="white-space:nowrap;' + (m.qty < 0 ? '' : 'color:var(--fw-ok-strong);font-weight:600;') + '">' + (m.qty > 0 ? '+' : '') + fwEsc(ceAmount(m.qty, m.unit)) + '</td>'
+    + '<td>' + fwEsc(m.batch || '\u2013') + (m.expiry ? '<div class="sp-muted">Expires ' + fwEsc(formatDate(m.expiry)) + '</div>' : '') + '</td><td>' + fwEsc(m.by) + '<div class="sp-muted">' + fwEsc(ceWhen(m.atServer)) + '</div></td>';
+}
+function ceStockCsv() {
+  var rows = [['Date', 'Product', 'What happened', 'Amount', 'Unit', 'Batch', 'Expiry', 'Supplier', 'Invoice', 'Reason', 'Recorded by', 'Recorded at']].concat(stockMoves.map(function(m){ return [m.date, m.chemicalName, CE_MOVES[m.type] || m.type, m.qty, m.unit, m.batch, m.expiry, m.supplier, m.invoiceRef, m.reason, m.by, ceWhen(m.atServer)]; }));
+  fwDownload('chemical-stock-' + fwLocalToday() + '.csv', rows.map(function(r){ return r.map(fwCsvEscape).join(','); }).join('\n'));
+}
+
+// ---------- Chemicals: forms
+function ceProductForm(id) {
+  var c = id ? ceChem(id) : null, used = c && stockMoves.some(function(m){ return m.chemicalId === id; });
+  ceForm({ title:c ? 'Edit product' : 'Add product', done:'Product saved', intro:'Copy these from the product label.', fields:[
+    { k:'name', label:'Product name', v:c && c.name, req:1 }, { k:'active', label:'Active ingredient', v:c && c.active, ph:'e.g. copper hydroxide 350 g/L' },
+    { k:'approvalNo', label:ceApprovalLabel(), v:c && c.approvalNo }, { k:'form', label:'Form', type:'select', opts:[['liquid', 'Liquid (mL, L)'], ['powder', 'Powder or granules (g, kg)']], v:c ? c.form : 'liquid', off:used, hint:used ? 'Fixed, because stock has been recorded.' : '' },
+    { k:'phi', label:'Days before harvest (withholding period)', type:'number', v:c ? c.phi : '', req:1, hint:'Type 0 if the label has none.' }, { k:'reentryHours', label:'Hours before people can go back in', type:'number', v:c ? c.reentryHours : '', req:1, hint:'Type 0 if the label has none.' },
+    { k:'crops', label:'Crops it is allowed on', v:c && c.crops, wide:1, ph:'Separate with commas. Leave empty if any crop is allowed.' },
+    { k:'supplier', label:'Usual supplier', v:c && c.supplier }, { k:'minStock', label:'Warn me when stock drops below (L or kg)', type:'number', v:c && c.minStock ? c.minStock / 1000 : '' },
+    { k:'label', label:'Label (PDF or photo)', type:'file' }, { k:'sds', label:'Safety data sheet (PDF or photo)', type:'file' },
+    { k:'notes', label:'Notes', type:'textarea', v:c && c.notes, wide:1, ph:'Protective gear, mixing order, storage' }
+  ], onSave:async function(v){
+    var twin = ceChemByName(v.name); if (twin && twin.id !== id) throw new Error('A product called ' + twin.name + ' is already on the list.');
+    var data = { name:v.name, active:v.active, approvalNo:v.approvalNo, form:v.form, phi:Math.ceil(v.phi), reentryHours:v.reentryHours, crops:v.crops, supplier:v.supplier, minStock:v.minStock ? ceToBase(v.minStock, 'L') : 0, notes:v.notes, updatedAt:ceNow() };
+    var newId = id || db.collection('chemicals').doc().id, files = [];
+    if (v.label) files.push(await ceFile(v.label, newId, 'Label')); if (v.sds) files.push(await ceFile(v.sds, newId, 'Safety data sheet'));
+    return ceSaveListing('chemicals', id, newId, data, files);
+  } });
+}
+// Files go in their own save: one database save holds at most about one large file.
+async function ceSaveListing(col, id, newId, data, files) {
+  var b;
+  if (id) { var k = await ceKeptBatch(col, id, 'changed', ''); b = k.batch; data.historyId = k.historyId; b.update(k.ref, data); }
+  else { data.createdAt = ceNow(); data.archived = false; b = db.batch(); b.set(db.collection(col).doc(newId), data); }
+  return ceWithFiles(await ceCommit(b), files);
+}
+async function ceWithFiles(r, files) {
+  for (var i = 0; i < files.length; i++) { var fb = db.batch(); fb.set(db.collection('farmFiles').doc(), files[i]); if (await ceCommit(fb) === 'later') r = 'later'; }
+  return r;
+}
+async function ceArchive(col, id) {
+  var list = col === 'chemicals' ? chemicals : equipment, x = list.find(function(c){ return c.id === id; }); if (!x) return;
+  if (!x.archived && col === 'chemicals' && ceStock(id).total > 0 && !confirm(x.name + ' still has stock. Archive it anyway?')) return;
+  try {
+    var k = await ceKeptBatch(col, id, x.archived ? 'brought back' : 'archived', '');
+    k.batch.update(k.ref, { archived:!x.archived, historyId:k.historyId });
+    var r = await ceCommit(k.batch); await ceLoad(); ceRefresh(); ceSaid(r, x.name + (x.archived ? ' is back on the list' : ' archived'));
+  } catch (e) { toast('Not saved: ' + e.message, true); }
+}
+function ceChemOptions() { return chemicals.filter(function(c){ return c.archived !== true; }).map(function(c){ return [c.id, c.name]; }); }
+function ceMove(c, type, qty, more) {
+  var m = ceStamp(Object.assign({ chemicalId:c.id, chemicalName:c.name, type:type, qty:Math.round(qty * 1000) / 1000, unit:ceUnit(c), batch:'', date:fwLocalToday() }, more));
+  if (c.demo) m.demo = true;
+  return m;
+}
+function ceNotFuture(d) { if (d > fwLocalToday()) throw new Error('The date is in the future.'); }
+function ceDeliveryForm(id) {
+  var build = function(v){
+    var c = ceChem(v.chem) || ceChem(ceChemOptions()[0][0]), u = ceUnit(c), units = ceUnitOptions(u);
+    return [ { k:'chem', label:'Product', type:'select', opts:ceChemOptions(), v:c.id, req:1, redraw:1 }, { k:'date', label:'Date received', type:'date', v:v.date || fwLocalToday(), req:1 },
+      { k:'amount', label:'Amount received in total', type:'number', v:v.amount, req:1 }, { k:'unit', label:'Unit', type:'select', opts:units, v:units.some(function(o){ return o[0] === v.unit; }) ? v.unit : units[1][0] },
+      { k:'batch', label:'Batch or lot number', v:v.batch, req:1, hint:'Printed on the container.' }, { k:'expiry', label:'Expiry date', type:'date', v:v.expiry, hint:'Leave empty if none is printed.' },
+      { k:'supplier', label:'Supplier', v:v.supplier || c.supplier || '' }, { k:'invoiceRef', label:'Supplier invoice number', v:v.invoiceRef }, { k:'file', label:'Invoice (PDF or photo)', type:'file', wide:1 } ];
+  };
+  if (!ceChemOptions().length) { toast('Add the product first.', true); return; }
+  ceForm({ title:'Record delivery', done:'Delivery recorded', build:build, fields:build({ chem:id }), onSave:async function(v){
+    ceNotFuture(v.date); if (!(v.amount > 0)) throw new Error('The amount must be more than 0.');
+    var c = ceChem(v.chem), ref = db.collection('stockMoves').doc(), b = db.batch(), files = v.file ? [await ceFile(v.file, ref.id, 'Supplier invoice')] : [];
+    b.set(ref, ceMove(c, 'delivery', ceToBase(v.amount, v.unit), { date:v.date, batch:v.batch, expiry:v.expiry, supplier:v.supplier, invoiceRef:v.invoiceRef }));
+    return ceWithFiles(await ceCommit(b), files);
+  } });
+}
+function ceBatchOptions(id, any) { var s = ceStock(id), l = any ? s.batches : s.left; return l.length ? l.map(function(b){ return [b.batch, ceBatchName(b) + ' (' + ceAmount(b.qty, ceUnit(ceChem(id))) + ')']; }) : [['', 'No batch number']]; }
+function ceCountForm(id) {
+  var build = function(v){
+    var c = ceChem(v.chem) || ceChem(ceChemOptions()[0][0]), units = ceUnitOptions(ceUnit(c));
+    return [ { k:'chem', label:'Product', type:'select', opts:ceChemOptions(), v:c.id, req:1, redraw:1 }, { k:'batch', label:'Batch', type:'select', opts:ceBatchOptions(c.id, 1), v:v.batch },
+      { k:'amount', label:'Amount you counted', type:'number', v:v.amount, req:1 }, { k:'unit', label:'Unit', type:'select', opts:units, v:units.some(function(o){ return o[0] === v.unit; }) ? v.unit : units[1][0] },
+      { k:'reason', label:'Reason', v:v.reason, wide:1, req:1, ph:'e.g. Monthly stock count, spill, wrong amount on a delivery' } ];
+  };
+  if (!ceChemOptions().length) { toast('Add the product first.', true); return; }
+  ceForm({ title:'Count stock', done:'Stock count saved', intro:'The difference is added as a movement, so the old figures stay visible.', build:build, fields:build({ chem:id }), onSave:function(v){
+    if (v.reason.length < 3) throw new Error('Give a reason.');
+    var c = ceChem(v.chem), row = ceStock(c.id).batches.find(function(b){ return b.batch === v.batch; }), was = row ? row.qty : 0, now = ceToBase(v.amount, v.unit), b = db.batch();
+    b.set(db.collection('stockMoves').doc(), ceMove(c, 'count', now - was, { batch:v.batch, reason:v.reason + ' (counted ' + ceAmount(now, ceUnit(c)) + ', records said ' + ceAmount(was, ceUnit(c)) + ')' }));
+    return ceCommit(b);
+  } });
+}
+function ceStoreCheckForm() {
+  ceForm({ title:'Check the store', save:'Save check', done:'Store check saved', fields:[ { k:'items', type:'checks', items:ceCheckItems() } ], onSave:function(v){
+    var miss = v.items.filter(function(i){ return i.ok === null; }).length, bare = v.items.find(function(i){ return i.ok === false && !i.note; });
+    if (miss) throw new Error(miss + ' item' + (miss === 1 ? ' has' : 's have') + ' no answer yet.'); if (bare) throw new Error('Say what is wrong with: ' + bare.text + '.');
+    var b = db.batch(); b.set(db.collection('storeChecks').doc(), ceStamp({ date:fwLocalToday(), items:v.items, problems:v.items.filter(function(i){ return !i.ok; }).length })); return ceCommit(b);
+  } });
+}
+function ceFixedForm(id) {
+  ceForm({ title:'Mark as fixed', done:'Marked as fixed', fields:[{ k:'note', label:'What was done?', wide:1, req:1 }], onSave:function(v){
+    if (v.note.length < 3) throw new Error('Say what was done.');
+    var b = db.batch(); b.update(db.collection('storeChecks').doc(id), { fixedAt:ceNow(), fixedBy:spWho(), fixedByUid:ceUid(), fixedNote:v.note }); return ceCommit(b);
+  } });
+}
+function ceChecklistForm() {
+  ceForm({ title:'Edit store checklist', done:'Checklist saved', intro:'Match this to your own audit scheme. Past checks keep the questions they were answered with.', fields:[
+    { k:'items', label:'One question per line', type:'textarea', rows:12, wide:1, req:1, v:ceCheckItems().join('\n') }, { k:'days', label:'Days between checks', type:'number', req:1, v:ceCheckDays() } ], onSave:function(v){
+    var items = v.items.split('\n').map(ceTrim).filter(Boolean).slice(0, 60), b = db.batch(); if (!items.length || !(v.days >= 1)) throw new Error('Add at least one question, and 1 day or more between checks.');
+    settings.storeCheckItems = items; settings.storeCheckDays = Math.round(v.days);
+    b.set(db.collection('settings').doc('company'), { storeCheckItems:items, storeCheckDays:settings.storeCheckDays }, { merge:true }); return ceCommit(b);
+  } });
+}
+var CE_DISPOSE = { containers:'Empty containers', mix:'Leftover spray mix', product:'Expired or unwanted product', other:'Other' };
+function ceDisposalForm() {
+  var build = function(v){
+    var kind = v.kind || 'containers', c = ceChem(v.chem) || ceChem((ceChemOptions()[0] || [])[0]), prod = kind === 'product' && c, units = prod ? ceUnitOptions(ceUnit(c)) : null;
+    return [ { k:'kind', label:'What is being thrown away?', type:'select', opts:Object.keys(CE_DISPOSE).map(function(x){ return [x, CE_DISPOSE[x]]; }), v:kind, redraw:1 }, { k:'date', label:'Date', type:'date', v:v.date || fwLocalToday(), req:1 } ]
+      .concat(kind === 'mix' || kind === 'other' ? [] : [{ k:'chem', label:'Product', type:'select', opts:(prod ? [] : [['', 'Mixed containers']]).concat(ceChemOptions()), v:prod ? c.id : v.chem || '', redraw:1, req:kind === 'product' }])
+      .concat(prod ? [{ k:'batch', label:'Batch', type:'select', opts:ceBatchOptions(c.id), v:v.batch }] : [])
+      .concat([{ k:'qty', label:kind === 'containers' ? 'How many containers' : kind === 'mix' ? 'Litres of mix' : 'Amount', type:'number', v:v.qty, req:1 }])
+      .concat(prod ? [{ k:'unit', label:'Unit', type:'select', opts:units, v:units.some(function(o){ return o[0] === v.unit; }) ? v.unit : units[1][0] }] : [])
+      .concat([{ k:'method', label:'Where it went', type:'select', opts:['Container recycling scheme', 'Licensed waste collector', 'Returned to supplier', 'Sprayed onto an approved area', 'Council or public drop-off', 'Other'].map(function(x){ return [x, x]; }), v:v.method }, { k:'place', label:'Company or place', v:v.place }, { k:'receiptNo', label:'Receipt number', v:v.receiptNo }, { k:'file', label:'Receipt (PDF or photo)', type:'file' }])
+      .concat(kind === 'containers' ? [{ k:'rinsed', label:'Rinsed three times and pierced', type:'check', v:v.rinsed }] : []).concat([{ k:'notes', label:'Notes', type:'textarea', wide:1, v:v.notes }]);
+  };
+  ceForm({ title:'Record disposal', done:'Disposal recorded', build:build, fields:build({}), onSave:async function(v){
+    ceNotFuture(v.date); if (!(v.qty > 0)) throw new Error('The amount must be more than 0.');
+    var c = ceChem(v.chem), base = v.kind === 'product', qty = base ? ceToBase(v.qty, v.unit) : v.qty, ref = db.collection('chemDisposals').doc(), b = db.batch();
+    if (base) { var row = ceStock(c.id).batches.find(function(x){ return x.batch === v.batch; }); if (!row || row.qty < qty) throw new Error('The records show only ' + ceAmount(row ? row.qty : 0, ceUnit(c)) + ' of that batch. Count the stock first if that is wrong.'); }
+    b.set(ref, ceStamp({ date:v.date, kind:v.kind, chemicalId:c ? c.id : '', chemicalName:c ? c.name : '', batch:v.batch || '', qty:qty, unit:base ? ceUnit(c) : v.kind === 'mix' ? 'L' : v.kind === 'containers' ? 'containers' : '', method:v.method, place:v.place, receiptNo:v.receiptNo, rinsed:!!v.rinsed, notes:v.notes }));
+    if (base) b.set(db.collection('stockMoves').doc(), ceMove(c, 'disposal', -qty, { date:v.date, batch:v.batch, reason:'Disposal: ' + v.method }));
+    var files = v.file ? [await ceFile(v.file, ref.id, 'Disposal receipt')] : [];
+    return ceWithFiles(await ceCommit(b), files);
+  } });
+}
+
+// ---------- record window
+function ceFacts(list) { return '<dl class="ce-facts">' + list.filter(function(x){ return x[1] !== '' && x[1] != null; }).map(function(x){ return '<div><dt>' + fwEsc(x[0]) + '</dt><dd>' + fwEsc(x[1]) + '</dd></div>'; }).join('') + '</dl>'; }
+function ceView(title, html, foot) {
+  document.getElementById('ce-view-title').textContent = title;
+  document.getElementById('ce-view-body').innerHTML = html; // built with fwEsc by the callers below
+  document.getElementById('ce-view-foot').innerHTML = '<button type="button" class="btn btn-ghost" onclick="closeModal(\'ce-view-modal\')">Close</button>' + (foot || '');
+  openModal('ce-view-modal');
+}
+function ceProductView(id) {
+  var c = ceChem(id); if (!c) return;
+  var s = ceStock(id), u = ceUnit(c), moves = stockMoves.filter(function(m){ return m.chemicalId === id; });
+  var html = ceFacts([['Active ingredient', c.active], [ceApprovalLabel(), c.approvalNo], ['Withholding period', ceWait(c.phi, 'day')], ['Before people go back in', ceWait(c.reentryHours, 'hour')], ['Allowed on', c.crops || 'Any crop'], ['Supplier', c.supplier], ['In store', ceAmount(s.total, u)], ['Notes', c.notes]])
+    + '<h3 class="ce-h">Batches in the store</h3>' + (s.batches.some(function(b){ return b.qty; }) ? s.batches.filter(function(b){ return b.qty; }).map(function(b){ return '<div class="fw-row" style="padding:8px 0;"><div class="fw-row-text">' + fwEsc(ceBatchName(b)) + '</div>' + (b.expired ? '<span class="badge fw-bad">Expired</span>' : '') + '<strong>' + fwEsc(ceAmount(b.qty, u)) + '</strong></div>'; }).join('') : '<p class="sp-muted">None in the store.</p>')
+    + '<h3 class="ce-h">Files</h3><div id="ce-files"><p class="sp-muted">Loading.</p></div>'
+    + '<h3 class="ce-h">Movements</h3>' + (moves.length ? '<div class="fw-scroll"><table class="fw-table"><thead><tr><th>Date</th><th>What happened</th><th>Amount</th><th>Batch</th><th>Recorded by</th></tr></thead><tbody>' + moves.slice(0, 100).map(function(m){ return '<tr><td>' + fwEsc(formatDate(m.date)) + '</td>' + ceMoveCells(m) + '</tr>'; }).join('') + '</tbody></table></div>' : '<p class="sp-muted">None yet.</p>')
+    + '<h3 class="ce-h">Changes to this product</h3><div id="ce-hist"></div>';
+  ceView(c.name, html, hasPermission('chem_edit') ? ceBtn('Edit product', "closeModal('ce-view-modal');ceProductForm('" + fwJs(id) + "')", 1) : '');
+  ceShowFiles([id].concat(moves.filter(function(m){ return m.type === 'delivery'; }).map(function(m){ return m.id; }))); ceShowHistory('chemicals', c);
+}
+function ceStoreCheckView(id) {
+  var k = storeChecks.find(function(x){ return x.id === id; }); if (!k) return;
+  ceView('Store check, ' + formatDate(k.date), ceFacts([['Checked by', k.by], ['Recorded at', ceWhen(k.atServer)], ['Fixed by', k.fixedBy], ['What was done', k.fixedNote]])
+    + (k.items || []).map(function(i){ return '<div class="fw-row" style="padding:8px 0;"><div class="fw-row-text"><span>' + fwEsc(i.text) + '</span>' + (i.note ? '<span class="fw-muted">' + fwEsc(i.note) + '</span>' : '') + '</div><span class="badge ' + (i.ok ? 'fw-ok">OK' : 'fw-bad">Problem') + '</span></div>'; }).join(''));
+}
+
+// ---------- Equipment page
+function eqRender() {
+  var body = document.getElementById('eq-tbody'); if (!body) return;
+  var add = hasPermission('chem_add'), edit = hasPermission('chem_edit'), today = fwLocalToday();
+  document.getElementById('eq-actions').innerHTML = (equipmentLogs.length ? ceBtn('CSV', 'eqCsv()') : '') + (edit ? ceBtn('+ Add equipment', 'eqForm()', 1) : '');
+  var list = equipment.filter(function(q){ return !q.archived; }).concat(equipment.filter(function(q){ return q.archived; }));
+  body.innerHTML = list.length ? list.map(function(q){
+    var s = eqState(q), d = s.due[0];
+    return '<tr class="fw-click-row" data-open="equipment" data-id="' + fwEsc(q.id) + '" tabindex="0" title="Open equipment"><td><strong>' + fwEsc(q.name) + '</strong><div class="sp-muted">' + fwEsc([q.kind, q.serial].filter(Boolean).join(', ')) + '</div></td>'
+      + '<td><span class="badge ' + (q.archived ? '">Archived' : fwEsc(s.cls) + '">' + fwEsc(s.text)) + '</span></td><td>' + (s.clean ? fwEsc(formatDate(s.clean.date)) : '\u2013') + '</td><td>' + (s.calibrate ? fwEsc(formatDate(s.calibrate.date)) : '\u2013') + '</td>'
+      + '<td>' + (d ? fwEsc(d.what) + '<div class="sp-muted">' + fwEsc(formatDate(d.date)) + (d.date < today ? ', overdue' : '') + '</div>' : '\u2013') + '</td>'
+      + '<td><div class="gap-8">' + (add && !q.archived ? '<button class="btn btn-ghost btn-sm" onclick="eqWorkForm(\'' + fwJs(q.id) + '\')">Record work</button>' : '') + '<button class="btn btn-ghost btn-sm" onclick="eqView(\'' + fwJs(q.id) + '\')">Open</button>'
+      + (edit ? '<button class="btn btn-ghost btn-sm" onclick="eqForm(\'' + fwJs(q.id) + '\')">Edit</button><button class="btn btn-ghost btn-sm" onclick="ceArchive(\'equipment\',\'' + fwJs(q.id) + '\')">' + (q.archived ? 'Bring back' : 'Archive') + '</button>' : '') + '</div></td></tr>';
+  }).join('') : ceEmpty(6, edit ? 'No equipment yet. Start with your sprayers and anything you weigh or measure with.' : 'No equipment yet.');
+}
+function eqForm(id) {
+  var q = id ? equipment.find(function(x){ return x.id === id; }) : null;
+  ceForm({ title:q ? 'Edit equipment' : 'Add equipment', done:'Equipment saved', fields:[
+    { k:'name', label:'Name', v:q && q.name, req:1, ph:'e.g. Knapsack sprayer 1' }, { k:'kind', label:'Type', type:'select', opts:EQ_KINDS.map(function(k){ return [k, k]; }), v:q ? q.kind : 'Sprayer' },
+    { k:'serial', label:'Serial number', v:q && q.serial }, { k:'location', label:'Where it is kept', v:q && q.location },
+    { k:'calibrateDays', label:'Calibrate every (days)', type:'number', v:q && q.calibrateDays ? q.calibrateDays : '', hint:'365 is once a year. Leave empty if not needed.' }, { k:'serviceDays', label:'Service every (days)', type:'number', v:q && q.serviceDays ? q.serviceDays : '' },
+    { k:'startDate', label:'In use since', type:'date', v:q ? q.startDate : fwLocalToday(), hint:'First due dates count from here.' }, { k:'notes', label:'Notes', type:'textarea', v:q && q.notes, wide:1 }
+  ], onSave:function(v){
+    return ceSaveListing('equipment', id, id || db.collection('equipment').doc().id, { name:v.name, kind:v.kind, serial:v.serial, location:v.location, calibrateDays:Math.round(v.calibrateDays || 0), serviceDays:Math.round(v.serviceDays || 0), startDate:v.startDate, notes:v.notes, updatedAt:ceNow() }, []);
+  } });
+}
+function eqWorkForm(id) {
+  var q = equipment.find(function(x){ return x.id === id; }); if (!q) return;
+  var build = function(v){
+    var t = v.type || 'clean';
+    return [ { k:'type', label:'What was done?', type:'select', opts:Object.keys(EQ_WORK).map(function(x){ return [x, EQ_WORK[x]]; }), v:t, redraw:1 }, { k:'date', label:'Date', type:'date', v:v.date || fwLocalToday(), req:1 } ]
+      .concat(t === 'fault' ? [] : [{ k:'result', label:'Is it fit to use now?', type:'select', opts:[['pass', 'Yes'], ['fail', 'No']], v:v.result }])
+      .concat([{ k:'doneBy', label:t === 'fault' ? 'Found by' : 'Done by', v:v.doneBy || spWho() }, { k:'details', label:t === 'calibrate' ? 'Readings, before and after' : 'Details', type:'textarea', v:v.details, wide:1, req:t !== 'clean', ph:t === 'calibrate' ? 'e.g. 1.18 L per minute per nozzle, all within 5%' : t === 'fault' ? 'What is wrong. It shows as out of use until a repair is recorded.' : '' }, { k:'file', label:'Certificate or photo', type:'file', wide:1 }]);
+  };
+  ceForm({ title:'Record work: ' + q.name, done:'Work recorded', build:build, fields:build({}), onSave:async function(v){
+    ceNotFuture(v.date);
+    var ref = db.collection('equipmentLogs').doc(), b = db.batch(), files = v.file ? [await ceFile(v.file, ref.id, EQ_WORK[v.type])] : [];
+    b.set(ref, ceStamp({ equipmentId:q.id, equipmentName:q.name, type:v.type, date:v.date, result:v.type === 'fault' ? 'fail' : v.result, doneBy:v.doneBy, details:v.details }));
+    return ceWithFiles(await ceCommit(b), files);
+  } });
+}
+function eqView(id) {
+  var q = equipment.find(function(x){ return x.id === id; }); if (!q) return; var s = eqState(q);
+  ceView(q.name, ceFacts([['Type', q.kind], ['Serial number', q.serial], ['Kept in', q.location], ['Condition', s.text], ['In use since', q.startDate ? formatDate(q.startDate) : ''], ['Notes', q.notes]].concat(s.due.map(function(d){ return [d.what + ' due', formatDate(d.date)]; })))
+    + '<h3 class="ce-h">Work done</h3>' + (s.logs.length ? s.logs.map(function(l){ return '<div class="fw-row" style="padding:8px 0;"><div class="fw-row-text"><span>' + fwEsc(EQ_WORK[l.type] || l.type) + ', ' + fwEsc(formatDate(l.date)) + '</span><span class="fw-muted">' + fwEsc([l.details, l.doneBy ? 'by ' + l.doneBy : ''].filter(Boolean).join(', ')) + '</span></div>' + (l.result === 'fail' && l.type !== 'fault' ? '<span class="badge fw-bad">Not fit to use</span>' : '') + '</div>'; }).join('') : '<p class="sp-muted">Nothing recorded yet.</p>')
+    + '<h3 class="ce-h">Files</h3><div id="ce-files"><p class="sp-muted">Loading.</p></div><h3 class="ce-h">Changes to this entry</h3><div id="ce-hist"></div>',
+    hasPermission('chem_add') && !q.archived ? ceBtn('Record work', "closeModal('ce-view-modal');eqWorkForm('" + fwJs(id) + "')", 1) : '');
+  ceShowFiles(s.logs.map(function(l){ return l.id; })); ceShowHistory('equipment', q);
+}
+function eqCsv() {
+  var rows = [['Date', 'Equipment', 'Work', 'Fit to use', 'Done by', 'Details', 'Recorded by', 'Recorded at']].concat(equipmentLogs.map(function(l){ return [l.date, l.equipmentName, EQ_WORK[l.type] || l.type, l.result === 'fail' ? 'No' : 'Yes', l.doneBy, l.details, l.by, ceWhen(l.atServer)]; }));
+  fwDownload('equipment-log-' + fwLocalToday() + '.csv', rows.map(function(r){ return r.map(fwCsvEscape).join(','); }).join('\n'));
+}
+
+// ---------- change history, in words
+var CE_WORDS = { date:'Date', time:'Start time', finishTime:'Finish time', product:'Product or mix', rate:'Rate', volume:'Volume applied (L)', mixed:'New mix made (L)', bays:'Area treated', areaTreated:'Area sprayed', crop:'Crop', target:'Target', phi:'Days until harvest', safeHarvestDate:'Safe harvest date', reentryHours:'Hours until re-entry', weather:'Weather', windSpeed:'Wind speed', windDir:'Wind from', operator:'Sprayed by', applicatorCert:'Certificate no.', contractor:'Contractor', stockFrom:'Products came from', equipmentName:'Sprayer', notes:'Notes', used:'Products used',
+  name:'Name', active:'Active ingredient', approvalNo:'Registration number', form:'Form', crops:'Allowed crops', supplier:'Supplier', minStock:'Low stock level', archived:'Archived', kind:'Type', serial:'Serial number', location:'Kept in', calibrateDays:'Calibrate every (days)', serviceDays:'Service every (days)', startDate:'In use since' };
+function ceWord(k, v) {
+  if (v == null || v === '' || (Array.isArray(v) && !v.length)) return 'empty';
+  if (k === 'used') return v.map(function(u){ return u.name + ' ' + ceAmount(Number(u.qty) || 0, u.unit) + (u.batch ? ' (batch ' + u.batch + ')' : ''); }).join('; ');
+  if (k === 'bays') return v.map(fwAreaLabel).join(', ');
+  if (/date$/i.test(k)) return formatDate(String(v));
+  return v === true ? 'yes' : v === false ? 'no' : String(v);
+}
+function ceDiff(a, b) { return Object.keys(CE_WORDS).filter(function(k){ return ceWord(k, a[k]) !== ceWord(k, b[k]); }).map(function(k){ return CE_WORDS[k] + ': ' + ceWord(k, a[k]) + ' changed to ' + ceWord(k, b[k]); }); }
+async function ceShowHistory(col, rec) {
+  var el = document.getElementById('ce-hist'); if (!el) return;
+  try {
+    var snap = await db.collection('history').where('recId', '==', rec.id).get();
+    var h = snap.docs.map(function(d){ return d.data(); }).filter(function(x){ return x.col === col; }).sort(function(a, b){ return ceMs(a.atServer) - ceMs(b.atServer); });
+    el.innerHTML = h.length ? h.map(function(x, i){
+      var d = ceDiff(x.before, h[i + 1] ? h[i + 1].before : rec);
+      return '<div class="ce-hist"><strong>' + fwEsc(ceWhen(x.atServer)) + '</strong> by ' + fwEsc(x.by) + (x.reason ? '<div>Reason: ' + fwEsc(x.reason) + '</div>' : '') + '<ul>' + (d.length ? d.map(function(t){ return '<li>' + fwEsc(t) + '</li>'; }).join('') : '<li>Saved with no visible change</li>') + '</ul></div>';
+    }).reverse().join('') : '<p class="sp-muted">Never changed.</p>';
+  } catch (e) { el.innerHTML = '<p class="sp-muted">The history could not be loaded. Check your connection.</p>'; }
+}
+
+// ---------- Spray form: products used and warnings
+function ceSprayMix() { return fwNum(document.getElementById('spray-mixed').value) || 0; }
+function ceVolumeChanged() { var m = document.getElementById('spray-mixed'); if (!m.getAttribute('data-typed')) m.value = document.getElementById('spray-volume').value; ceUsedCalc(); }
+function ceMixedChanged() { document.getElementById('spray-mixed').setAttribute('data-typed', '1'); ceUsedCalc(); }
+function ceBestBatch(id) { var s = ceStock(id).left[0]; return s ? s.batch : ''; }
+// Fill the list from the chosen recipe. An ingredient counts only when it is a product on the Chemicals page.
+function ceUsedFromRecipe() {
+  var sn = _spSnapshot; _spUsed = [];
+  if (sn) sn.ingredients.forEach(function(i){
+    var c = (i.chemicalId && ceChem(i.chemicalId)) || ceChemByName(i.name), ok = c && ceUnit(c) === i.unit;
+    _spUsed.push({ chemicalId:ok ? c.id : '', name:ok ? c.name : i.name, unit:i.unit, perLitre:i.perLitre, qty:0, batch:ok ? ceBestBatch(c.id) : '' });
+  });
+  var hours = 0; _spUsed.forEach(function(u){ var c = ceChem(u.chemicalId); if (c && c.reentryHours > hours) hours = c.reentryHours; });
+  document.getElementById('spray-reentry').value = hours || '';
+  ceUsedCalc();
+}
+function ceUsedCalc() { var mix = ceSprayMix(); _spUsed.forEach(function(u){ if (u.perLitre > 0 && !u.typed) u.qty = Math.round(u.perLitre * mix * 1000) / 1000; }); ceUsedRender(); }
+function ceUsedAdd(id) { var c = ceChem(id); _spUsed.push({ chemicalId:c ? c.id : '', name:c ? c.name : '', unit:c ? ceUnit(c) : 'mL', qty:0, typed:true, batch:c ? ceBestBatch(c.id) : '' }); ceUsedRender(); }
+function ceUsedSet(i, k, v) {
+  var u = _spUsed[i];
+  if (k === 'chemicalId') { var c = ceChem(v); u.chemicalId = v; if (c) { u.name = c.name; if (u.unit !== ceUnit(c)) { u.unit = ceUnit(c); u.perLitre = 0; } u.batch = ceBestBatch(v); var el = document.getElementById('spray-reentry'); if (c.reentryHours > (fwNum(el.value) || 0)) el.value = c.reentryHours; } }
+  else if (k === 'qty') { u.qty = Math.max(0, fwNum(v) || 0); u.typed = true; document.getElementById('spray-used-l' + i).textContent = ceUsedLine(u).t; ceSprayWarn(); return; }
+  else u[k] = v;
+  ceUsedRender();
+}
+function ceUsedLine(u) {
+  var c = ceChem(u.chemicalId);
+  if (!c) return { t:u.name ? u.name + ' is not on the Chemicals page, so stock will not change.' : 'Choose a product.' };
+  if (document.getElementById('spray-stockfrom').value !== 'own') return { t:'Brought by the contractor. Your stock does not change.' };
+  var row = ceStock(c.id).batches.find(function(b){ return b.batch === (u.batch || ''); }), have = row ? row.qty : 0;
+  (_spUsedWas || []).forEach(function(w){ if (w.chemicalId === u.chemicalId && (w.batch || '') === (u.batch || '')) have += Number(w.qty) || 0; });
+  var left = Math.round((have - u.qty) * 1000) / 1000;
+  return left < 0 ? { bad:1, t:'The records show only ' + ceAmount(have, u.unit) + ' of this batch. You can still save, then count the stock.' } : { t:ceAmount(have, u.unit) + ' in the store, ' + ceAmount(left, u.unit) + ' after this spray.' };
+}
+var _spUsedWas = null;
+function ceUsedRender() {
+  var el = document.getElementById('spray-used'); if (!el) return;
+  var own = document.getElementById('spray-stockfrom').value === 'own';
+  el.innerHTML = _spUsed.length ? _spUsed.map(function(u, i){
+    var c = ceChem(u.chemicalId), line = ceUsedLine(u), bs = c ? ceStock(c.id).batches : [];
+    var opts = bs.length ? bs.filter(function(b){ return b.qty > 0 || b.batch === (u.batch || ''); }) : [];
+    return '<div class="ce-used-row"><select aria-label="Product" onchange="ceUsedSet(' + i + ',\'chemicalId\',this.value)"><option value="">' + fwEsc(u.name && !c ? u.name + ' (not linked)' : 'Choose a product') + '</option>' + chemicals.filter(function(x){ return !x.archived || x.id === u.chemicalId; }).map(function(x){ return '<option value="' + fwEsc(x.id) + '"' + (x.id === u.chemicalId ? ' selected' : '') + '>' + fwEsc(x.name) + '</option>'; }).join('') + '</select>'
+      + '<div class="ce-amt"><input type="number" min="0" step="any" inputmode="decimal" aria-label="Amount used" value="' + fwEsc(u.qty || '') + '" oninput="ceUsedSet(' + i + ',\'qty\',this.value)"><span class="sp-muted">' + fwEsc(u.unit) + '</span></div>'
+      + (own && c ? '<select aria-label="Batch" onchange="ceUsedSet(' + i + ',\'batch\',this.value)">' + (opts.length ? opts.map(function(b){ return '<option value="' + fwEsc(b.batch) + '"' + (b.batch === (u.batch || '') ? ' selected' : '') + '>' + fwEsc(ceBatchName(b)) + '</option>'; }).join('') : '<option value="">No stock recorded</option>') + '</select>' : '<span></span>')
+      + '<button type="button" class="btn btn-ghost btn-sm" aria-label="Remove product" onclick="_spUsed.splice(' + i + ',1);ceUsedRender()">Remove</button></div><div class="ce-used-line' + (line.bad ? ' bad' : '') + '" id="spray-used-l' + i + '">' + fwEsc(line.t) + '</div>';
+  }).join('') : '<p class="sp-muted" style="margin:0 0 10px;">Choose a recipe above to fill this in, or add each product yourself.</p>';
+  ceSprayWarn();
+}
+function ceMaxPhi() { var m = { days:0, name:'' }; _spUsed.forEach(function(u){ var c = ceChem(u.chemicalId); if (c && (c.phi || 0) > m.days) m = { days:c.phi, name:c.name }; }); return m; }
+function ceSprayWarn() {
+  var el = document.getElementById('spray-warn'); if (!el) return;
+  var w = [], crop = ceTrim(document.getElementById('spray-crop').value), date = document.getElementById('spray-date').value || fwLocalToday();
+  _spUsed.forEach(function(u){
+    var c = ceChem(u.chemicalId); if (!c) return;
+    var bad = c.crops && crop ? crop.split(',').map(ceTrim).filter(Boolean).filter(function(x){ var a = ceKey(x); return !c.crops.split(',').map(ceKey).filter(Boolean).some(function(y){ return a.indexOf(y) >= 0 || y.indexOf(a) >= 0; }); }) : [];
+    if (bad.length) w.push(c.name + ' is not listed for ' + bad.join(' or ') + '. Its allowed crops are: ' + c.crops + '.');
+    var b = ceStock(c.id).batches.find(function(x){ return x.batch === (u.batch || ''); });
+    if (b && b.expiry && b.expiry < date) w.push('Batch ' + (b.batch || '') + ' of ' + c.name + ' expired on ' + formatDate(b.expiry) + '.');
+  });
+  var q = equipment.find(function(x){ return x.id === document.getElementById('spray-equipment').value; }), s = q && eqState(q);
+  if (s && s.stop) w.push(q.name + ' ' + s.stop + '.');
+  var phi = ceMaxPhi(); if ((parseInt(document.getElementById('spray-phi').value) || 0) < phi.days) w.push(phi.name + ' needs ' + phi.days + ' days before harvest.');
+  el.hidden = !w.length; el.innerHTML = w.map(function(t){ return '<div>' + fwEsc(t) + '</div>'; }).join('');
+}
+function ceOperatorChanged() {
+  var k = ceKey(document.getElementById('spray-operator').value), c = document.getElementById('spray-cert'), last = sprayLogs.find(function(s){ return s.applicatorCert && ceKey(s.operator) === k; });
+  if (k && last && !c.value) { c.value = last.applicatorCert; var co = document.getElementById('spray-contractor'); if (last.contractor && !co.value) co.value = last.contractor; }
+}
+function ceReentryUntil(date, start, finish, hours) {
+  var t = finish || start; if (!date || !t || !(hours > 0)) return '';
+  if (finish && start && finish < start) date = fwAddDays(date, 1); // finished after midnight
+  return new Date(new Date(date + 'T' + t + ':00Z').getTime() + hours * 3600000).toISOString().slice(0, 16);
+}
+function ceUntilText(s) { return fwShortDate(s) + ', ' + s.slice(11, 16); }
+// Stock movements that turn the old list of used products into the new one.
+function ceUsedMoves(was, now, sprayId, date, why) {
+  var net = {}, add = function(list, sign){ (list || []).forEach(function(u){ if (!u.chemicalId) return; var k = u.chemicalId + '|' + (u.batch || ''); (net[k] = net[k] || { id:u.chemicalId, batch:u.batch || '', q:0 }).q += sign * (Number(u.qty) || 0); }); };
+  add(was, 1); add(now, -1);
+  return Object.keys(net).map(function(k){ var n = net[k], c = ceChem(n.id), q = Math.round(n.q * 1000) / 1000; return c && q ? ceMove(c, q < 0 ? 'use' : 'useBack', q, { sprayId:sprayId, batch:n.batch, date:date, reason:why }) : null; }).filter(Boolean);
+}
+
+// ---------- Spray record: view, approve, correct
+function ceSprayMissing(s) {
+  var m = []; [['crop', 'crop'], ['finishTime', 'finish time'], ['operator', 'who sprayed'], ['volume', 'volume'], ['weather', 'weather'], ['windDir', 'wind'], ['equipmentName', 'sprayer'], ['target', 'target']].forEach(function(x){ if (!s[x[0]]) m.push(x[1]); });
+  if (!(s.bays || []).length) m.push('area'); if (!(s.used || []).length) m.push('products used'); return m;
+}
+function openSprayView(id) {
+  var s = sprayLogs.find(function(x){ return x.id === id; }); if (!s) return;
+  var ok = !!s.approvedAtServer, miss = ceSprayMissing(s), can = hasPermission('spray_approve');
+  var html = (ok ? '<div class="ce-lock fw-ok"><div><strong>Approved by ' + fwEsc(s.approvedBy) + ' on ' + fwEsc(s.approvedAt) + '</strong><div>This record is locked. A correction needs a reason and keeps the old version.</div></div></div>'
+      : '<div class="ce-lock ' + (miss.length ? 'fw-warn' : 'fw-info') + '"><div><strong>Not approved yet</strong>' + (miss.length ? '<div>Still missing: ' + fwEsc(miss.join(', ')) + '.</div>' : '<div>Everything an auditor usually asks for is filled in.</div>') + '</div></div>')
+    + ceFacts([['Date', formatDate(s.date)], ['Time', [s.time, s.finishTime].filter(Boolean).join(' to ')], ['Crop', s.crop], ['Area treated', (s.bays || []).map(fwAreaLabel).join(', ')], ['Area sprayed', s.areaTreated ? s.areaTreated + ' ' + fwAreaUnitShort(s.areaUnit) : ''], ['Target', s.target],
+      ['Rate', s.rate], ['Volume applied', s.volume ? s.volume + ' L' : ''], ['New mix made', s.mixed ? s.mixed + ' L' : ''], ['Weather', s.weather], ['Wind', [s.windSpeed != null ? s.windSpeed + ' ' + (s.windUnit || 'km/h') : '', s.windDir ? (/^(Calm|Indoors)$/.test(s.windDir) ? s.windDir : (s.windSpeed != null ? 'from ' : 'From ') + s.windDir) : ''].filter(Boolean).join(' ')],
+      ['Sprayed by', s.operator], ['Certificate no.', s.applicatorCert], ['Contractor', s.contractor], ['Sprayer', s.equipmentName], ['Safe to harvest from', s.safeHarvestDate ? formatDate(s.safeHarvestDate) : (s.phi ? '' : 'No waiting period')], ['People can go back in', s.reentryUntil ? ceUntilText(s.reentryUntil) : ''], ['Recipe', s.recipeSnapshot ? s.recipeSnapshot.recipeName + ', version ' + s.recipeSnapshot.recipeVersion : ''], ['Notes', s.notes], ['Entered by', s.enteredBy]])
+    + ((s.used || []).length ? '<h3 class="ce-h">Products used' + (s.stockFrom === 'contractor' ? ' (brought by the contractor)' : '') + '</h3><div class="fw-scroll"><table class="fw-table"><thead><tr><th>Product</th><th>Active ingredient</th><th>' + fwEsc(ceApprovalLabel()) + '</th><th>Amount</th><th>Batch</th></tr></thead><tbody>' + s.used.map(function(u){ return '<tr><td>' + fwEsc(u.name) + '</td><td>' + fwEsc(u.active || '\u2013') + '</td><td>' + fwEsc(u.approvalNo || '\u2013') + '</td><td>' + fwEsc(ceAmount(Number(u.qty) || 0, u.unit)) + '</td><td>' + fwEsc(u.batch || '\u2013') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '')
+    + '<h3 class="ce-h">Change history</h3><div id="ce-hist"></div>';
+  var foot = ok ? (can ? ceBtn('Correct this record', "closeModal('ce-view-modal');editSpray('" + fwJs(id) + "')") : '')
+    : (hasPermission('ops_edit') ? ceBtn('Edit', "closeModal('ce-view-modal');editSpray('" + fwJs(id) + "')") : '') + (can ? ceBtn('Approve and lock', "approveSpray('" + fwJs(id) + "')", 1) : '');
+  ceView(s.product || 'Spray record', html, foot); ceShowHistory('sprayLogs', s);
+}
+async function approveSpray(id) {
+  var s = sprayLogs.find(function(x){ return x.id === id; }); if (!s) return;
+  if (navigator.onLine === false) { toast('You are offline. Approving needs the server time, so connect and try again.', true); return; }
+  var miss = ceSprayMissing(s);
+  if (!confirm((miss.length ? 'Still missing: ' + miss.join(', ') + '.\n\n' : '') + 'Approve this spray record? It will be locked. After this, corrections need a reason and every old version is kept.')) return;
+  try {
+    var now = await serverNow();
+    await db.collection('sprayLogs').doc(id).update({ approvedByUid:ceUid(), approvedBy:spWho(), approvedAt:fmtInTz(now), approvedTz:farmTz(), approvedAtServer:ceNow() });
+    await loadOpsData(); renderSprayLog(); renderSidebar(); openSprayView(id); toast('Spray approved and locked');
+  } catch (e) { toast(fwDenied(e) ? 'Not approved. Someone may have approved it already, or you do not have permission.' : 'Not approved: ' + e.message, true); }
+}
+
+// ---------- Harvest: stop inside a withholding period
+// Where was it picked? The block on the form, else the bays its transplant batch went into.
+async function ceHarvestAreas(block, batchRef, crop) {
+  if (block) return [block];
+  if (!batchRef) return [];
+  var out = [], push = function(v){ String(v || '').split(/[,;]/).forEach(function(x){ x = x.trim(); if (x && out.indexOf(x) < 0) out.push(x); }); };
+  var logs = (await db.collection('transplantLogs').where('batchNumber', '==', batchRef).get()).docs.map(function(d){ return d.data(); });
+  var mine = logs.filter(function(t){ return ceKey(t.cropName) === ceKey(crop); });
+  (mine.length ? mine : logs).forEach(function(t){ if (Array.isArray(t.bays) && t.bays.length) t.bays.forEach(push); else push(t.bay); });
+  return out;
+}
+async function ceHarvestHold(date, block, batchRef, crop) {
+  // Ask the database again: someone may have sprayed since this page was opened.
+  var snap = await db.collection('sprayLogs').where('safeHarvestDate', '>', date).get();
+  var live = snap.docs.map(function(d){ return Object.assign({}, d.data(), { id:d.id }); }).filter(function(s){ return s.date <= date; });
+  if (!live.length) return null;
+  var areas = (await ceHarvestAreas(block, batchRef, crop)).map(function(a){ return ceKey(fwAreaLabel(a)); });
+  var hits = live.filter(function(s){ var b = s.bays || []; return !areas.length || !b.length || b.indexOf('all') >= 0 || b.some(function(x){ return areas.indexOf(ceKey(fwAreaLabel(x))) >= 0; }); });
+  if (!hits.length) return null;
+  hits.sort(function(a, b){ return b.safeHarvestDate.localeCompare(a.safeHarvestDate); });
+  return { until:hits[0].safeHarvestDate, sprays:hits, unknown:!areas.length };
+}
+var _ceHoldSeq = 0;
+async function ceHarvestHoldShow() {
+  var el = document.getElementById('harvest-hold'), g = function(k){ return (document.getElementById(k) || {}).value || ''; }; if (!el) return null;
+  var seq = ++_ceHoldSeq, date = g('harvest-date'), hold = null;
+  if (date) hold = await ceHarvestHold(date, g('harvest-block'), g('harvest-batch'), g('harvest-crop'));
+  if (seq !== _ceHoldSeq) return hold;
+  var kept = (document.getElementById('harvest-hold-reason') || {}).value || '', first = hold && hold.sprays[0];
+  var chosen = g('harvest-batch') || g('harvest-block');
+  if (!hold || (hold.unknown && !chosen && !g('harvest-qty'))) { el.hidden = true; el.innerHTML = ''; return hold; }
+  el.hidden = false;
+  el.innerHTML = '<strong>' + (hold.unknown ? 'We cannot tell where this was picked, and part of the farm was sprayed.' : 'Do not harvest before ' + fwEsc(formatDate(hold.until)) + '.') + '</strong><div>'
+    + hold.sprays.slice(0, 4).map(function(s){ return fwEsc(s.product || 'A spray') + ' on ' + fwEsc((s.bays || []).map(fwAreaLabel).join(', ') || 'an area that was not recorded') + ', sprayed ' + fwEsc(formatDate(s.date)) + ', safe from ' + fwEsc(formatDate(s.safeHarvestDate)) + '.'; }).join('<br>') + '</div>'
+    + (spIsAdmin() ? '<label for="harvest-hold-reason">To record this harvest anyway, give the reason. It is kept with your name.</label><input type="text" id="harvest-hold-reason" maxlength="500" value="' + fwEsc(kept) + '">' : '<div style="margin-top:8px;">Only an admin can record a harvest inside this period.</div>');
+  return first ? hold : null;
+}
+
+// ---------- Home and sidebar
+function ceAttention(today) {
+  var a = [], n = function(k, one, many){ return k + ' ' + (k === 1 ? one : many); }, names = function(l){ return l.slice(0, 2).join(', ') + (l.length > 2 ? ' and ' + (l.length - 2) + ' more' : ''); };
+  if (hasPermission('spray_approve')) { var w = sprayLogs.filter(function(s){ return !s.approvedAtServer && s.enteredByUid; }); if (w.length) a.push({ ic:'drop', cls:'fw-info', t:n(w.length, 'spray record is', 'spray records are') + ' waiting for approval', s:(w[0].product || 'Spray') + ', ' + fwShortDate(w[0].date) + (w.length > 1 ? ' and ' + (w.length - 1) + ' more' : ''), a:'Review', go:"window._spPendingTab='log';showPage('spray')" }); }
+  if (canSeePage('spray')) { var now = fwLocalToday() + 'T' + new Date().toTimeString().slice(0, 5); sprayLogs.filter(function(s){ return s.reentryUntil && s.reentryUntil > now && s.date <= today; }).slice(0, 3).forEach(function(s){ a.push({ ic:'drop', cls:'fw-bad', t:'Keep out of ' + ((s.bays || []).map(fwAreaLabel).join(', ').replace(/^All /, 'all ') || 'the sprayed area') + ' until ' + ceUntilText(s.reentryUntil), s:'Sprayed with ' + (s.product || 'a spray') + '.', a:'Spray log', go:"window._spPendingTab='log';showPage('spray')" }); }); }
+  if (!ceSees()) return a;
+  var gone = [], soon = [], low = [], neg = [];
+  chemicals.forEach(function(c){
+    if (c.archived) return; var s = ceStock(c.id);
+    s.left.forEach(function(b){ if (b.expired) gone.push(c.name); else if (b.expiry && fwDaysBetween(today, b.expiry) <= 30) soon.push(c.name + ' on ' + fwShortDate(b.expiry)); });
+    if (s.batches.some(function(b){ return b.qty < 0; })) neg.push(c.name); else if (c.minStock > 0 && s.total < c.minStock) low.push(c.name + ', ' + ceAmount(s.total, ceUnit(c)) + ' left');
+  });
+  var chem = function(tab){ return "_ceTab='" + tab + "';showPage('chemicals')"; };
+  if (gone.length) a.push({ ic:'flask', cls:'fw-bad', t:n(gone.length, 'chemical batch has', 'chemical batches have') + ' expired', s:names(gone), a:'Open', go:chem('products') });
+  if (soon.length) a.push({ ic:'flask', cls:'fw-warn', t:n(soon.length, 'chemical batch expires', 'chemical batches expire') + ' within 30 days', s:names(soon), a:'Open', go:chem('products') });
+  if (neg.length) a.push({ ic:'flask', cls:'fw-warn', t:'Stock count needed', s:'More was used than recorded as delivered: ' + names(neg), a:'Open', go:chem('products') });
+  if (low.length) a.push({ ic:'flask', cls:'fw-warn', t:n(low.length, 'chemical is', 'chemicals are') + ' running low', s:names(low), a:'Open', go:chem('products') });
+  var fix = storeChecks.filter(function(k){ return k.problems > 0 && !k.fixedAt; }), due = ceCheckDue();
+  if (fix.length) a.push({ ic:'flask', cls:'fw-bad', t:'Chemical store has problems to fix', s:'Found on ' + fwShortDate(fix[0].date) + ' by ' + fix[0].by, a:'Open', go:chem('checks') });
+  if (chemicals.length && (!due || due <= today)) a.push({ ic:'flask', cls:'fw-warn', t:'Chemical store check is due', s:storeChecks.length ? 'Last checked ' + fwShortDate(storeChecks[0].date) : 'Not checked yet', a:'Open', go:chem('checks') });
+  var out = [], late = [];
+  equipment.forEach(function(q){ if (q.archived) return; var s = eqState(q); if (s.cls === 'fw-bad') out.push(q.name); s.due.forEach(function(d){ if (fwDaysBetween(today, d.date) <= 14) late.push(q.name + ', ' + d.what.toLowerCase() + (d.date < today ? ' overdue' : ' by ' + fwShortDate(d.date))); }); });
+  if (out.length) a.push({ ic:'gear', cls:'fw-bad', t:n(out.length, 'piece', 'pieces') + ' of equipment not fit to use', s:names(out), a:'Open', go:"showPage('equipment')" });
+  if (late.length) a.push({ ic:'gear', cls:'fw-warn', t:'Equipment work due soon', s:names(late), a:'Open', go:"showPage('equipment')" });
+  return a;
+}
 </script>
 </body>
 </html>

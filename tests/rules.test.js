@@ -7,10 +7,10 @@ setLogLevel('silent');
 let env;
 const now = serverTimestamp;
 const PRESET = {
-  manager: ['inv_view', 'inv_create', 'inv_edit', 'inv_pay', 'inv_send', 'ps_view', 'ps_deliver', 'ps_send', 'buy_view', 'buy_edit', 'prod_view', 'sales_view', 'exp_view', 'stmt_view', 'stmt_send', 'aging_view', 'comms_view', 'comms_send', 'docs_view', 'docs_upload', 'ops_view', 'ops_germ', 'ops_transplant', 'ops_spray', 'ops_nutrient', 'ops_ipm', 'ops_sops', 'ops_edit', 'chem_view', 'chem_add', 'chem_edit', 'spray_approve'],
+  manager: ['inv_view', 'inv_create', 'inv_edit', 'inv_pay', 'inv_send', 'ps_view', 'ps_deliver', 'ps_send', 'buy_view', 'buy_edit', 'prod_view', 'sales_view', 'exp_view', 'stmt_view', 'stmt_send', 'aging_view', 'comms_view', 'comms_send', 'docs_view', 'docs_upload', 'ops_view', 'ops_germ', 'ops_transplant', 'ops_spray', 'ops_nutrient', 'ops_ipm', 'ops_sops', 'ops_edit', 'chem_view', 'chem_add', 'chem_edit', 'spray_approve', 'staff_view', 'staff_edit', 'safety_view', 'safety_edit'],
   accounts: ['inv_view', 'inv_pay', 'inv_send', 'ps_view', 'buy_view', 'sales_view', 'exp_view', 'exp_edit', 'stmt_view', 'stmt_send', 'aging_view', 'docs_view'],
   driver: ['ps_view', 'ps_deliver', 'inv_view', 'ops_view', 'ops_transplant'],
-  sprayer: ['ops_spray'], keeper: ['chem_view', 'chem_add'], looker: ['chem_view'], picker: ['harvest_view']
+  sprayer: ['ops_spray'], keeper: ['chem_view', 'chem_add'], looker: ['chem_view'], picker: ['harvest_view'], clerk: ['staff_view'], safety: ['safety_view'], opsview: ['ops_view']
 };
 const inv = x => Object.assign({ number: 'INV-1', buyerId: 'b1', date: '2026-01-01', lines: [{ qty: 1, price: 100 }], subtotal: 100, gstAmt: 15, total: 115, status: 'unpaid' }, x);
 const as = uid => env.authenticatedContext(uid).firestore();
@@ -24,9 +24,11 @@ beforeEach(async () => {
     await setDoc(doc(db, 'platformAdmins', 'boss'), { note: 'x' });
     await setDoc(doc(db, 'farms', 'farmA'), { name: 'A', createdBy: 'adminA' }); await setDoc(doc(db, 'farms', 'farmB'), { name: 'B', createdBy: 'adminB' });
     await Promise.all([m('farmA', 'adminA', 'admin'), m('farmA', 'mgr', 'manager'), m('farmA', 'acc', 'accounts'), m('farmA', 'drv', 'driver'), m('farmA', 'none', 'custom'), m('farmA', 'gone', 'admin', false), m('farmB', 'adminB', 'admin'),
-      ...['sprayer', 'keeper', 'looker', 'picker'].map(u => setDoc(A(db, 'members', u), { email: u, name: u, role: 'custom', permissions: PRESET[u], active: true }))]);
+      ...['sprayer', 'keeper', 'looker', 'picker', 'clerk', 'safety', 'opsview'].map(u => setDoc(A(db, 'members', u), { email: u, name: u, role: 'custom', permissions: PRESET[u], active: true }))]);
     await setDoc(A(db, 'chemicals', 'c1'), { name: 'Copper', phi: 7 }); await setDoc(A(db, 'equipment', 'q1'), { name: 'Sprayer' });
     await setDoc(A(db, 'sprayLogs', 'sp1'), { date: '2026-01-01', product: 'Copper', phi: 7 }); await setDoc(A(db, 'sprayLogs', 'spOk'), { date: '2026-01-01', product: 'Copper', phi: 7, approvedAtServer: new Date(0), approvedByUid: 'adminA', approvedBy: 'A' });
+    await setDoc(A(db, 'staff', 'p1'), { name: 'Sam Lee' }); await setDoc(A(db, 'staffPrivate', 'p1'), { phone: '1' }); await setDoc(A(db, 'contractors', 'o1'), { name: 'Example Spraying Ltd' }); await setDoc(A(db, 'certificates', 'z1'), { kind: 'spray', ownerType: 'staff', ownerId: 'p1', expires: '2027-01-01' });
+    await setDoc(A(db, 'incidents', 'n1'), { kind: 'injury', what: 'Cut finger', date: '2026-01-01', byUid: 'picker' }); await setDoc(A(db, 'hazards', 'g1'), { name: 'Forklift', level: 'high' }); await setDoc(A(db, 'firstAidChecks', 'f1'), { kit: 'Main', items: [] }); await setDoc(A(db, 'history', 'hi'), { col: 'incidents', recId: 'n1', before: {} }); await setDoc(A(db, 'history', 'hs'), { col: 'staff', recId: 'p1', before: {} });
     await setDoc(A(db, 'storeChecks', 'k1'), { items: [], problems: 1 }); await setDoc(A(db, 'stockMoves', 'v1'), { chemicalId: 'c1', type: 'delivery', qty: 5 }); await setDoc(A(db, 'history', 'h1'), { col: 'sprayLogs', recId: 'spOk', before: {} });
     await setDoc(A(db, 'invoices', 'open'), inv()); await setDoc(A(db, 'invoices', 'paid'), inv({ number: 'INV-2', status: 'paid' }));
     await setDoc(A(db, 'invoices', 'signed'), inv({ number: 'INV-3', deliveryStatus: 'delivered', receiverName: 'Pat', signatureData: 'x', deliveredAt: 't' }));
@@ -38,7 +40,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'users', 'stranger'), { role: 'admin', email: 'bad@example.com' }); // the old way in
   });
 });
-const COLS = ['members', 'settings', 'invoices', 'buyers', 'products', 'rebates', 'expenses', 'documents', 'commLogs', 'crops', 'germBatches', 'transplantLogs', 'sprayLogs', 'nutrientLogs', 'ipmLogs', 'harvest', 'sprayRegister', 'sops', 'sopSignoffs', 'tasks', 'visitors', 'history', 'chemicals', 'stockMoves', 'storeChecks', 'chemDisposals', 'equipment', 'equipmentLogs', 'farmFiles'];
+const COLS = ['members', 'settings', 'invoices', 'buyers', 'products', 'rebates', 'expenses', 'documents', 'commLogs', 'crops', 'germBatches', 'transplantLogs', 'sprayLogs', 'nutrientLogs', 'ipmLogs', 'harvest', 'sprayRegister', 'sops', 'sopSignoffs', 'tasks', 'visitors', 'history', 'chemicals', 'stockMoves', 'storeChecks', 'chemDisposals', 'equipment', 'equipmentLogs', 'farmFiles', 'staff', 'staffPrivate', 'contractors', 'certificates', 'incidents', 'hazards', 'firstAidChecks'];
 test('not signed in: nothing', async () => {
   const db = env.unauthenticatedContext().firestore();
   for (const c of COLS) { await no(getDocs(AC(db, c))); await no(setDoc(A(db, c, 'x'), { a: 1 })); }
@@ -102,7 +104,7 @@ test('money, files, recipes and signatures', async () => {
 });
 test('someone with no permissions sees only shared basics', async () => {
   const db = as('none');
-  for (const c of ['invoices', 'buyers', 'products', 'rebates', 'expenses', 'documents', 'commLogs', 'sprayLogs', 'harvest', 'sops', 'sopSignoffs', 'sprayRegister', 'history', 'chemicals', 'stockMoves', 'storeChecks', 'chemDisposals', 'equipment', 'equipmentLogs']) await no(getDocs(AC(db, c)));
+  for (const c of ['invoices', 'buyers', 'products', 'rebates', 'expenses', 'documents', 'commLogs', 'sprayLogs', 'harvest', 'sops', 'sopSignoffs', 'sprayRegister', 'history', 'chemicals', 'stockMoves', 'storeChecks', 'chemDisposals', 'equipment', 'equipmentLogs', 'staffPrivate', 'contractors', 'certificates', 'incidents', 'firstAidChecks']) await no(getDocs(AC(db, c)));
   await yes(getDocs(query(AC(db, 'visitors'), where('date', '==', 'x')))); await yes(addDoc(AC(db, 'visitors'), { name: 'v' }));
 });
 test('set-up: only the person who runs FarmWise creates farms and reads old records; no peeking at other farms', async () => {
@@ -134,7 +136,10 @@ test('sprays: approving locks the record; corrections need a reason and keep the
   await yes(change('mgr', 'sprayLogs', 'sp1', { volume: 3 })); await no(change('sprayer', 'sprayLogs', 'sp1', { volume: 4 }));
   await yes(addDoc(AC(as('mgr'), 'sprayLogs'), { product: 'typo' }).then(r => change('mgr', 'sprayLogs', r.id, {}, { del: true, hid: 'del_' + r.id }))); const t = await addDoc(AC(as('mgr'), 'sprayLogs'), { product: 'typo' }); await no(deleteDoc(sp('mgr', t.id)));
   for (const w of ['mgr', 'adminA']) { await no(updateDoc(A(as(w), 'history', 'h1'), { reason: 'x' })); await no(deleteDoc(A(as(w), 'history', 'h1'))); }
-  await yes(getDocs(AC(as('mgr'), 'history'))); await no(getDocs(AC(as('acc'), 'history')));
+  const hist = (u, c) => getDocs(query(AC(as(u), 'history'), where('recId', '==', 'x'), where('col', '==', c)));
+  await yes(hist('mgr', 'sprayLogs')); await yes(getDocs(AC(as('adminA'), 'history'))); await no(hist('acc', 'sprayLogs')); await no(getDocs(AC(as('mgr'), 'history')));
+  for (const c of ['incidents', 'hazards']) { await no(hist('opsview', c)); await no(hist('clerk', c)); await yes(hist('safety', c)); } for (const c of ['staff', 'contractors', 'certificates']) { await no(hist('opsview', c)); await no(hist('safety', c)); await yes(hist('clerk', c)); }
+  await no(getDoc(A(as('opsview'), 'history', 'hi'))); await no(getDoc(A(as('opsview'), 'history', 'hs')));
 });
 test('stock: movements are added, never changed, and each kind needs the right permission', async () => {
   const mv = (u, x) => addDoc(AC(as(u), 'stockMoves'), { chemicalId: 'c1', unit: 'mL', reason: 'why', ...by(u), ...x });
@@ -156,12 +161,40 @@ test('chemicals, equipment, store checks, disposal and files', async () => {
   await yes(addDoc(AC(as('keeper'), 'chemDisposals'), { kind: 'containers', qty: 3, ...by('keeper') })); await no(addDoc(AC(as('sprayer'), 'chemDisposals'), { kind: 'mix', qty: 3, ...by('sprayer') })); await no(addDoc(AC(as('keeper'), 'chemDisposals'), { qty: -3, ...by('keeper') }));
   await yes(addDoc(AC(as('keeper'), 'equipmentLogs'), { equipmentId: 'q1', type: 'clean', ...by('keeper') })); await no(addDoc(AC(as('keeper'), 'equipmentLogs'), { equipmentId: 'q1', type: 'other', ...by('keeper') })); await no(addDoc(AC(as('sprayer'), 'equipmentLogs'), { equipmentId: 'q1', type: 'clean', ...by('sprayer') }));
   const file = (u, x) => addDoc(AC(as(u), 'farmFiles'), { area: 'chem', linkId: 'c1', mimeType: 'image/png', fileData: 'x', ...by(u), ...x });
-  await yes(file('keeper')); await no(file('looker')); await no(file('keeper', { mimeType: 'text/html' })); await no(file('keeper', { area: 'people' })); await yes(getDocs(query(AC(as('looker'), 'farmFiles'), where('area', '==', 'chem'), where('linkId', '==', 'c1')))); await no(getDocs(query(AC(as('drv'), 'farmFiles'), where('area', '==', 'chem'))));
+  await yes(file('keeper')); await no(file('looker')); await no(file('keeper', { mimeType: 'text/html' })); await no(file('keeper', { area: 'people' })); await no(file('keeper', { area: 'other' })); await yes(getDocs(query(AC(as('looker'), 'farmFiles'), where('area', '==', 'chem'), where('linkId', '==', 'c1')))); await no(getDocs(query(AC(as('drv'), 'farmFiles'), where('area', '==', 'chem'))));
 });
 test('early harvest: only an admin can allow it, with a reason', async () => {
   const ov = (u, x) => ({ phiOverride: { byUid: u, by: u, reason: 'Residue test clear', at: now(), ...x } }), h = (u, x) => addDoc(AC(as(u), 'harvest'), { qty: 1, ...x });
   await yes(h('picker')); await no(h('picker', ov('picker'))); await no(h('mgr', ov('mgr'))); const r = await h('adminA', ov('adminA')); await no(h('adminA', ov('adminA', { reason: '' }))); await no(h('adminA', ov('mgr'))); await no(h('adminA', ov('adminA', { at: new Date(0) })));
   await yes(updateDoc(A(as('picker'), 'harvest', r.id), { qty: 2 })); await no(updateDoc(A(as('picker'), 'harvest', r.id), { phiOverride: null })); await no(updateDoc(A(as('picker'), 'harvest', r.id), ov('picker')));
+});
+test('people: names for everyone, contact details and certificates only for those who need them', async () => {
+  await yes(getDocs(AC(as('picker'), 'staff'))); await no(getDocs(AC(as('picker'), 'staffPrivate'))); await no(getDocs(AC(as('sprayer'), 'staffPrivate'))); await yes(getDocs(AC(as('clerk'), 'staffPrivate')));
+  for (const c of ['contractors', 'certificates']) { await yes(getDocs(AC(as('sprayer'), c))); await yes(getDocs(AC(as('clerk'), c))); await no(getDocs(AC(as('picker'), c))); }
+  for (const c of ['staff', 'contractors']) { await yes(addDoc(AC(as('mgr'), c), { name: 'New' })); await no(addDoc(AC(as('clerk'), c), { name: 'New' })); await no(addDoc(AC(as('mgr'), c), { name: '' })); await no(addDoc(AC(as('mgr'), c), { name: 'New', demo: true })); }
+  await no(addDoc(AC(as('mgr'), 'staff'), { name: 'New', phone: '1' }));
+  for (const [c, id] of [['staff', 'p1'], ['contractors', 'o1']]) { await no(updateDoc(A(as('mgr'), c, id), { name: 'z' })); await no(change('clerk', c, id, { name: 'z' })); await yes(change('mgr', c, id, { name: 'z' }, { reason: '' })); await no(deleteDoc(A(as('adminA'), c, id))); }
+  await yes(setDoc(A(as('mgr'), 'staffPrivate', 'p1'), { phone: '2' })); await no(setDoc(A(as('mgr'), 'staffPrivate', 'nobody'), { phone: '2' })); await no(setDoc(A(as('mgr'), 'staffPrivate', 'p1'), { phone: '2', bank: '1' })); await no(setDoc(A(as('clerk'), 'staffPrivate', 'p1'), { phone: '2' })); await yes(deleteDoc(A(as('mgr'), 'staffPrivate', 'p1')));
+  const cert = (u, x) => addDoc(AC(as(u), 'certificates'), { kind: 'spray', ownerType: 'staff', ownerId: 'p1', expires: '', ...by(u), ...x });
+  await yes(cert('mgr')); await yes(cert('mgr', { ownerType: 'contractors', ownerId: 'o1' })); await no(cert('clerk')); await no(cert('sprayer')); await no(cert('mgr', { ownerId: 'nobody' })); await no(cert('mgr', { ownerType: 'members', ownerId: 'mgr' })); await no(cert('mgr', { atServer: new Date(0) }));
+  await no(updateDoc(A(as('mgr'), 'certificates', 'z1'), { expires: '2030-01-01' })); await yes(change('mgr', 'certificates', 'z1', { expires: '2030-01-01' })); await no(change('mgr', 'certificates', 'z1', { ownerId: 'p2' })); await no(change('sprayer', 'certificates', 'z1', { expires: '2031-01-01' })); await no(deleteDoc(A(as('adminA'), 'certificates', 'z1')));
+  const file = (u, x) => addDoc(AC(as(u), 'farmFiles'), { area: 'people', linkId: 'z1', mimeType: 'image/png', fileData: 'x', ...by(u), ...x }), seen = (u, a) => getDocs(query(AC(as(u), 'farmFiles'), where('area', '==', a), where('linkId', '==', 'z1')));
+  await yes(file('mgr')); await no(file('clerk')); await no(file('sprayer')); await yes(seen('clerk', 'people')); await no(seen('sprayer', 'people')); await no(seen('looker', 'people')); await no(seen('clerk', 'safety'));
+});
+test('safety: anyone reports, few people read, nothing is rewritten quietly', async () => {
+  const rep = (u, x) => addDoc(AC(as(u), 'incidents'), { kind: 'nearmiss', what: 'Slipped on wet floor', date: '2026-01-02', ...by(u), ...x }), I = (u, id) => A(as(u), 'incidents', id), mine = u => getDocs(query(AC(as(u), 'incidents'), where('byUid', '==', u)));
+  const r = await rep('none'); await yes(mine('none')); await no(getDocs(AC(as('none'), 'incidents'))); await no(getDoc(I('none', 'n1'))); await no(getDoc(I('opsview', 'n1'))); await yes(getDocs(AC(as('safety'), 'incidents')));
+  await no(rep('none', { byUid: 'mgr' })); await no(rep('none', { atServer: new Date(0) })); await no(rep('none', { what: '' })); await no(rep('none', { kind: 'joke' })); await no(rep('none', { closedAt: now() })); await no(rep('none', { demo: true })); await no(rep('gone')); await no(rep('stranger'));
+  await no(updateDoc(I('none', r.id), { what: 'Nothing happened' })); await no(change('none', 'incidents', r.id, { what: 'Nothing happened' })); await no(change('safety', 'incidents', 'n1', { what: 'Nothing happened' }));
+  await no(updateDoc(I('mgr', 'n1'), { what: 'Nothing happened' })); await no(change('mgr', 'incidents', 'n1', { what: 'Cut finger on blade' }, { reason: '' })); await yes(change('mgr', 'incidents', 'n1', { what: 'Cut finger on blade' })); await no(change('mgr', 'incidents', 'n1', { byUid: 'mgr' })); await no(change('mgr', 'incidents', 'n1', { closedAt: now() }));
+  const shut = (u, x) => updateDoc(I(u, 'n1'), { closedAt: now(), closedBy: u, closedByUid: u, closedNote: 'Blade guard fitted', ...x });
+  await no(shut('picker')); await no(shut('safety')); await no(shut('mgr', { closedNote: '' })); await no(shut('mgr', { closedAt: new Date(0) })); await no(shut('mgr', { what: 'x y z' })); await yes(shut('mgr')); await no(shut('adminA')); await no(change('adminA', 'incidents', 'n1', { closedNote: 'Other' })); await no(deleteDoc(I('adminA', 'n1')));
+  await yes(getDocs(AC(as('picker'), 'hazards'))); await no(getDocs(AC(as('stranger'), 'hazards'))); await yes(addDoc(AC(as('mgr'), 'hazards'), { name: 'Wet floor', level: 'low' })); await no(addDoc(AC(as('mgr'), 'hazards'), { name: 'Wet floor', level: 'none' })); await no(addDoc(AC(as('safety'), 'hazards'), { name: 'Wet floor', level: 'low' }));
+  await no(updateDoc(A(as('mgr'), 'hazards', 'g1'), { level: 'low' })); await yes(change('mgr', 'hazards', 'g1', { level: 'low' }, { reason: '' })); await no(deleteDoc(A(as('adminA'), 'hazards', 'g1')));
+  await yes(addDoc(AC(as('mgr'), 'firstAidChecks'), { kit: 'Main', items: [], ...by('mgr') })); await no(addDoc(AC(as('safety'), 'firstAidChecks'), { kit: 'Main', items: [], ...by('safety') })); await no(getDocs(AC(as('picker'), 'firstAidChecks')));
+  const fix = u => updateDoc(A(as(u), 'firstAidChecks', 'f1'), { fixedAt: now(), fixedByUid: u, fixedBy: u, fixedNote: 'Restocked' }); await no(fix('safety')); await yes(fix('mgr')); await no(fix('adminA'));
+  const file = (u, link) => addDoc(AC(as(u), 'farmFiles'), { area: 'safety', linkId: link, mimeType: 'image/jpeg', fileData: 'x', ...by(u) }), seen = u => getDocs(query(AC(as(u), 'farmFiles'), where('area', '==', 'safety'), where('linkId', '==', 'n1')));
+  await yes(file('none', r.id)); await no(file('none', 'n1')); await yes(file('mgr', 'n1')); await no(seen('none')); await no(seen('looker')); await yes(seen('safety'));
 });
 test('large batches by an admin work (demo data, imports)', async () => {
   const db = as('adminA'), b = writeBatch(db);

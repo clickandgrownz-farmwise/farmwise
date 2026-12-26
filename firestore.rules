@@ -234,18 +234,19 @@ service cloud.firestore {
             || (col == 'harvest' && can(farmId, ['inv_create']) && onlyChanges(['packingSlipCreated', 'invoiceRef', 'updatedAt'])));
         allow delete: if growing() && can(farmId, ['ops_edit']);
       }
+      // A change to a kept record must be saved together with a new copy of how it was (see /history).
+      function keepsCopy(col, id) {
+        return incoming().historyId is string && safeId(incoming().historyId)
+          && !exists(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId))
+          && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId)).data.recId == id
+          && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId)).data.col == col;
+      }
       // Sprays. Once approved, a record is locked: it can only be corrected by an approver, and every change
       // must be saved together with a copy of the record as it was (see /history).
       match /sprayLogs/{id} {
         function approvalKeys() { return ['approvedByUid', 'approvedBy', 'approvedAt', 'approvedAtServer', 'approvedTz']; }
         function isApproved() { return resource.data.get('approvedAtServer', null) != null; }
         function goodAmounts() { return notNegative('volume') && notNegative('mixed') && notNegative('phi') && notNegative('reentryHours') && notNegative('areaTreated'); }
-        function keepsHistory() {
-          return incoming().historyId is string && safeId(incoming().historyId)
-            && !exists(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId))
-            && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId)).data.recId == id
-            && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId)).data.col == 'sprayLogs';
-        }
         allow read: if can(farmId, ['ops_view', 'ops_edit', 'harvest_view', 'ops_spray', 'spray_approve']);
         allow create: if safeId(id) && (moving(farmId) || (goodAmounts() && can(farmId, ['ops_edit', 'ops_spray'])
           && (!('enteredByUid' in incoming()) || incoming().enteredByUid == request.auth.uid)
@@ -256,21 +257,28 @@ service cloud.firestore {
           && incoming().approvedByUid == request.auth.uid && incoming().approvedAtServer == request.time;
         // Edit before approval, or correct after it.
         allow update: if goodAmounts() && can(farmId, isApproved() ? ['spray_approve'] : ['ops_edit'])
-          && !changed().hasAny(approvalKeys().concat(['demo', 'createdAt', 'enteredBy', 'enteredByUid'])) && keepsHistory();
+          && !changed().hasAny(approvalKeys().concat(['demo', 'createdAt', 'enteredBy', 'enteredByUid'])) && keepsCopy('sprayLogs', id);
         allow delete: if (isAdmin(farmId) && isDemo()) || (can(farmId, ['ops_edit']) && !isApproved()
           && existsAfter(/databases/$(database)/documents/farms/$(farmId)/history/$('del_' + id)));
       }
       // How a record looked before each change. Added together with the change, never edited, never deleted.
       match /history/{id} {
         function whoCanChange() {
-          return {'sprayLogs': ['ops_edit', 'spray_approve'], 'chemicals': ['chem_edit'], 'equipment': ['chem_edit']}[incoming().col];
+          return {'sprayLogs': ['ops_edit', 'spray_approve'], 'chemicals': ['chem_edit'], 'equipment': ['chem_edit'],
+                  'staff': ['staff_edit'], 'contractors': ['staff_edit'], 'certificates': ['staff_edit'],
+                  'incidents': ['safety_edit'], 'hazards': ['safety_edit']}[incoming().col];
+        }
+        // Old copies are as private as the record itself, so a list must ask for one kind of record at a time.
+        function whoCanRead() {
+          return resource.data.col in ['sprayLogs', 'chemicals', 'equipment'] ? ['ops_view', 'ops_edit', 'ops_spray', 'spray_approve', 'chem_view', 'chem_edit']
+            : resource.data.col in ['staff', 'contractors', 'certificates'] ? ['staff_view', 'staff_edit'] : ['safety_view', 'safety_edit'];
         }
         function asItWas() { return get(/databases/$(database)/documents/farms/$(farmId)/$(incoming().col)/$(incoming().recId)).data; }
-        allow read: if can(farmId, ['ops_view', 'ops_edit', 'ops_spray', 'spray_approve', 'chem_view', 'chem_edit']);
-        allow create: if safeId(id) && incoming().col in ['sprayLogs', 'chemicals', 'equipment'] && safeId(incoming().recId)
+        allow read: if isAdmin(farmId) || can(farmId, whoCanRead());
+        allow create: if safeId(id) && incoming().col in ['sprayLogs', 'chemicals', 'equipment', 'staff', 'contractors', 'certificates', 'incidents', 'hazards'] && safeId(incoming().recId)
           && can(farmId, whoCanChange()) && stamped() && incoming().before == asItWas()
           && markedDemo() == (asItWas().get('demo', false) == true)
-          && (asItWas().get('approvedAtServer', null) == null || hasText('reason', 3));
+          && ((asItWas().get('approvedAtServer', null) == null && incoming().col != 'incidents') || hasText('reason', 3));
         allow delete: if isAdmin(farmId) && isDemo();
       }
 
@@ -282,15 +290,9 @@ service cloud.firestore {
           return hasText('name', 1) && notNegative('phi') && notNegative('reentryHours') && notNegative('minStock')
             && notNegative('calibrateDays') && notNegative('serviceDays');
         }
-        function listingHistory() {
-          return incoming().historyId is string && safeId(incoming().historyId)
-            && !exists(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId))
-            && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId)).data.recId == id
-            && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId)).data.col == col;
-        }
         allow read: if listed() && seesChemicals();
         allow create: if listed() && safeId(id) && can(farmId, ['chem_edit']) && goodListing() && (!markedDemo() || isAdmin(farmId));
-        allow update: if listed() && can(farmId, ['chem_edit']) && goodListing() && !('demo' in changed()) && listingHistory();
+        allow update: if listed() && can(farmId, ['chem_edit']) && goodListing() && !('demo' in changed()) && keepsCopy(col, id);
         // Listings are archived, not deleted, so old records keep their meaning.
         allow delete: if listed() && isAdmin(farmId) && isDemo();
       }
@@ -336,11 +338,94 @@ service cloud.firestore {
           && incoming().type in ['clean', 'calibrate', 'service', 'repair', 'fault'] && (!markedDemo() || isAdmin(farmId));
         allow delete: if isAdmin(farmId) && isDemo();
       }
-      // Labels, safety sheets, invoices and certificates. "area" says which part of the farm records a file belongs to.
+
+      // ---------- people and safety ----------
+      function seesStaff() { return can(farmId, ['staff_view', 'staff_edit']); }
+      function seesSafety() { return can(farmId, ['safety_view', 'safety_edit']); }
+      // Names of the people who work here, with or without a login. Phone numbers are kept apart, in staffPrivate.
+      match /staff/{id} {
+        function goodStaff() { return hasText('name', 1) && !incoming().keys().hasAny(['phone', 'email', 'emergencyName', 'emergencyPhone', 'notes']); }
+        allow read: if isMember(farmId);
+        allow create: if safeId(id) && can(farmId, ['staff_edit']) && goodStaff() && (!markedDemo() || isAdmin(farmId));
+        allow update: if can(farmId, ['staff_edit']) && goodStaff() && !('demo' in changed()) && keepsCopy('staff', id);
+        // People who leave are archived, so old records keep their name.
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Contact details. No old copies are kept, and they can be deleted when someone leaves.
+      match /staffPrivate/{id} {
+        allow read: if seesStaff();
+        allow create, update: if safeId(id) && can(farmId, ['staff_edit'])
+          && incoming().keys().hasOnly(['phone', 'email', 'emergencyName', 'emergencyPhone', 'notes', 'updatedAt', 'demo', 'createdAt'])
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() || isDemo()) && existsAfter(/databases/$(database)/documents/farms/$(farmId)/staff/$(id)));
+        allow delete: if can(farmId, ['staff_edit']);
+      }
+      match /contractors/{id} {
+        allow read: if can(farmId, ['staff_view', 'staff_edit', 'ops_spray', 'ops_edit', 'spray_approve']);
+        allow create: if safeId(id) && can(farmId, ['staff_edit']) && hasText('name', 1) && (!markedDemo() || isAdmin(farmId));
+        allow update: if can(farmId, ['staff_edit']) && hasText('name', 1) && !('demo' in changed()) && keepsCopy('contractors', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Certificates, insurance and calibration papers. People who spray can read them, so the app can warn when one has expired.
+      match /certificates/{id} {
+        function goodCertificate() {
+          return hasText('kind', 1) && incoming().ownerType in ['staff', 'contractors'] && safeId(incoming().ownerId)
+            && incoming().get('expires', '') is string;
+        }
+        allow read: if can(farmId, ['staff_view', 'staff_edit', 'ops_spray', 'ops_edit', 'spray_approve']);
+        allow create: if safeId(id) && can(farmId, ['staff_edit']) && goodCertificate() && stamped()
+          && ((isAdmin(farmId) && markedDemo())
+            || (!markedDemo() && existsAfter(/databases/$(database)/documents/farms/$(farmId)/$(incoming().ownerType)/$(incoming().ownerId))));
+        allow update: if can(farmId, ['staff_edit']) && goodCertificate() && keepsCopy('certificates', id)
+          && !changed().hasAny(['demo', 'ownerType', 'ownerId', 'by', 'byUid', 'atServer']);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Accidents, near misses and unsafe things. Anyone on the farm can report one and see their own reports.
+      match /incidents/{id} {
+        function closeKeys() { return ['closedAt', 'closedBy', 'closedByUid', 'closedNote']; }
+        function goodIncident() {
+          return incoming().kind in ['injury', 'nearmiss', 'hazard', 'damage'] && hasText('what', 3)
+            && incoming().date is string && incoming().date.size() == 10;
+        }
+        allow read: if seesSafety() || (isMember(farmId) && resource.data.byUid == request.auth.uid);
+        allow create: if safeId(id) && isMember(farmId) && goodIncident() && stamped()
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() && !incoming().keys().hasAny(closeKeys())));
+        // Closed once, saying what was done, at the server's time.
+        allow update: if can(farmId, ['safety_edit']) && !('closedAt' in resource.data) && onlyChanges(closeKeys())
+          && hasText('closedNote', 3) && incoming().closedAt == request.time && incoming().closedByUid == request.auth.uid;
+        // Anything else is a correction: it needs a reason and keeps the old version.
+        allow update: if can(farmId, ['safety_edit']) && goodIncident() && keepsCopy('incidents', id)
+          && !changed().hasAny(closeKeys().concat(['demo', 'by', 'byUid', 'atServer']));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Known hazards and how to stay safe. Everyone on the farm can read them.
+      match /hazards/{id} {
+        function goodHazard() { return hasText('name', 1) && incoming().level in ['low', 'medium', 'high']; }
+        allow read: if isMember(farmId);
+        allow create: if safeId(id) && can(farmId, ['safety_edit']) && goodHazard() && (!markedDemo() || isAdmin(farmId));
+        allow update: if can(farmId, ['safety_edit']) && goodHazard() && !('demo' in changed()) && keepsCopy('hazards', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /firstAidChecks/{id} {
+        allow read: if seesSafety();
+        allow create: if safeId(id) && can(farmId, ['safety_edit']) && stamped() && hasText('kit', 1) && incoming().items is list && incoming().items.size() <= 60
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() && !incoming().keys().hasAny(['fixedAt', 'fixedByUid', 'fixedBy', 'fixedNote'])));
+        allow update: if can(farmId, ['safety_edit']) && !('fixedAt' in resource.data)
+          && onlyChanges(['fixedAt', 'fixedBy', 'fixedByUid', 'fixedNote']) && hasText('fixedNote', 3)
+          && incoming().fixedAt == request.time && incoming().fixedByUid == request.auth.uid;
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+
+      // Labels, safety sheets, invoices, certificates and photos. "area" says which part of the farm records a file belongs to.
       match /farmFiles/{id} {
-        allow read: if resource.data.area == 'chem' && seesChemicals();
-        allow create: if safeId(id) && incoming().area == 'chem' && can(farmId, ['chem_add', 'chem_edit']) && stamped()
-          && safeId(incoming().linkId) && !markedDemo()
+        function mayAddFile() {
+          return (incoming().area == 'chem' && can(farmId, ['chem_add', 'chem_edit']))
+            || (incoming().area == 'people' && can(farmId, ['staff_edit']))
+            || (incoming().area == 'safety' && (can(farmId, ['safety_edit'])
+              || (isMember(farmId) && get(/databases/$(database)/documents/farms/$(farmId)/incidents/$(incoming().linkId)).data.byUid == request.auth.uid)));
+        }
+        allow read: if (resource.data.area == 'chem' && seesChemicals()) || (resource.data.area == 'people' && seesStaff())
+          || (resource.data.area == 'safety' && seesSafety());
+        allow create: if safeId(id) && safeId(incoming().linkId) && mayAddFile() && stamped() && !markedDemo()
           && incoming().get('mimeType', '') in ['application/pdf', 'image/jpeg', 'image/png']
           && incoming().fileData is string && incoming().fileData.size() <= 1040000;
         allow delete: if isAdmin(farmId);

@@ -131,9 +131,44 @@ service cloud.firestore {
                   'receiverName', 'receivedBy', 'receiverRole', 'signatureData'];
         }
         function amountKeys() { return ['number', 'date', 'buyerId', 'lines', 'subtotal', 'gstAmt', 'total']; }
-        function payKeys() {
-          return ['status', 'amountPaid', 'amountReceived', 'remainingBalance', 'rebateAmount', 'rebatePct', 'rebateNotes',
-                  'paidAt', 'lastPaymentRef', 'lastPaymentAt', 'paymentHistory', 'updatedAt'];
+        // What has been paid is only ever changed together with a payment record (see /payments).
+        function moneyKeys() {
+          return ['amountPaid', 'amountReceived', 'remainingBalance', 'rebateAmount', 'rebatePct', 'rebateNotes',
+                  'paidAt', 'lastPaymentRef', 'lastPaymentAt', 'paymentHistory', 'payId', 'payWay', 'payLive', 'payCount'];
+        }
+        function near(a, b) { return a - b < 0.006 && b - a < 0.006; }
+        function settledOf(d) { return d.get('amountPaid', d.get('amountReceived', 0)) + d.get('rebateAmount', 0); }
+        function hasMoney(d) { return d.status in ['paid', 'partial'] || settledOf(d) > 0.005 || d.get('payLive', 0) > 0; }
+        function statusFits() {
+          let done = incoming().amountPaid + incoming().rebateAmount;
+          return incoming().status == (done > incoming().total - 0.011 && incoming().payLive > 0 ? 'paid' : done > 0.005 ? 'partial' : 'unpaid');
+        }
+        // One new payment, or one payment cancelled, saved at the same moment. The sums must come out right.
+        function paymentFits(id, d) {
+          let ref = /databases/$(database)/documents/farms/$(farmId)/payments/$(incoming().payId);
+          let pay = getAfter(ref).data;
+          let sign = incoming().payWay == 'in' ? 1 : -1;
+          return safeId(incoming().payId) && pay.invoiceId == id && pay.get('demo', false) == incoming().get('demo', false)
+            && ((incoming().payWay == 'in' && !exists(ref) && pay.voided == false)
+              || (incoming().payWay == 'out' && get(ref).data.voided == false && pay.voided == true))
+            && near(incoming().amountPaid, d.get('amountPaid', d.get('amountReceived', 0)) + sign * pay.amount)
+            && near(incoming().rebateAmount, d.get('rebateAmount', 0) + sign * pay.rebate)
+            && near(incoming().amountReceived, incoming().amountPaid)
+            && incoming().payLive == d.get('payLive', 0) + sign && statusFits();
+        }
+        // An invoice that was marked as paid before payments were kept one by one can be opened again, with a reason.
+        function openedAgain(id) {
+          return resource.data.get('payLive', 0) == 0 && incoming().status == 'unpaid' && incoming().amountPaid == 0 && incoming().amountReceived == 0
+            && incoming().rebateAmount == 0 && !changed().hasAny(['payId', 'payWay', 'payLive', 'payCount']) && keepsCopy('invoices', id);
+        }
+        // Together with other changes only one thing is possible: a draft becomes an open invoice.
+        function statusStays() {
+          return !('status' in changed()) || (resource.data.status == 'draft' && incoming().status == 'unpaid' && can(farmId, ['inv_edit']));
+        }
+        // A new invoice starts unpaid, unless its payment is saved with it (used when importing).
+        function startsClean(id) {
+          return (incoming().status in ['draft', 'unpaid'] && !incoming().keys().hasAny(moneyKeys()))
+            || (can(farmId, ['inv_pay']) && paymentFits(id, {}));
         }
         function isSigned(d) {
           return d.get('deliveryStatus', '') == 'delivered' && d.get('receiverName', '') != 'Bulk confirmed';
@@ -161,7 +196,7 @@ service cloud.firestore {
                     || (resource.data.get('isDraftPS', false) == true && incoming().lines.size() == resource.data.lines.size())));
         }
         function paidStaysLocked() {
-          return resource.data.status != 'paid' || !changed().hasAny(amountKeys());
+          return !changed().hasAny(amountKeys()) || !hasMoney(resource.data);
         }
         // The delivery time must be the server's own clock at the moment of signing.
         function deliveryTimeIsReal() {
@@ -171,17 +206,44 @@ service cloud.firestore {
         }
         allow read: if can(farmId, ['inv_view', 'ps_view', 'sales_view', 'stmt_view', 'aging_view', 'inv_delete']);
         allow create: if safeId(id) && (moving(farmId) || (validInvoice() && (
-          (can(farmId, ['inv_create']) && !isSigned(incoming()) && (!incoming().keys().hasAny(['lots', 'lotIds']) || goodLots([])))
+          (can(farmId, ['inv_create']) && startsClean(id) && !isSigned(incoming()) && (!incoming().keys().hasAny(['lots', 'lotIds']) || goodLots([])))
           || (isAdmin(farmId) && incoming().get('demo', false) == true))));
+        // Money on its own, so nothing else can slip in with it.
+        allow update: if changed().hasAny(moneyKeys()) && onlyChanges(moneyKeys().concat(['status', 'historyId', 'updatedAt'])) && can(farmId, ['inv_pay'])
+          && resource.data.status != 'draft' && notNegative('amountPaid') && notNegative('rebateAmount')
+          && (changed().hasAny(['payId', 'payWay']) ? paymentFits(id, resource.data) : openedAgain(id));
         allow update: if onlyChanges(['lots', 'lotIds', 'historyId', 'updatedAt']) && can(farmId, ['inv_edit', 'trace_edit'])
           && goodLots(resource.data.get('lotIds', [])) && (!isSigned(resource.data) || keepsCopy('invoices', id));
-        allow update: if moving(farmId) || (validInvoice() && signedStaysLocked() && paidStaysLocked() && deliveryTimeIsReal() && lotsAreFine() && (
+        allow update: if moving(farmId);
+        allow update: if !changed().hasAny(moneyKeys()) && (validInvoice() && signedStaysLocked() && paidStaysLocked() && !('demo' in changed()) && statusStays() && deliveryTimeIsReal() && lotsAreFine() && (
           can(farmId, ['inv_edit'])
-          || (can(farmId, ['inv_pay']) && onlyChanges(payKeys()))
           || (can(farmId, ['ps_deliver']) && onlyChanges(deliveryKeys().concat(['updatedAt'])))
           || (can(farmId, ['ps_view']) && onlyChanges(['packingSlipCreated']))
         ));
-        allow delete: if isAdmin(farmId) || (can(farmId, ['inv_delete']) && !isSigned(resource.data));
+        // Deleting needs a reason and leaves a copy. An invoice with money on it cannot be deleted.
+        allow delete: if (isAdmin(farmId) && isDemo()) || ((isAdmin(farmId) || (can(farmId, ['inv_delete']) && !isSigned(resource.data))) && !hasMoney(resource.data)
+          && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$('del_' + id)).data.atServer == request.time);
+      }
+
+      // ---------- payments from buyers ----------
+      // Each payment is its own record, saved together with the invoice it belongs to. It is never changed or deleted:
+      // a mistake is cancelled once, with a reason, and stays in the list.
+      match /payments/{id} {
+        function theInvoice() { return getAfter(/databases/$(database)/documents/farms/$(farmId)/invoices/$(incoming().invoiceId)).data; }
+        function goodPayment() {
+          return safeId(incoming().invoiceId) && incoming().amount is number && incoming().amount >= 0 && incoming().rebate is number && incoming().rebate >= 0
+            && (incoming().amount + incoming().rebate > 0 || theInvoice().total < 0.011)
+            && hasText('date', 10) && incoming().date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && hasText('receiptNo', 1) && incoming().voided == false
+            && incoming().keys().hasOnly(['invoiceId', 'invoiceNumber', 'buyerId', 'invoiceTotal', 'amount', 'rebate', 'date', 'method', 'reference', 'notes', 'receiptNo', 'hasFile', 'imported', 'voided', 'by', 'byUid', 'atServer', 'demo']);
+        }
+        allow read: if can(farmId, ['inv_view', 'inv_pay', 'sales_view', 'stmt_view', 'aging_view']);
+        allow create: if safeId(id) && ((isAdmin(farmId) && markedDemo()) || (can(farmId, ['inv_pay']) && goodPayment() && stamped()
+          && theInvoice().payId == id && theInvoice().payWay == 'in' && theInvoice().buyerId == incoming().buyerId && theInvoice().number == incoming().invoiceNumber && theInvoice().total == incoming().invoiceTotal
+          && (incoming().rebate == 0 || theInvoice().amountPaid + theInvoice().rebateAmount < theInvoice().total + 0.011)));
+        allow update: if can(farmId, ['inv_pay']) && resource.data.voided == false && incoming().voided == true
+          && onlyChanges(['voided', 'voidedAt', 'voidedBy', 'voidedByUid', 'voidReason']) && hasText('voidReason', 3)
+          && incoming().voidedByUid == request.auth.uid && incoming().voidedAt == request.time && theInvoice().payId == id && theInvoice().payWay == 'out';
+        allow delete: if isAdmin(farmId) && isDemo();
       }
 
       match /buyers/{id} {
@@ -196,19 +258,39 @@ service cloud.firestore {
         allow update: if can(farmId, ['prod_edit']);
         allow delete: if can(farmId, ['prod_delete']);
       }
+      // Rebates from before payments were kept one by one. New ones are part of the payment.
       match /rebates/{id} {
         allow read: if can(farmId, ['sales_view', 'inv_pay', 'inv_delete']);
-        allow create: if safeId(id) && (moving(farmId) || (can(farmId, ['inv_pay', 'inv_create', 'inv_edit'])
-          && notNegative('rebateAmount') && notNegative('amountReceived')));
-        allow update: if moving(farmId);
-        allow delete: if can(farmId, ['inv_delete']);
+        allow create: if safeId(id) && (moving(farmId) || (isAdmin(farmId) && markedDemo()));
+        allow update: if moving(farmId) || (can(farmId, ['inv_pay', 'inv_delete']) && resource.data.get('voided', false) != true && incoming().voided == true
+          && onlyChanges(['voided', 'voidedAt', 'voidedBy', 'voidedByUid', 'voidReason']) && hasText('voidReason', 3) && incoming().voidedByUid == request.auth.uid && incoming().voidedAt == request.time);
+        allow delete: if isAdmin(farmId) && isDemo();
       }
+      // What the farm buys. A change needs a reason and keeps the old version. Approving locks it. Nothing is deleted, only taken off.
       match /expenses/{id} {
-        function validExpense() { return notNegative('amount') && notNegative('gstAmt') && notNegative('total'); }
-        allow read: if can(farmId, ['exp_view', 'exp_edit']);
-        allow create: if safeId(id) && (moving(farmId) || (can(farmId, ['exp_edit']) && validExpense()));
-        allow update: if moving(farmId) || (can(farmId, ['exp_edit']) && validExpense());
-        allow delete: if can(farmId, ['exp_edit']);
+        function approveKeys() { return ['approvedAtServer', 'approvedBy', 'approvedByUid']; }
+        function paidKeys() { return ['paid', 'paidDate', 'paidMethod', 'paidRef', 'paidBy', 'paidByUid', 'paidAtServer']; }
+        function validExpense() {
+          return notNegative('amount') && notNegative('gstAmt') && notNegative('total') && hasText('supplier', 1)
+            && hasText('date', 10) && incoming().date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && incoming().total - incoming().amount - incoming().gstAmt < 0.011 && incoming().amount + incoming().gstAmt - incoming().total < 0.011;
+        }
+        function off() { return resource.data.get('voided', false) == true; }
+        function locked() { return 'approvedAtServer' in resource.data; }
+        function own() { return resource.data.get('byUid', '') == request.auth.uid; }
+        allow read: if can(farmId, ['exp_view', 'exp_edit', 'exp_approve']);
+        allow create: if safeId(id) && (moving(farmId) || (isAdmin(farmId) && markedDemo() && validExpense()) || (can(farmId, ['exp_edit']) && !markedDemo() && validExpense() && stamped()
+          && incoming().get('voided', false) == false && !incoming().keys().hasAny(approveKeys().concat(['paidByUid', 'paidAtServer', 'historyId']))));
+        allow update: if moving(farmId);
+        // An open bill is marked as paid once, at the real time.
+        allow update: if can(farmId, ['exp_edit']) && !off() && resource.data.get('paid', true) == false && incoming().paid == true && onlyChanges(paidKeys().concat(['updatedAt']))
+          && incoming().paidByUid == request.auth.uid && incoming().paidAtServer == request.time && hasText('paidDate', 10);
+        // Approve once, and not your own unless you are an admin.
+        allow update: if can(farmId, ['exp_approve']) && !off() && !locked() && onlyChanges(approveKeys()) && incoming().approvedAtServer == request.time && incoming().approvedByUid == request.auth.uid
+          && (!own() || isAdmin(farmId));
+        allow update: if can(farmId, locked() ? ['exp_approve'] : ['exp_edit', 'exp_approve']) && !off() && (!locked() || !own() || isAdmin(farmId)) && validExpense()
+          && !changed().hasAny(approveKeys().concat(['demo', 'by', 'byUid', 'atServer', 'createdAt', 'receipt', 'paidByUid', 'paidAtServer'])) && keepsCopy('expenses', id);
+        allow delete: if isAdmin(farmId) && isDemo();
       }
       match /documents/{id} {
         allow read: if can(farmId, ['docs_view', 'docs_upload']);
@@ -292,7 +374,7 @@ service cloud.firestore {
           return {'sprayLogs': ['ops_edit', 'spray_approve'], 'chemicals': ['chem_edit'], 'equipment': ['chem_edit'],
                   'staff': ['staff_edit'], 'contractors': ['staff_edit'], 'certificates': ['staff_edit'],
                   'incidents': ['safety_edit'], 'hazards': ['safety_edit'],
-                  'harvest': ['ops_edit', 'harvest_view'], 'invoices': ['inv_edit', 'trace_edit'], 'boughtIn': ['trace_edit'],
+                  'harvest': ['ops_edit', 'harvest_view'], 'invoices': ['inv_edit', 'inv_pay', 'inv_delete', 'trace_edit'], 'expenses': ['exp_edit', 'exp_approve'], 'boughtIn': ['trace_edit'],
                   'complaints': ['trace_edit'], 'concerns': ['concern_view'],
                   'labTests': ['test_add', 'test_edit'], 'waterSources': ['test_edit'], 'waterUse': ['test_edit'], 'testLimits': ['test_edit'],
                   'soilRecords': ['test_edit'], 'washRecords': ['test_edit'],
@@ -308,15 +390,16 @@ service cloud.firestore {
             : resource.data.col in ['labTests', 'waterSources', 'waterUse', 'testLimits', 'soilRecords', 'washRecords'] ? ['test_view', 'test_add', 'test_edit']
             : resource.data.col in ['auditActions', 'farmPlans', 'monthFigures'] ? ['audit_view', 'audit_edit', 'audit_approve']
             : resource.data.col == 'timeSheets' ? ['time_view', 'time_add', 'time_approve']
+            : resource.data.col == 'expenses' ? ['exp_view', 'exp_edit', 'exp_approve']
             : resource.data.col == 'invoices' ? ['inv_view'] : resource.data.col == 'concerns' ? ['concern_view'] : ['trace_view', 'trace_edit', 'trace_approve'];
         }
         function asItWas() { return get(/databases/$(database)/documents/farms/$(farmId)/$(incoming().col)/$(incoming().recId)).data; }
         allow read: if isAdmin(farmId) || can(farmId, whoCanRead());
         allow create: if safeId(id) && incoming().col in ['sprayLogs', 'chemicals', 'equipment', 'staff', 'contractors', 'certificates', 'incidents', 'hazards', 'harvest', 'invoices', 'boughtIn', 'complaints', 'concerns',
-            'labTests', 'waterSources', 'waterUse', 'testLimits', 'soilRecords', 'washRecords', 'auditActions', 'farmPlans', 'monthFigures', 'timeSheets'] && safeId(incoming().recId)
+            'labTests', 'waterSources', 'waterUse', 'testLimits', 'soilRecords', 'washRecords', 'auditActions', 'farmPlans', 'monthFigures', 'timeSheets', 'expenses'] && safeId(incoming().recId)
           && can(farmId, whoCanChange()) && stamped() && incoming().before == asItWas()
           && markedDemo() == (asItWas().get('demo', false) == true)
-          && ((asItWas().get('approvedAtServer', null) == null && !(incoming().col in ['incidents', 'invoices', 'complaints', 'concerns', 'labTests', 'waterUse', 'soilRecords', 'washRecords', 'auditActions', 'monthFigures'])) || hasText('reason', 3));
+          && ((asItWas().get('approvedAtServer', null) == null && !(incoming().col in ['incidents', 'invoices', 'expenses', 'complaints', 'concerns', 'labTests', 'waterUse', 'soilRecords', 'washRecords', 'auditActions', 'monthFigures'])) || hasText('reason', 3));
         allow delete: if isAdmin(farmId) && isDemo();
       }
 
@@ -715,12 +798,15 @@ service cloud.firestore {
             || (incoming().area == 'trace' && can(farmId, ['trace_edit']))
             || (incoming().area == 'tests' && can(farmId, ['test_add', 'test_edit']))
             || (incoming().area == 'audit' && can(farmId, ['audit_edit', 'audit_approve']))
+            || (incoming().area == 'expense' && can(farmId, ['exp_edit', 'exp_approve']))
+            || (incoming().area == 'payment' && can(farmId, ['inv_pay']))
             || (incoming().area == 'safety' && (can(farmId, ['safety_edit'])
               || (isMember(farmId) && get(/databases/$(database)/documents/farms/$(farmId)/incidents/$(incoming().linkId)).data.byUid == request.auth.uid)));
         }
         allow read: if (resource.data.area == 'chem' && seesChemicals()) || (resource.data.area == 'people' && seesStaff())
           || (resource.data.area == 'safety' && seesSafety()) || (resource.data.area == 'trace' && seesTrace())
-          || (resource.data.area == 'tests' && seesTests()) || (resource.data.area == 'audit' && seesAudit());
+          || (resource.data.area == 'tests' && seesTests()) || (resource.data.area == 'audit' && seesAudit())
+          || (resource.data.area == 'expense' && can(farmId, ['exp_view', 'exp_edit', 'exp_approve'])) || (resource.data.area == 'payment' && can(farmId, ['inv_pay', 'inv_edit']));
         allow create: if safeId(id) && safeId(incoming().linkId) && mayAddFile() && stamped() && !markedDemo()
           && incoming().get('mimeType', '') in ['application/pdf', 'image/jpeg', 'image/png']
           && incoming().fileData is string && incoming().fileData.size() <= 1040000;

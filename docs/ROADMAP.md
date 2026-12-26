@@ -17,7 +17,8 @@ Order is a suggestion; Chintan decides. "Now" items block selling to a second fa
 4. Water, soil and tests: built. Lab results judged against limits the farm enters with a source, failed tests hold lots, water sources, permits and use, soil and growing media, wash checks and treatments. No limits are built in. Report lines are editable until a sample water report arrives.
 5. Audit centre: built. Checklists with the records FarmWise found beside each question, one list of open actions, plans and monthly figures, SOPs and training, and an audit pack in PDF or Excel. The farm pastes in its scheme's own question list. Still to do: a ready list for NZGAP once we have it.
 6. Harvest timesheets: built. A crew day sheet, workers confirm, a manager approves, then reports of kg an hour and labour cost, and a payroll file. No tax or leave.
-7. Money: expenses and payments with receipt photos linked to crops and blocks, invoicing and payment receipts, then Xero, then MYOB. FarmWise stays the farm system, not the ledger.
+7. Money: built. Expenses with receipts, bills to pay, payments from buyers as their own records with a receipt PDF, money by month, and cost by crop or block. Not built: one bill split over several crops, refunds and credit notes.
+8. Xero, then MYOB. Both need a small server that keeps the keys secret. FarmWise stays the farm system, not the ledger.
 
 Waiting on Chintan: the NZGAP checklist and a sample water report. Until then those lists stay editable in the app. Do not say the app is GlobalG.A.P. compliant.
 

@@ -708,8 +708,6 @@ canvas{max-height:260px;}
   /* Users page table */
   #users-list .table-wrap table { min-width: 400px; }
 
-  /* Expense receipt area */
-  #receipt-upload-area { padding: 20px 12px !important; }
 
   /* Import modal */
   #import-preview-cards .forecast-strip { gap: 4px !important; }
@@ -1121,13 +1119,7 @@ td .gap-8{align-items:center;}
       </div>
       <div id="bulk-action-bar" style="display:none;background:var(--fw-forest);color:white;padding:10px 16px;border-radius:10px;margin-bottom:10px;display:none;align-items:center;gap:12px;">
         <span id="bulk-count" style="font-size:var(--fs-base);">0 selected</span>
-        <select id="bulk-status" style="width:auto;padding:6px 10px;font-size:var(--fs-sm);background:var(--fw-forest-2);color:white;border:1px solid rgba(255,255,255,0.2);border-radius:6px;">
-          <option value="">-- Change status to --</option>
-          <option value="paid">Mark as paid</option>
-          <option value="unpaid">Mark as unpaid</option>
-          <option value="partial">Mark as partial</option>
-        </select>
-        <button class="btn btn-gold btn-sm" onclick="bulkUpdateStatus()">Apply</button>
+        <button class="btn btn-gold btn-sm" onclick="moPayMany(getSelectedIds())">Record payments</button>
         <button class="btn btn-outline btn-sm" onclick="bulkPrintInvoices()">Print selected</button>
         <button class="btn btn-danger btn-sm" onclick="bulkDelete()">Delete selected</button>
         <button class="btn btn-ghost btn-sm" style="color:white;border-color:rgba(255,255,255,0.3);" onclick="clearSelection()">Clear</button>
@@ -1307,6 +1299,7 @@ td .gap-8{align-items:center;}
           <button class="btn btn-ghost btn-sm" onclick="exportSectionCSV('expenses')">CSV</button>
           <button class="btn btn-ghost btn-sm" onclick="exportSectionExcel('expenses')">Excel</button>
           <button class="btn btn-outline btn-sm" onclick="openImportModal('expenses')">Import</button>
+          <button class="btn btn-outline btn-sm" id="exp-approve-btn" onclick="moApproveMany()" hidden>Approve</button>
           <button class="btn btn-primary" onclick="openExpenseModal()">+ Add expense</button>
         </div>
       </div>
@@ -1314,13 +1307,8 @@ td .gap-8{align-items:center;}
       <div class="filter-bar">
         <select id="exp-category-filter" onchange="renderExpenses()">
           <option value="">All categories</option>
-          <option value="fuel">Fuel</option>
-          <option value="packaging">Packaging</option>
-          <option value="seeds">Seeds / supplies</option>
-          <option value="labour">Labour</option>
-          <option value="equipment">Equipment</option>
-          <option value="other">Other</option>
         </select>
+        <select id="exp-state-filter" aria-label="Status" onchange="renderExpenses()"><option value="">All statuses</option><option value="open">To pay</option><option value="noreceipt">Without a receipt</option><option value="approve">Not approved</option><option value="off">Taken off</option></select>
         <select id="exp-year-filter" onchange="renderExpenses()"><option value="">All years</option></select>
         <select id="exp-month-filter" onchange="renderExpenses()">
           <option value="">All months</option>
@@ -1343,8 +1331,8 @@ td .gap-8{align-items:center;}
       <div class="table-wrap">
         <table>
           <thead><tr>
-            <th>Date</th><th>Category</th><th>Supplier / description</th>
-            <th>Amount (excl GST)</th><th>GST</th><th>Total</th><th>Notes</th><th>Actions</th>
+            <th>Date</th><th>Category</th><th>Supplier</th><th>For</th>
+            <th>Tax</th><th>Total</th><th>Status</th><th>Actions</th>
           </tr></thead>
           <tbody id="expenses-tbody"></tbody>
         </table>
@@ -2050,6 +2038,17 @@ Please find attached your account statement..."></textarea></div>
       <div id="ts-body"></div>
     </div>
 
+    <!-- MONEY IN AND OUT -->
+    <div class="page" id="page-money">
+      <div class="page-header-row page-header">
+        <div><h1>Payments</h1><p>Money received, bills to pay, and what each crop costs.</p></div>
+        <div class="gap-8" id="mo-actions"></div>
+      </div>
+      <div class="sp-tabs" id="mo-tabs"></div>
+      <div id="mo-note" class="sp-muted" style="margin-bottom:12px;"></div>
+      <div id="mo-body"></div>
+    </div>
+
     <!-- WATER, SOIL AND TESTS -->
     <div class="page" id="page-water">
       <div class="page-header-row page-header">
@@ -2283,21 +2282,8 @@ Please find attached your account statement..."></textarea></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
       <h2 style="margin:0;" id="view-modal-title">Invoice</h2>
       <div class="gap-8">
-        <select id="view-status-select" onchange="onViewStatusChange()" style="width:auto;padding:7px 12px;font-size:var(--fs-sm);"><option value="unpaid">Unpaid</option><option value="partial">Partial</option><option value="paid">Paid</option></select>
-        <div id="rebate-panel" style="display:none;background:var(--cream);border:1px solid var(--cream-dark);border-radius:var(--radius);padding:10px 14px;font-size:var(--fs-sm);margin-top:8px;width:100%;">
-        <div style="font-weight:600;color:var(--forest);margin-bottom:8px;">Payment received: work out the rebate</div>
-        <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
-          <div><label style="font-size:var(--fs-xs);color:var(--text-light);display:block;margin-bottom:4px;">Amount received (NZD)</label>
-          <input type="number" id="rebate-received" step="0.01" placeholder="0.00" oninput="calcRebate()" style="width:150px;padding:7px 10px;"></div>
-          <div><label style="font-size:var(--fs-xs);color:var(--text-light);display:block;margin-bottom:4px;">Rebate amount</label>
-          <input type="text" id="rebate-amount-display" readonly style="width:120px;padding:7px 10px;background:var(--cream);font-weight:600;"></div>
-          <div><label style="font-size:var(--fs-xs);color:var(--text-light);display:block;margin-bottom:4px;">Rebate %</label>
-          <input type="text" id="rebate-pct-display" readonly style="width:80px;padding:7px 10px;background:var(--cream);font-weight:600;color:var(--red);"></div>
-          <div><label style="font-size:var(--fs-xs);color:var(--text-light);display:block;margin-bottom:4px;">Notes</label>
-          <input type="text" id="rebate-notes" placeholder="e.g. Feb payment" style="width:180px;padding:7px 10px;"></div>
-          <button class="btn btn-primary btn-sm" onclick="confirmPaymentWithRebate()">Save payment</button>
-        </div>
-      </div>
+        <span id="view-status"></span>
+        <button class="btn btn-outline btn-sm" id="view-pay-btn" onclick="moPayView(currentInvoiceId)">Payments</button>
       <button class="btn btn-outline btn-sm" id="inv-lots-btn" onclick="trLotsForm(currentInvoiceId)">Lots</button>
         <button class="btn btn-outline btn-sm" onclick="printDoc('invoice')">Invoice PDF</button>
         <button class="btn btn-outline btn-sm" onclick="printDoc('packing')">Packing slip PDF</button>
@@ -2606,96 +2592,6 @@ Please find attached your account statement..."></textarea></div>
 </div>
 
 <!-- PACKING SLIP SEND MODAL (reuses send-email-modal but pre-fills for packing slip) -->
-
-<!-- EXPENSE MODAL -->
-<div class="modal-overlay" id="expense-modal">
-  <div class="modal">
-    <h2 id="expense-modal-title">Add expense</h2>
-    <input type="hidden" id="expense-id">
-    <div class="form-row">
-      <div class="form-group">
-        <label>Date</label>
-        <input type="date" id="exp-date">
-      </div>
-      <div class="form-group">
-        <label>Category</label>
-        <select id="exp-category">
-          <option value="fuel">Fuel</option>
-          <option value="packaging">Packaging</option>
-          <option value="seeds">Seeds / supplies</option>
-          <option value="labour">Labour</option>
-          <option value="equipment">Equipment</option>
-          <option value="other">Other</option>
-        </select>
-      </div>
-    </div>
-    <div class="form-group">
-      <label>Supplier / description</label>
-      <input type="text" id="exp-supplier" placeholder="e.g. BP Fuel, Seed supplier">
-    </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label>Amount (excl GST)</label>
-        <input type="number" id="exp-amount" step="0.01" placeholder="0.00" oninput="calcExpenseGST()">
-      </div>
-      <div class="form-group">
-        <label>GST claimable?</label>
-        <select id="exp-gst-claimable" onchange="calcExpenseGST()">
-          <option value="yes">Yes, includes GST</option>
-          <option value="no">No, GST exempt</option>
-        </select>
-      </div>
-    </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label>GST amount</label>
-        <input type="number" id="exp-gst-amount" step="0.01" placeholder="0.00" readonly style="background:var(--cream);">
-      </div>
-      <div class="form-group">
-        <label>Total (incl GST)</label>
-        <input type="number" id="exp-total" step="0.01" placeholder="0.00" readonly style="background:var(--cream);">
-      </div>
-    </div>
-    <div class="form-group">
-      <label>Notes (optional)</label>
-      <input type="text" id="exp-notes" placeholder="Additional notes">
-    </div>
-    <!-- Receipt Upload -->
-    <div class="form-group" style="margin-top:4px;">
-      <label>Receipt (optional)</label>
-      <div id="receipt-upload-area" style="border:2px dashed var(--cream-dark);border-radius:var(--radius);padding:14px;text-align:center;cursor:pointer;background:var(--cream);"
-        onclick="document.getElementById('receipt-file-input').click()"
-        ondragover="event.preventDefault();this.style.borderColor='var(--forest)'"
-        ondragleave="this.style.borderColor='var(--cream-dark)'"
-        ondrop="event.preventDefault();this.style.borderColor='var(--cream-dark)';handleReceiptDrop(event)">
-        <div style="font-size:var(--fs-xl);margin-bottom:4px;">&#128247;</div>
-        <div style="font-size:var(--fs-sm);color:var(--text-mid);font-weight:600;">Take photo or upload receipt</div>
-        <div style="font-size:var(--fs-xs);color:var(--text-light);margin-top:2px;">JPG, PNG or PDF &bull; Max 900KB</div>
-        <input type="file" id="receipt-file-input" accept="image/*,application/pdf" capture="environment" style="display:none" onchange="handleReceiptFile(this.files[0])">
-      </div>
-      <div id="receipt-preview" style="display:none;margin-top:8px;"></div>
-      <input type="hidden" id="receipt-data">
-    </div>
-
-    <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="closeModal('expense-modal');clearReceiptUpload()">Cancel</button>
-      <button class="btn btn-primary" onclick="saveExpense()">Save expense</button>
-    </div>
-  </div>
-</div>
-
-<!-- BULK PAYMENT MODAL -->
-<div class="modal-overlay" id="bulk-payment-modal">
-  <div class="modal modal-lg">
-    <h2>Record bulk payments</h2>
-    <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:16px;">Enter the amount received for each invoice. Rebate is calculated automatically. Leave amount as-is if fully paid.</p>
-    <div id="bulk-payment-table"></div>
-    <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="closeModal('bulk-payment-modal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveBulkPayments()">Save all payments</button>
-    </div>
-  </div>
-</div>
 
 <!-- CROP MODAL -->
 <div class="modal-overlay" id="crop-modal">
@@ -3503,30 +3399,6 @@ Please find attached your account statement..."></textarea></div>
   </div>
 </div>
 
-<!-- PARTIAL PAYMENT MODAL -->
-<div class="modal-overlay" id="partial-payment-modal">
-  <div class="modal" style="max-width:440px;">
-    <h2>Record partial payment</h2>
-    <input type="hidden" id="partial-inv-id">
-    <div id="partial-inv-summary" style="background:var(--cream);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px;font-size:var(--fs-base);"></div>
-    <div class="form-group">
-      <label>Amount received (NZD incl GST)</label>
-      <input type="number" id="partial-amount" placeholder="0.00" min="0" step="0.01" oninput="calcPartialRemaining()">
-    </div>
-    <div id="partial-remaining-display" style="display:none;background:var(--cream);border-radius:var(--radius);padding:10px 14px;margin-bottom:12px;font-size:var(--fs-base);">
-      <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-mid);">Amount received</span><span id="partial-received-show" style="font-weight:600;color:var(--green-pay);"></span></div>
-      <div style="display:flex;justify-content:space-between;margin-top:4px;"><span style="color:var(--text-mid);">Remaining balance</span><span id="partial-remaining-show" style="font-weight:700;color:var(--red);"></span></div>
-    </div>
-    <div class="form-group">
-      <label>Payment reference / note (optional)</label>
-      <input type="text" id="partial-reference" placeholder="e.g. Bank transfer ref #12345">
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="closeModal('partial-payment-modal')">Cancel</button>
-      <button class="btn btn-primary" onclick="confirmPartialPayment()">Save payment</button>
-    </div>
-  </div>
-</div>
 
 <!-- BULK UPLOAD MODAL -->
 <div class="modal-overlay" id="bulk-upload-modal">
@@ -3581,6 +3453,8 @@ Please find attached your account statement..."></textarea></div>
 const BRAND = { product:"FarmWise", company:"Click & Grow", invoicePrefix:"INV" };
 // One money format everywhere: $4,716.00 (and -$12.50)
 function fwMoney2(n){ n=Number(n)||0; var a=Math.abs(n).toLocaleString('en-NZ',{minimumFractionDigits:2,maximumFractionDigits:2}); return (n<0?'-':'')+'$'+a; }
+// What is still to be paid on an invoice, after payments and rebates.
+function fwOwing(i){ if(!i||i.status==='paid') return 0; var paid=Number(i.amountPaid!=null?i.amountPaid:i.amountReceived)||0; return Math.max(0,Math.round(((Number(i.total)||0)-paid-(Number(i.rebateAmount)||0))*100)/100); }
 // One date format everywhere: 17/12/2026
 function fwDateNZ(v){ if(!v) return ''; var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(v)); if(m) return m[3]+'/'+m[2]+'/'+m[1]; var d=new Date(v); if(isNaN(d)) return String(v); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(); }
 // Service keys owned by Click & Grow (shared by every farm). Browser keys are public by design:
@@ -4591,9 +4465,9 @@ async function saveInvoice(){
   };
   const id=editId;
   try{Object.assign(data,trPickData('inv'));}catch(e){toast(e.message,true);return;}
-  if(before&&(before.status==='paid'||(fwIsSigned(before)&&!before.isDraftPS))){
+  if(before&&(moHasMoney(before)||(fwIsSigned(before)&&!before.isDraftPS))){
     const same=before.buyerId===buyerId&&before.date===date&&before.number===number&&JSON.stringify((before.lines||[]).map(l=>[l.productId||'',l.description||'',+l.qty||0,+l.price||0]))===JSON.stringify(lineItems.map(l=>[l.productId||'',l.description||'',+l.qty||0,+l.price||0]));
-    if(!same){toast(fwIsSigned(before)?'This delivery has been signed, so its lines, amounts, buyer and date are locked.':'This invoice is paid, so its amounts are locked. Set it back to unpaid first if it needs a correction.',true);return;}
+    if(!same){toast(fwIsSigned(before)?'This delivery has been signed, so its lines, amounts, buyer and date are locked.':'This invoice has a payment on it, so its lines, amounts, buyer, number and date are locked. If it needs a correction, open Payments and cancel the payment first.',true);return;}
     ['lines','subtotal','gstAmt','total'].forEach(k=>delete data[k]);
   }
   try{
@@ -4603,41 +4477,16 @@ async function saveInvoice(){
   closeModal('invoice-modal');await loadInvoices();renderInvoices();renderDashboard();toast('Invoice saved!');
 }
 
-async function deleteInvoice(id){
-  if(!confirm('Delete this invoice? This cannot be undone.'))return;
-  // Get invoice details before deleting
-  const inv = invoices.find(function(i){ return i.id === id; });
-  const buyerId = inv ? inv.buyerId : null;
-  await db.collection('invoices').doc(id).delete();
-  // Cascade delete rebates
-  try {
-    const rebSnap=await db.collection('rebates').where('invoiceId','==',id).get();
-    if(!rebSnap.empty){const b=db.batch();rebSnap.docs.forEach(d=>b.delete(d.ref));await b.commit();}
-  } catch(e){}
-  await loadInvoices();
-  // Recalculate buyer invStart from remaining invoices
-  if (buyerId) {
+function deleteInvoice(id){ moDeleteForm([id]); }
+// After deleting: the next number for a buyer follows the highest one that is left.
+async function fwResetInvStart(ids){
+  for (const buyerId of new Set(ids)) {
     var buyer = buyers.find(function(b){ return b.id === buyerId; });
-    if (buyer && buyer.code) {
-      var code = (buyer.code || '').toUpperCase();
-      var year = new Date().getFullYear();
-      var prefix = invPrefix() + code + year + '-';
-      var maxSeq = 0;
-      invoices.forEach(function(i) {
-        if (i.number && i.number.indexOf(prefix) === 0) {
-          var seq = parseInt(i.number.replace(prefix, '')) || 0;
-          if (seq > maxSeq) maxSeq = seq;
-        }
-      });
-      var newStart = maxSeq + 1;
-      try {
-        await db.collection('buyers').doc(buyerId).update({ invStart: newStart });
-        buyer.invStart = newStart;
-      } catch(e) { console.error('Could not update invStart:', e); }
-    }
+    if (!buyer || !buyer.code) continue;
+    var prefix = invPrefix() + (buyer.code || '').toUpperCase() + new Date().getFullYear() + '-', maxSeq = 0;
+    invoices.forEach(function(i) { if (i.number && i.number.indexOf(prefix) === 0) maxSeq = Math.max(maxSeq, parseInt(i.number.replace(prefix, '')) || 0); });
+    try { await db.collection('buyers').doc(buyerId).update({ invStart: maxSeq + 1 }); buyer.invStart = maxSeq + 1; } catch(e) { console.error('Could not update invStart:', e); }
   }
-  renderInvoices();renderDashboard();
-  toast('Invoice deleted.');
 }
 
 
@@ -4646,25 +4495,11 @@ function viewInvoice(id){
   const inv=invoices.find(x=>x.id===id);
   if(!inv)return;
   document.getElementById('view-modal-title').textContent=inv.number;
-  document.getElementById('view-status-select').value=inv.status||'unpaid';
+  document.getElementById('view-status').innerHTML='<span class="badge badge-'+fwEsc(inv.status||'unpaid')+'">'+fwEsc(inv.status||'unpaid')+'</span>';
+  document.getElementById('view-pay-btn').hidden=!moSeesPay()||inv.status==='draft';
   document.getElementById('invoice-doc-preview').innerHTML=buildDocHTML(inv,'invoice');
   document.getElementById('inv-lots-btn').hidden=!trPicks();
   openModal('invoice-view-modal');
-}
-
-async function updateInvoiceStatus(){
-  if(!currentInvoiceId)return;
-  const status=document.getElementById('view-status-select').value;
-  if(status==='partial'){
-    closeModal('invoice-view-modal');
-    setTimeout(function(){ openPartialPaymentModal(currentInvoiceId); }, 200);
-    return;
-  }
-  await db.collection('invoices').doc(currentInvoiceId).update({status});
-  const inv=invoices.find(x=>x.id===currentInvoiceId);
-  if(inv)inv.status=status;
-  await loadInvoices();renderInvoices();renderDashboard();
-  toast('Status updated to '+status);
 }
 
 // ===== BUILD DOCUMENT HTML =====
@@ -4725,6 +4560,11 @@ function buildDocHTML(inv, type){
     totalsHTML+='<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:var(--fs-base);"><span style="color:var(--fw-text-2);">Subtotal</span><span style="font-weight:600;">'+fwMoney2(subtotal)+'</span></div>';
     totalsHTML+='<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:var(--fs-base);"><span style="color:var(--fw-text-2);">GST '+fwEsc(settings.gstRate||15)+'%</span><span style="font-weight:600;">'+fwMoney2(gstAmt)+'</span></div>';
     totalsHTML+='<div style="display:flex;justify-content:space-between;padding:10px 12px;margin-top:6px;background:var(--fw-forest);border-radius:8px;"><span style="color:white;font-weight:700;font-size:var(--fs-md);">TOTAL INCL GST</span><span style="color:white;font-weight:700;font-size:var(--fs-md);">'+fwMoney2(total)+'</span></div>';
+    if(!isPackingSlip&&inv.status!=='draft'&&moHasMoney(inv)){
+      totalsHTML+='<div style="display:flex;justify-content:space-between;padding:8px 0 4px;font-size:var(--fs-base);"><span style="color:var(--fw-text-2);">Paid</span><span style="font-weight:600;">'+fwMoney2(moPaidIn(inv)||(inv.status==='paid'?total-(inv.rebateAmount||0):0))+'</span></div>';
+      if(inv.rebateAmount) totalsHTML+='<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:var(--fs-base);"><span style="color:var(--fw-text-2);">Rebate or discount</span><span style="font-weight:600;">'+fwMoney2(inv.rebateAmount)+'</span></div>';
+      totalsHTML+='<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:var(--fs-base);"><span style="font-weight:700;">Still to pay</span><span style="font-weight:700;">'+fwMoney2(fwOwing(inv))+'</span></div>';
+    }
     totalsHTML+='</div>';
   }
 
@@ -4867,13 +4707,13 @@ async function loadStatementInvoices(){
   if(to)filtered=filtered.filter(i=>i.date<=to);
   filtered.sort((a,b)=>a.date<b.date?-1:1);
   const buyer=buyers.find(b=>b.id===buyerId);
-  const total=filtered.reduce((s,i)=>s+(i.total||0),0);
+  const total=filtered.reduce((s,i)=>s+(statusFilter==='paid'?(i.total||0):fwOwing(i)),0);
   window._currentStmt={buyer,invoices:filtered,total};
   document.getElementById('stmt-preview').innerHTML=`
     <div class="card" style="margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
         <div><strong style="font-size:var(--fs-md);">${filtered.length} invoice${filtered.length!==1?'s':''}</strong>
-          <span style="color:var(--text-light);margin-left:10px;">Total: <strong style="color:var(--forest);">${fwMoney2(total)} NZD incl GST</strong></span></div>
+          <span style="color:var(--text-light);margin-left:10px;">${statusFilter==='paid'?'Total':'Still to pay'}: <strong style="color:var(--forest);">${fwMoney2(total)} NZD incl GST</strong></span></div>
         <div class="gap-8">
           <button class="btn btn-outline btn-sm" onclick="previewStatement()">Preview</button>
           <button class="btn btn-primary btn-sm" onclick="printStatement()"> PDF</button>
@@ -4882,11 +4722,12 @@ async function loadStatementInvoices(){
       </div>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Invoice no.</th><th>Date</th><th>Amount (NZD incl GST)</th><th>Status</th></tr></thead>
+      <thead><tr><th>Invoice no.</th><th>Date</th><th>Amount (NZD incl GST)</th><th>Still to pay</th><th>Status</th></tr></thead>
       <tbody>${filtered.map(i=>`<tr>
         <td><strong style="color:var(--forest);cursor:pointer;text-decoration:underline;" onclick="viewInvoiceFromStatement('${fwJs(i.id)}')">${fwEsc(i.number)}</strong></td>
         <td>${fwEsc(formatDate(i.date))}</td>
         <td>${fwMoney2((i.total||0))}</td>
+        <td>${fwMoney2(fwOwing(i))}</td>
         <td><span class="badge badge-${fwEsc(i.status||'unpaid')}">${fwEsc(i.status||'unpaid')}</span></td>
       </tr>`).join('')}</tbody>
     </table></div>`;
@@ -4916,11 +4757,13 @@ function buildStatementHTML(buyer,stmtInvoices,total){
         <th style="padding:11px 14px;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:0.08em;text-align:left;">Invoice no.</th>
         <th style="padding:11px 14px;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:0.08em;text-align:left;">Date</th>
         <th style="padding:11px 14px;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:0.08em;text-align:right;">Amount (NZD incl GST)</th>
+        <th style="padding:11px 14px;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:0.08em;text-align:right;">Still to pay</th>
       </tr></thead>
       <tbody>${stmtInvoices.map((i,idx)=>`<tr style="${idx%2===1?'background:var(--fw-bg);':''}">
         <td style="padding:11px 14px;font-size:var(--fs-base);">${fwEsc(i.number)}</td>
         <td style="padding:11px 14px;font-size:var(--fs-base);">${fwEsc(formatDate(i.date))}</td>
         <td style="padding:11px 14px;font-size:var(--fs-base);text-align:right;">${fwMoney2((i.total||0))}</td>
+        <td style="padding:11px 14px;font-size:var(--fs-base);text-align:right;">${fwMoney2(fwOwing(i))}</td>
       </tr>`).join('')}</tbody>
     </table></div>
     <div style="display:flex;justify-content:flex-end;">
@@ -5086,11 +4929,11 @@ function renderAgingReport(){
   const rows=unpaid.map(i=>{
     const daysOverdue=i.dueDate?daysDiff(i.dueDate,today):daysDiff(i.date,today);
     let band='Current';let bandClass='';
-    if(daysOverdue<=0){bands.current+=(i.total||0);band='Current';bandClass='color:var(--fw-ok-strong);';}
-    else if(daysOverdue<=30){bands.d30+=(i.total||0);band='1-30 days';bandClass='color:var(--fw-partial);';}
-    else if(daysOverdue<=60){bands.d60+=(i.total||0);band='31-60 days';bandClass='color:var(--fw-partial);font-weight:600;';}
-    else if(daysOverdue<=90){bands.d90+=(i.total||0);band='61-90 days';bandClass='color:var(--fw-bad);';}
-    else{bands.d90plus+=(i.total||0);band='90+ days';bandClass='color:var(--fw-bad);font-weight:700;';}
+    if(daysOverdue<=0){bands.current+=fwOwing(i);band='Current';bandClass='color:var(--fw-ok-strong);';}
+    else if(daysOverdue<=30){bands.d30+=fwOwing(i);band='1-30 days';bandClass='color:var(--fw-partial);';}
+    else if(daysOverdue<=60){bands.d60+=fwOwing(i);band='31-60 days';bandClass='color:var(--fw-partial);font-weight:600;';}
+    else if(daysOverdue<=90){bands.d90+=fwOwing(i);band='61-90 days';bandClass='color:var(--fw-bad);';}
+    else{bands.d90plus+=fwOwing(i);band='90+ days';bandClass='color:var(--fw-bad);font-weight:700;';}
     return{i,daysOverdue,band,bandClass};
   }).sort((a,b)=>b.daysOverdue-a.daysOverdue);
 
@@ -5107,7 +4950,7 @@ function renderAgingReport(){
       <td>${fwEsc(getBuyerName(i.buyerId))}</td>
       <td>${fwEsc(formatDate(i.date))}</td>
       <td>${i.dueDate?fwEsc(formatDate(i.dueDate)):'–'}</td>
-      <td><strong>${fwMoney2((i.total||0))}</strong></td>
+      <td><strong>${fwMoney2(fwOwing(i))}</strong></td>
       <td style="${daysOverdue>0?'color:var(--red);font-weight:600;':''}">${daysOverdue>0?fwEsc(daysOverdue)+'d overdue':'Not due yet'}</td>
       <td style="${fwEsc(bandClass)}">${fwEsc(band)}</td>
       <td><span class="badge badge-${fwEsc(i.status||'unpaid')}">${fwEsc(i.status||'unpaid')}</span></td>
@@ -5117,7 +4960,7 @@ function renderAgingReport(){
 
 // ===== DASHBOARD =====
 function renderDashboard(){
-  const totalOut=invoices.filter(i=>i.status!=='paid').reduce((s,i)=>s+(i.total||0),0);
+  const totalOut=invoices.filter(i=>i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0);
   const totalRev=invoices.reduce((s,i)=>s+(i.total||0),0);
   const unpaidCount=invoices.filter(i=>i.status==='unpaid').length;
   const today=todayStr();
@@ -5160,7 +5003,7 @@ function renderCharts(){
   const outByBuyer={};
   invoices.filter(i=>i.status!=='paid').forEach(i=>{
     const name=getBuyerName(i.buyerId)||'Unknown';
-    outByBuyer[name]=(outByBuyer[name]||0)+(i.total||0);
+    outByBuyer[name]=(outByBuyer[name]||0)+fwOwing(i);
   });
   const pieColors=['#1e6390','#8cbf3f','#2a231e','#7fa8c6','#b8d68a','#6e645b','#cfc8c0'];
   if(pieChart)pieChart.destroy();
@@ -5266,6 +5109,7 @@ function _origShowPage(name){
   if(name==='ipmlog'){renderIPMLog();}
   if(name==='sprayregister'){renderSprayRegister();}
   if(name==='audit'){auRender();}
+  if(name==='money'){moTab(_moTab);}
   if(name==='timesheets'){tsShow();}
   if(name==='settings'){updateSettingsGmailUI();if(currentUserRole==='admin')loadUsersList();updateNotifUI();loadNotifSettings();}
   if(name==='my-profile'){loadMyProfile();}
@@ -6248,7 +6092,7 @@ function renderSales() {
   const totalExclGST = filtered.reduce((s, i) => s + (i.subtotal || 0), 0);
   const totalGST = filtered.reduce((s, i) => s + (i.gstAmt || 0), 0);
   const paid = filtered.filter(i => i.status === 'paid').reduce((s, i) => s + (i.total || 0), 0);
-  const outstanding = filtered.filter(i => i.status !== 'paid').reduce((s, i) => s + (i.total || 0), 0);
+  const outstanding = filtered.filter(i => i.status !== 'paid').reduce((s, i) => s + fwOwing(i), 0);
 
   const totalRebated=filtered.filter(i=>i.rebateAmount>0).reduce((s,i)=>s+(i.rebateAmount||0),0);
   const netReceived=filtered.filter(i=>i.status==='paid').reduce((s,i)=>s+(i.amountReceived||i.total||0),0);
@@ -6325,86 +6169,17 @@ function populateExpenseYears() {
   if (el) el.innerHTML = '<option value="">All years</option>' + years.map(y => '<option value="' + fwEsc(y) + '">' + fwEsc(y) + '</option>').join('');
 }
 
-function calcExpenseGST() {
-  const amount = parseFloat(document.getElementById('exp-amount').value) || 0;
-  const claimable = document.getElementById('exp-gst-claimable').value === 'yes';
-  const gstRate = (settings.gstRate || 15) / 100;
-  const gst = claimable ? amount * gstRate : 0;
-  const total = amount + gst;
-  document.getElementById('exp-gst-amount').value = gst.toFixed(2);
-  document.getElementById('exp-total').value = total.toFixed(2);
-}
-
-function openExpenseModal(id) {
-  clearReceiptUpload();
-  document.getElementById('expense-id').value = '';
-  document.getElementById('exp-date').value = todayStr();
-  document.getElementById('exp-category').value = 'fuel';
-  document.getElementById('exp-supplier').value = '';
-  document.getElementById('exp-amount').value = '';
-  document.getElementById('exp-gst-amount').value = '0.00';
-  document.getElementById('exp-total').value = '0.00';
-  document.getElementById('exp-notes').value = '';
-  document.getElementById('exp-gst-claimable').value = 'yes';
-  document.getElementById('expense-modal-title').textContent = 'Add expense';
-  if (id) {
-    const exp = expenses.find(e => e.id === id);
-    if (exp) {
-      document.getElementById('expense-id').value = exp.id;
-      document.getElementById('exp-date').value = exp.date || '';
-      document.getElementById('exp-category').value = exp.category || 'other';
-      document.getElementById('exp-supplier').value = exp.supplier || '';
-      document.getElementById('exp-amount').value = exp.amount || '';
-      document.getElementById('exp-gst-claimable').value = exp.gstClaimable ? 'yes' : 'no';
-      document.getElementById('exp-gst-amount').value = (exp.gstAmt || 0).toFixed(2);
-      document.getElementById('exp-total').value = (exp.total || 0).toFixed(2);
-      document.getElementById('exp-notes').value = exp.notes || '';
-      document.getElementById('expense-modal-title').textContent = 'Edit expense';
-    }
-  }
-  openModal('expense-modal');
-}
-
-async function saveExpense() {
-  const date = document.getElementById('exp-date').value;
-  const supplier = document.getElementById('exp-supplier').value.trim();
-  if (!date || !supplier) { toast('Date and supplier are required', true); return; }
-  if (parseFloat(document.getElementById('exp-amount').value) < 0) { toast('The amount cannot be below zero.', true); return; }
-  const amount = parseFloat(document.getElementById('exp-amount').value) || 0;
-  const gstClaimable = document.getElementById('exp-gst-claimable').value === 'yes';
-  const gstAmt = parseFloat(document.getElementById('exp-gst-amount').value) || 0;
-  const total = parseFloat(document.getElementById('exp-total').value) || 0;
-  const receiptData = document.getElementById('receipt-data')?.value || '';
-  const data = {
-    date, category: document.getElementById('exp-category').value,
-    supplier, amount, gstClaimable, gstAmt, total,
-    notes: document.getElementById('exp-notes').value.trim(),
-    receipt: receiptData,
-    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-  };
-  const id = document.getElementById('expense-id').value;
-  if (id) await db.collection('expenses').doc(id).update(data);
-  else { data.createdAt = firebase.firestore.FieldValue.serverTimestamp(); await db.collection('expenses').add(data); }
-  closeModal('expense-modal');
-  await loadExpenses();
-  renderExpenses();
-  toast('Expense saved!');
-}
-
-async function deleteExpense(id) {
-  if (!confirm('Delete this expense?')) return;
-  await db.collection('expenses').doc(id).delete();
-  await loadExpenses();
-  renderExpenses();
-  toast('Expense deleted.');
-}
-
 function renderExpenses() {
   populateExpenseYears();
   const catF = document.getElementById('exp-category-filter')?.value || '';
   const yearF = document.getElementById('exp-year-filter')?.value || '';
   const monthF = document.getElementById('exp-month-filter')?.value || '';
+  const stateF = document.getElementById('exp-state-filter')?.value || '', catEl = document.getElementById('exp-category-filter'), okBtn = document.getElementById('exp-approve-btn');
+  if (catEl && catEl.options.length < 2) catEl.innerHTML = '<option value="">All categories</option>' + waOpts(MO_CATS).map(c => '<option value="' + fwEsc(c[0]) + '">' + fwEsc(c[1]) + '</option>').join('');
+  if (okBtn) { const n = moToApprove().length; okBtn.hidden = !n; okBtn.textContent = 'Approve (' + n + ')'; }
   const filtered = expenses.filter(e => {
+    if (stateF === 'off' ? !e.voided : e.voided) return false;
+    if ((stateF === 'open' && moIsPaid(e)) || (stateF === 'noreceipt' && moHasReceipt(e)) || (stateF === 'approve' && (e.approvedAtServer || !e.atServer))) return false;
     if (catF && e.category !== catF) return false;
     if (yearF && !(e.date || '').startsWith(yearF)) return false;
     if (monthF && (e.date || '').substring(5, 7) !== monthF) return false;
@@ -6430,7 +6205,7 @@ function renderExpenses() {
   const cCtx = document.getElementById('exp-chart-category');
   if (cCtx && Object.keys(catData).length) expChartCat = new Chart(cCtx.getContext('2d'), {
     type: 'doughnut',
-    data: { labels: Object.keys(catData), datasets: [{ data: Object.values(catData), backgroundColor: ['#1e6390','#8cbf3f','#2a231e','#7fa8c6','#b8d68a','#6e645b'], borderWidth: 2, borderColor: '#ffffff' }] },
+    data: { labels: Object.keys(catData).map(k => MO_CATS[k] || k), datasets: [{ data: Object.values(catData), backgroundColor: ['#1e6390','#8cbf3f','#2a231e','#7fa8c6','#b8d68a','#6e645b','#d9a520','#14455f','#4f7a1c','#a79c91'], borderWidth: 2, borderColor: '#ffffff' }] },
     options: { plugins: { legend: { position: 'bottom', labels: { font: { family: 'Inter', size: 11 } } } }, cutout: '55%' }
   });
 
@@ -6454,19 +6229,7 @@ function renderExpenses() {
   const tbody = document.getElementById('expenses-tbody');
   if (!tbody) return;
   if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><p>No expenses yet. Add your first expense.</p></div></td></tr>'; return; }
-  const catLabels = { fuel: 'Fuel', packaging: 'Packaging', seeds: 'Seeds/Supplies', labour: 'Labour', equipment: 'Equipment', other: 'Other' };
-  tbody.innerHTML = filtered.map(e =>
-    '<tr><td>' + fwEsc(formatDate(e.date)) + '</td>'
-    + '<td><span class="badge">' + (fwEsc(catLabels[e.category] || e.category)) + '</span></td>'
-    + '<td>' + (fwEsc(e.supplier || '–')) + '</td>'
-    + '<td>' + fwMoney2((e.amount || 0)) + '</td>'
-    + '<td>' + (e.gstClaimable ? '' + fwMoney2((e.gstAmt || 0)) : 'Exempt') + '</td>'
-    + '<td><strong>' + fwMoney2((e.total || 0)) + '</strong></td>'
-    + '<td style="font-size:var(--fs-sm);color:var(--text-light);">' + (fwEsc(e.notes || '–')) + '</td>'
-    + '<td><div class="gap-8">'
-    + '<button class="btn btn-ghost btn-sm" onclick="openExpenseModal(\'' + fwJs(e.id) + '\')">Edit</button>'
-    + '<button class="btn btn-danger btn-sm" onclick="deleteExpense(\'' + fwJs(e.id) + '\')">Delete</button>'
-    + '</div></td></tr>').join('');
+  tbody.innerHTML = moExpRows(filtered);
 }
 
 // ===== SEASONAL PRICING =====
@@ -6594,15 +6357,22 @@ function getSalesRows() {
 }
 
 function getExpenseRows() {
-  const catLabels = { fuel:'Fuel',packaging:'Packaging',seeds:'Seeds/Supplies',labour:'Labour',equipment:'Equipment',other:'Other' };
-  return expenses.map(e => ({
+  return moLive().map(e => ({
     'Date': formatDate(e.date),
-    'Category': catLabels[e.category] || e.category || '',
+    'Category': MO_CATS[e.category] || e.category || '',
     'Supplier': e.supplier || '',
+    'Invoice or receipt number': e.billNo || '',
     'Amount (excl GST)': (e.amount || 0).toFixed(2),
     'GST Claimable': e.gstClaimable ? 'Yes' : 'No',
     'GST Amount': (e.gstAmt || 0).toFixed(2),
     'Total': (e.total || 0).toFixed(2),
+    'Crop': e.crop || '',
+    'Block': e.block ? fwAreaLabel(e.block) : '',
+    'Paid': moIsPaid(e) ? 'Yes' : 'No',
+    'Date paid': moIsPaid(e) ? formatDate(e.paidDate || e.date) : '',
+    'Pay before': e.dueDate ? formatDate(e.dueDate) : '',
+    'Receipt kept': moHasReceipt(e) ? 'Yes' : 'No',
+    'Approved by': e.approvedBy || '',
     'Notes': e.notes || ''
   }));
 }
@@ -6687,7 +6457,7 @@ const ALL_PERMISSIONS = [
   { key: 'inv_create',   label: 'Create Invoices',        group: 'Invoices' },
   { key: 'inv_edit',     label: 'Edit Invoices',          group: 'Invoices' },
   { key: 'inv_delete',   label: 'Delete Invoices',        group: 'Invoices' },
-  { key: 'inv_pay',      label: 'Mark Paid / Rebate',     group: 'Invoices' },
+  { key: 'inv_pay',      label: 'Record & Cancel Payments', group: 'Invoices' },
   { key: 'inv_send',     label: 'Send Invoice Emails',    group: 'Invoices' },
   // Packing Slips
   { key: 'ps_view',      label: 'View Packing Slips',     group: 'Packing Slips' },
@@ -6707,6 +6477,7 @@ const ALL_PERMISSIONS = [
   { key: 'sales_view',   label: 'View Sales Report',      group: 'Sales & Expenses' },
   { key: 'exp_view',     label: 'View Expenses',          group: 'Sales & Expenses' },
   { key: 'exp_edit',     label: 'Add/Edit Expenses',      group: 'Sales & Expenses' },
+  { key: 'exp_approve',  label: 'Approve & Correct Expenses', group: 'Sales & Expenses' },
   // Statements & Aging
   { key: 'stmt_view',    label: 'View Statements',        group: 'Statements' },
   { key: 'stmt_send',    label: 'Generate/Send Statements',group: 'Statements' },
@@ -6753,7 +6524,7 @@ const ALL_PERMISSIONS = [
 
 const ROLE_PRESETS = {
   admin: ALL_PERMISSIONS.map(p => p.key),
-  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit','staff_view','staff_edit','safety_view','safety_edit','trace_view','trace_edit','trace_approve','test_view','test_add','test_edit','audit_view','audit_edit','audit_approve','time_view','time_add','time_approve'],
+  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit','staff_view','staff_edit','safety_view','safety_edit','trace_view','trace_edit','trace_approve','test_view','test_add','test_edit','audit_view','audit_edit','audit_approve','time_view','time_add','time_approve','exp_approve'],
   accounts: ['inv_view','inv_pay','inv_send','ps_view','buy_view','sales_view','exp_view','exp_edit','stmt_view','stmt_send','aging_view','docs_view'],
   driver: ['ps_view','ps_deliver','inv_view','ops_view','ops_transplant'],
   custom: []
@@ -6843,7 +6614,6 @@ function applyRoleRestrictions() {
   if (!hasPermission('inv_create')) css += '#page-invoices .btn-primary{display:none!important;}';
   if (!hasPermission('inv_delete')) css += '#page-invoices .btn-danger{display:none!important;}';
   if (!hasPermission('inv_edit')) css += '#page-invoices .btn-ghost{display:none!important;}';
-  if (!hasPermission('inv_pay')) css += '#view-status-select,#rebate-panel{display:none!important;}';
   if (!hasPermission('inv_send')) css += '#btn-send-gmail,#btn-open-compose{display:none!important;}';
   if (!hasPermission('ps_deliver')) css += '.btn-green{display:none!important;}';
   if (!hasPermission('buy_add')) css += '#page-buyers .btn-primary{display:none!important;}';
@@ -6860,83 +6630,6 @@ function applyRoleRestrictions() {
   style.id = 'staff-restrictions';
   style.textContent = css;
   document.head.appendChild(style);
-}
-
-// ===== REBATE TRACKING =====
-function onViewStatusChange() {
-  const status = document.getElementById('view-status-select').value;
-  const rebatePanel = document.getElementById('rebate-panel');
-  if (status === 'paid' && rebatePanel) {
-    rebatePanel.style.display = 'block';
-    // Pre-fill with invoice total
-    const inv = invoices.find(x => x.id === currentInvoiceId);
-    if (inv) {
-      // Pre-fill received amount using buyer default rebate %
-      const buyer = buyers.find(b => b.id === inv.buyerId);
-      const rebatePct = buyer?.rebatePct || 0;
-      const expectedReceived = inv.total * (1 - rebatePct / 100);
-      document.getElementById('rebate-received').value = expectedReceived.toFixed(2);
-      calcRebate();
-    }
-  } else {
-    if (rebatePanel) rebatePanel.style.display = 'none';
-    // Just update status without rebate
-    updateInvoiceStatus();
-  }
-}
-
-function calcRebate() {
-  const inv = invoices.find(x => x.id === currentInvoiceId);
-  if (!inv) return;
-  const received = parseFloat(document.getElementById('rebate-received').value) || 0;
-  const total = inv.total || 0;
-  const rebate = total - received;
-  const pct = total > 0 ? (rebate / total * 100) : 0;
-  document.getElementById('rebate-amount-display').value = rebate >= 0 ? '' + fwMoney2(rebate) : '–';
-  document.getElementById('rebate-pct-display').value = rebate >= 0 ? pct.toFixed(2) + '%' : '–';
-}
-
-async function confirmPaymentWithRebate() {
-  if (!currentInvoiceId) return;
-  const inv = invoices.find(x => x.id === currentInvoiceId);
-  if (!inv) return;
-  const received = parseFloat(document.getElementById('rebate-received').value) || 0;
-  const total = inv.total || 0;
-  if (received < 0) { toast('The amount received cannot be below zero.', true); return; }
-  if (received === 0 && total > 0 && !confirm('Mark this as paid with $0.00 received?')) return;
-  const rebateAmt = Math.max(0, Math.round((total - received) * 100) / 100);
-  const rebatePct = total > 0 ? Math.round((rebateAmt / total * 100) * 100) / 100 : 0;
-  const notes = document.getElementById('rebate-notes').value.trim();
-  await db.collection('invoices').doc(currentInvoiceId).update({
-    status: 'paid',
-    amountReceived: received,
-    rebateAmount: rebateAmt,
-    rebatePct,
-    rebateNotes: notes,
-    paidAt: todayStr(),
-    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-  });
-  // Save rebate record
-  if (rebateAmt > 0) {
-    await db.collection('rebates').add({
-      invoiceId: currentInvoiceId,
-      invoiceNumber: inv.number,
-      buyerId: inv.buyerId,
-      invoiceTotal: total,
-      amountReceived: received,
-      rebateAmount: rebateAmt,
-      rebatePct,
-      notes,
-      date: todayStr(),
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-  }
-  document.getElementById('rebate-panel').style.display = 'none';
-  document.getElementById('view-status-select').value = 'paid';
-  await loadInvoices();
-  renderInvoices();
-  renderDashboard();
-  toast('Payment recorded! Rebate: ' + fwMoney2(rebateAmt) + ' (' + rebatePct.toFixed(2) + '%)');
 }
 
 // ===== PACKING SLIP AUTO-SEND CONTACT PICKER =====
@@ -7155,6 +6848,7 @@ const MENU_CONFIG = [
     icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>',
     children: [
       { label: 'Sales', page: 'sales' },
+      { label: 'Payments', page: 'money' },
       { label: 'Expenses', page: 'expenses' },
       { label: 'Rebates', page: 'rebates' },
     ]
@@ -7201,7 +6895,7 @@ let currentPage = 'dashboard';
 
 const PAGE_PERMISSIONS = {
   'invoices':'inv_view','packingslips':'ps_view','buyers':'buy_view','products':'prod_view',
-  'sales':'sales_view','expenses':'exp_view','rebates':'sales_view','statements':'stmt_view',
+  'sales':'sales_view','expenses':'exp_view','money':'inv_pay','rebates':'sales_view','statements':'stmt_view',
   'aging':'aging_view','comms':'comms_view','documents':'docs_view',
   'germination':'ops_view','transplant':'ops_view','spraylog':'ops_spray',
   'nutrientlog':'ops_nutrient','ipmlog':'ops_ipm','sprayregister':'ops_spray','spray':'ops_spray',
@@ -7215,6 +6909,8 @@ function canSeePage(page) {
   if (page==='trace') return currentUserRole==='admin' || trSees();
   if (page==='water') return currentUserRole==='admin' || waSees();
   if (page==='timesheets') return currentUserRole==='admin' || tsSees() || !!tsMe();
+  if (page==='money') return currentUserRole==='admin' || moSees();
+  if (page==='expenses') return currentUserRole==='admin' || moSeesExp();
   if (page==='audit') return currentUserRole==='admin' || auSees() || hasPermission('ops_sops');
   if (currentUserRole==='admin') return true;
   const perm = PAGE_PERMISSIONS[page];
@@ -7319,8 +7015,10 @@ async function loadOpsData() {
 
 async function loadRebatesList() {
   try {
-    const snap = await db.collection('rebates').orderBy('date', 'desc').get();
-    rebatesList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    // Old rebates have their own record; since payments are kept one by one, a rebate is part of the payment.
+    const snap = await db.collection('rebates').get();
+    if (!payments.length) await moLoad();
+    rebatesList = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => !r.voided).concat(moRebates()).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   } catch(e) { rebatesList = []; }
 }
 
@@ -7999,7 +7697,7 @@ async function renderRebates() {
     + '<td><strong style="color:var(--red);">' + fwMoney2((r.rebateAmount || 0)) + '</strong></td>'
     + '<td><strong>' + (r.rebatePct || 0).toFixed(2) + '%</strong></td>'
     + '<td style="font-size:var(--fs-sm);color:var(--text-light);">' + (fwEsc(r.notes || '–')) + '</td>'
-    + '<td><button class="btn btn-danger btn-sm" onclick="deleteRebate(\'' + fwJs(r.id) + '\')">Delete</button></td>'
+    + '<td>' + (r.payId ? '<button class="btn btn-ghost btn-sm" onclick="moPayView(\'' + fwJs(r.invoiceId) + '\')">Payment</button>' : '<button class="btn btn-ghost btn-sm" onclick="moRebateForm(\'' + fwJs(r.id) + '\')">Take off</button>') + '</td>'
     + '</tr>').join('');
 }
 
@@ -8941,13 +8639,6 @@ async function bulkDeleteTasks() {
   toast(ids.length + ' tasks deleted.');
 }
 
-async function deleteRebate(id) {
-  if (!confirm('Delete this rebate record?')) return;
-  await db.collection('rebates').doc(id).delete();
-  await loadRebatesList();
-  renderRebates();
-  toast('Rebate record deleted.');
-}
 
 
 // ===== SOP VIEW MODAL =====
@@ -10199,80 +9890,6 @@ async function gmailSendWithSignature(to, subject, body) {
 }
 
 
-// ===== PARTIAL PAYMENT =====
-function openPartialPaymentModal(invoiceId) {
-  const inv = invoices.find(function(i) { return i.id === invoiceId; });
-  if (!inv) return;
-  document.getElementById('partial-inv-id').value = invoiceId;
-  const summary = document.getElementById('partial-inv-summary');
-  if (summary) {
-    const paid = inv.amountPaid || 0;
-    const remaining = (inv.total || 0) - paid;
-    summary.innerHTML = '<strong>' + fwEsc(inv.number) + '</strong><br>'
-      + 'Total: <strong>' + fwMoney2((inv.total||0)) + '</strong>'
-      + (paid > 0 ? '<br>Previously paid: ' + fwMoney2(paid) + '<br>Remaining: <strong style=color:var(--red)>' + fwMoney2(remaining) + '</strong>' : '');
-  }
-  const amtEl = document.getElementById('partial-amount');
-  if (amtEl) amtEl.value = '';
-  const refEl = document.getElementById('partial-reference');
-  if (refEl) refEl.value = '';
-  document.getElementById('partial-remaining-display').style.display = 'none';
-  openModal('partial-payment-modal');
-}
-
-function calcPartialRemaining() {
-  const invId = document.getElementById('partial-inv-id').value;
-  const inv = invoices.find(function(i) { return i.id === invId; });
-  if (!inv) return;
-  const amount = parseFloat(document.getElementById('partial-amount').value) || 0;
-  const total = inv.total || 0;
-  const prevPaid = inv.amountPaid || 0;
-  const totalPaid = prevPaid + amount;
-  const remaining = total - totalPaid;
-  const dispEl = document.getElementById('partial-remaining-display');
-  const recEl = document.getElementById('partial-received-show');
-  const remEl = document.getElementById('partial-remaining-show');
-  if (dispEl) dispEl.style.display = amount > 0 ? 'block' : 'none';
-  if (recEl) recEl.textContent = '' + fwMoney2(totalPaid);
-  if (remEl) {
-    remEl.textContent = '' + fwMoney2(Math.max(0, remaining));
-    remEl.style.color = remaining <= 0 ? 'var(--green-pay)' : 'var(--red)';
-  }
-}
-
-async function confirmPartialPayment() {
-  const invId = document.getElementById('partial-inv-id').value;
-  const amount = parseFloat(document.getElementById('partial-amount').value) || 0;
-  const reference = document.getElementById('partial-reference').value.trim();
-  if (!amount || amount <= 0) { toast('Please enter an amount received', true); return; }
-  const inv = invoices.find(function(i) { return i.id === invId; });
-  if (!inv) return;
-  const totalPaid = (inv.amountPaid || 0) + amount;
-  const remaining = (inv.total || 0) - totalPaid;
-  const newStatus = remaining <= 0.01 ? 'paid' : 'partial';
-  const paymentRecord = {
-    amount, reference,
-    paidAt: new Date().toISOString(),
-    paidBy: getCurrentUserName(),
-    totalPaid, remaining: Math.max(0, remaining)
-  };
-  try {
-    await db.collection('invoices').doc(invId).update({
-      status: newStatus,
-      amountPaid: totalPaid,
-      remainingBalance: Math.max(0, remaining),
-      lastPaymentRef: reference,
-      lastPaymentAt: firebase.firestore.FieldValue.serverTimestamp(),
-      paymentHistory: firebase.firestore.FieldValue.arrayUnion(paymentRecord)
-    });
-    closeModal('partial-payment-modal');
-    await loadInvoices();
-    renderInvoices();
-    toast(newStatus === 'paid' ? 'Invoice marked as fully paid!' : 'Partial payment recorded. Remaining: ' + fwMoney2(Math.max(0,remaining)));
-  } catch(e) { toast('Error: ' + e.message, true); }
-}
-
-
 // ===== STANDALONE PACKING SLIP / DRAFT INVOICE =====
 let psLineItems = [];
 
@@ -10574,19 +10191,14 @@ async function confirmAddRates() {
     subtotal: subtotal,
     gstAmt: gstAmt,
     total: total,
-    status: status,
+    status: 'unpaid',
     isDraftPS: false,
     ratesAddedAt: firebase.firestore.FieldValue.serverTimestamp(),
     ratesAddedBy: getCurrentUserName(),
     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
   };
 
-  if (status === 'paid') {
-    updateData.paidAt = paymentDate || todayStr();
-    updateData.amountPaid = total;
-    updateData.remainingBalance = 0;
-    if (reference) updateData.lastPaymentRef = reference;
-  }
+  if (status === 'paid' && !moPays()) { toast('You may not record payments. Save it as unpaid.', true); return; }
 
   var btn = document.querySelector('#add-rates-modal .btn-primary');
   if (btn) { btn.textContent = 'Saving...'; btn.disabled = true; }
@@ -10594,6 +10206,7 @@ async function confirmAddRates() {
   try {
     await db.collection('invoices').doc(invId).update(updateData);
     closeModal('add-rates-modal');
+    if (status === 'paid') { try { await moSavePayment(invId, { amount: total, rest: 'open', date: paymentDate || fwLocalToday(), method: '', reference: reference, notes: '', file: null }); await moLoad(); } catch (e) { toast('The prices are saved, but not the payment: ' + e.message, true); } }
     await loadInvoices();
     renderInvoices();
     renderPackingSlips();
@@ -10981,7 +10594,7 @@ async function confirmInvoiceImport() {
         console.log('Skipped duplicate:', invoiceData.number);
         continue;
       }
-      await db.collection('invoices').add(invoiceData);
+      await moImportBatch(db.collection('invoices').doc(), invoiceData).commit();
       count++;
     } catch(e) {
       errors++;
@@ -11040,53 +10653,6 @@ function scrollToAddUser() {
   var el = document.getElementById('add-user-form-card');
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-
-// ===== RECEIPT UPLOAD FOR EXPENSES =====
-function handleReceiptDrop(event) {
-  var file = event.dataTransfer && event.dataTransfer.files[0];
-  if (file) handleReceiptFile(file);
-}
-
-async function handleReceiptFile(file) {
-  if (!file) return;
-  let read;
-  try { read = await fwReadFile(file); } catch(e) { toast(e.message, true); return; }
-  {
-    const data = read.data, isImage = read.kind !== 'application/pdf';
-    document.getElementById('receipt-data').value = data;
-    var preview = document.getElementById('receipt-preview');
-    var uploadArea = document.getElementById('receipt-upload-area');
-    if (preview) {
-      preview.style.display = 'block';
-      if (isImage) {
-        preview.innerHTML = '<div style="position:relative;display:inline-block;">'
-          + '<img src="' + fwUrl(data) + '" style="max-width:100%;max-height:150px;border-radius:8px;border:1px solid var(--cream-dark);">'
-          + '<button onclick="clearReceiptUpload()" style="position:absolute;top:4px;right:4px;background:rgba(0,0,0,0.6);color:white;border:none;border-radius:50%;width:22px;height:22px;cursor:pointer;font-size:var(--fs-xs);line-height:1;">&#10005;</button>'
-          + '</div><div style="font-size:var(--fs-xs);color:var(--green-pay);margin-top:4px;">&#10003; ' + fwEsc(file.name) + '</div>';
-      } else {
-        preview.innerHTML = '<div style="background:var(--cream);border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:10px;">'
-          + '<span style="font-size:var(--fs-xl);">&#128196;</span>'
-          + '<div><div style="font-size:var(--fs-sm);font-weight:600;">' + fwEsc(file.name) + '</div>'
-          + '<div style="font-size:var(--fs-xs);color:var(--text-light);">PDF receipt attached</div></div>'
-          + '<button onclick="clearReceiptUpload()" style="margin-left:auto;background:none;border:none;color:var(--red);cursor:pointer;font-size:var(--fs-md);">&#10005;</button>'
-          + '</div>';
-      }
-    }
-    if (uploadArea) uploadArea.style.display = 'none';
-    toast('Receipt added. Please fill in the details.');
-  }
-}
-
-function clearReceiptUpload() {
-  document.getElementById('receipt-data').value = '';
-  var preview = document.getElementById('receipt-preview');
-  var uploadArea = document.getElementById('receipt-upload-area');
-  if (preview) { preview.style.display = 'none'; preview.innerHTML = ''; }
-  if (uploadArea) uploadArea.style.display = 'block';
-  var inp = document.getElementById('receipt-file-input');
-  if (inp) inp.value = '';
-}
-
 
 // ===== VISITOR REGISTER =====
 var visitorSigCanvas = null;
@@ -12615,6 +12181,7 @@ function getStatementRows() {
     'Date': formatDate(i.date),
     'Due Date': i.dueDate ? formatDate(i.dueDate) : '',
     'Amount (NZD incl GST)': (i.total || 0).toFixed(2),
+    'Still to pay': fwOwing(i).toFixed(2),
     'Status': i.status || 'unpaid'
   }));
 }
@@ -12633,7 +12200,7 @@ function getAgingRows() {
       'Buyer': getBuyerName(i.buyerId),
       'Invoice Date': formatDate(i.date),
       'Due Date': i.dueDate ? formatDate(i.dueDate) : '–',
-      'Amount (NZD)': (i.total || 0).toFixed(2),
+      'Amount (NZD)': fwOwing(i).toFixed(2),
       'Days Overdue': daysOverdue > 0 ? daysOverdue : 0,
       'Aging Band': band,
       'Status': i.status || 'unpaid'
@@ -12669,109 +12236,7 @@ function clearSelection(){
   document.getElementById('bulk-action-bar').style.display='none';
 }
 
-async function bulkUpdateStatus(){
-  const ids=getSelectedIds();
-  const status=document.getElementById('bulk-status').value;
-  if(!ids.length){toast('No invoices selected',true);return;}
-  if(!status){toast('Please choose a status to apply',true);return;}
-  // For 'paid', open bulk payment modal for rebate entry
-  if(status==='paid'){
-    openBulkPaymentModal(ids);
-    return;
-  }
-  if(!confirm('Update '+ids.length+' invoice(s) to "'+status+'"?'))return;
-  const batch=db.batch();
-  ids.forEach(id=>{
-    batch.update(db.collection('invoices').doc(id),{status});
-  });
-  await batch.commit();
-  await loadInvoices();renderInvoices();renderDashboard();
-  clearSelection();
-  toast(ids.length+' invoices updated to '+status+'!');
-}
-
-function openBulkPaymentModal(ids) {
-  const selectedInvoices=ids.map(id=>invoices.find(x=>x.id===id)).filter(Boolean);
-  const tableEl=document.getElementById('bulk-payment-table');
-  tableEl.innerHTML='<div class="table-wrap"><table>'
-    +'<thead><tr><th>Invoice no.</th><th>Buyer</th><th>Invoice total</th><th>Amount received</th><th>Rebate</th><th>Rebate %</th><th>Notes</th></tr></thead>'
-    +'<tbody>'
-    +selectedInvoices.map((inv,i)=>{
-      const buyer=buyers.find(b=>b.id===inv.buyerId)||{};
-      const rebatePct=buyer.rebatePct||0;
-      const expected=((inv.total||0)*(1-rebatePct/100)).toFixed(2);
-      const rebateAmt=(rebatePct>0?((inv.total||0)*rebatePct/100):0).toFixed(2);
-      return '<tr>'
-        +'<td><strong>'+fwEsc(inv.number)+'</strong><input type="hidden" class="bp-inv-id" value="'+fwEsc(inv.id)+'"><input type="hidden" class="bp-inv-total" value="'+(fwEsc(inv.total||0))+'"></td>'
-        +'<td>'+fwEsc(buyer.name)+'</td>'
-        +'<td>'+fwMoney2((inv.total||0))+'</td>'
-        +'<td><input type="number" class="bp-received" step="0.01" value="'+expected+'" oninput="updateBulkRebate('+i+',this.value,'+( fwJs(inv.total||0))+')" style="width:110px;padding:5px 8px;"></td>'
-        +'<td><input type="text" class="bp-rebate-display" readonly value="$'+rebateAmt+'" style="width:90px;padding:5px 8px;background:var(--cream);"></td>'
-        +'<td><input type="text" class="bp-rebate-pct" readonly value="'+rebatePct.toFixed(2)+'%" style="width:70px;padding:5px 8px;background:var(--cream);color:var(--red);font-weight:600;"></td>'
-        +'<td><input type="text" class="bp-notes" placeholder="optional" style="width:120px;padding:5px 8px;"></td>'
-        +'</tr>';
-    }).join('')
-    +'</tbody></table></div>';
-  openModal('bulk-payment-modal');
-}
-
-function updateBulkRebate(rowIdx, received, total) {
-  const rows=document.querySelectorAll('#bulk-payment-table tbody tr');
-  if(!rows[rowIdx])return;
-  const rec=parseFloat(received)||0;
-  const rebate=total-rec;
-  const pct=total>0?(rebate/total*100):0;
-  rows[rowIdx].querySelector('.bp-rebate-display').value=fwMoney2(rebate);
-  rows[rowIdx].querySelector('.bp-rebate-pct').value=pct.toFixed(2)+'%';
-}
-
-async function saveBulkPayments() {
-  const rows=document.querySelectorAll('#bulk-payment-table tbody tr');
-  if([].some.call(rows,r=>parseFloat(r.querySelector('.bp-received').value)<0)){toast('An amount received cannot be below zero.',true);return;}
-  const batch=db.batch();
-  const rebatePromises=[];
-  let count=0;
-  rows.forEach(row=>{
-    const id=row.querySelector('.bp-inv-id').value;
-    const total=parseFloat(row.querySelector('.bp-inv-total').value)||0;
-    const received=parseFloat(row.querySelector('.bp-received').value)||0;
-    const rebateAmt=Math.max(0,Math.round((total-received)*100)/100);
-    const rebatePct=total>0?Math.round((rebateAmt/total*100)*100)/100:0;
-    const notes=row.querySelector('.bp-notes').value.trim();
-    batch.update(db.collection('invoices').doc(id),{
-      status:'paid', amountReceived:received,
-      rebateAmount:rebateAmt, rebatePct, rebateNotes:notes,
-      paidAt:todayStr(), updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-    });
-    if(rebateAmt>0){
-      const inv=invoices.find(x=>x.id===id)||{};
-      rebatePromises.push(db.collection('rebates').add({
-        invoiceId:id, invoiceNumber:inv.number||'', buyerId:inv.buyerId||'',
-        invoiceTotal:total, amountReceived:received,
-        rebateAmount:rebateAmt, rebatePct, notes, date:todayStr(),
-        createdAt:firebase.firestore.FieldValue.serverTimestamp()
-      }));
-    }
-    count++;
-  });
-  await batch.commit();
-  await Promise.all(rebatePromises);
-  await loadInvoices();renderInvoices();renderDashboard();
-  closeModal('bulk-payment-modal');clearSelection();
-  toast(count+' payments recorded!');
-}
-
-async function bulkDelete(){
-  const ids=getSelectedIds();
-  if(!ids.length){toast('No invoices selected',true);return;}
-  if(!confirm('Permanently delete '+ids.length+' invoice(s)? This cannot be undone.'))return;
-  const batch=db.batch();
-  ids.forEach(id=>batch.delete(db.collection('invoices').doc(id)));
-  await batch.commit();
-  await loadInvoices();renderInvoices();renderDashboard();
-  clearSelection();
-  toast(ids.length+' invoices deleted.');
-}
+function bulkDelete(){ const ids=getSelectedIds(); if(!ids.length){toast('No invoices selected',true);return;} moDeleteForm(ids); }
 
 
 // ===== BROADCAST / BCC =====
@@ -12974,7 +12439,7 @@ function getBuyerRows(){
     'Invoice Start #': b.invStart||1,
     'Total Invoices': invoices.filter(i=>i.buyerId===b.id).length,
     'Total Revenue (NZD)': invoices.filter(i=>i.buyerId===b.id).reduce((s,i)=>s+(i.total||0),0).toFixed(2),
-    'Outstanding (NZD)': invoices.filter(i=>i.buyerId===b.id&&i.status!=='paid').reduce((s,i)=>s+(i.total||0),0).toFixed(2)
+    'Outstanding (NZD)': invoices.filter(i=>i.buyerId===b.id&&i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0).toFixed(2)
   }));
 }
 
@@ -13045,7 +12510,7 @@ function exportExcel(){
   }
 
   // Sheet 4: Summary
-  const totalOut=invoices.filter(i=>i.status!=='paid').reduce((s,i)=>s+(i.total||0),0);
+  const totalOut=invoices.filter(i=>i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0);
   const totalRev=invoices.reduce((s,i)=>s+(i.total||0),0);
   const summaryRows=[
     {'Metric':'Export Date','Value':formatDate(todayStr())},
@@ -13071,14 +12536,14 @@ function exportExcel(){
 // PDF export -- full business report
 function exportPDF(){
   const today=todayStr();
-  const totalOut=invoices.filter(i=>i.status!=='paid').reduce((s,i)=>s+(i.total||0),0);
+  const totalOut=invoices.filter(i=>i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0);
   const totalRev=invoices.reduce((s,i)=>s+(i.total||0),0);
   const paid=invoices.filter(i=>i.status==='paid').length;
   const unpaid=invoices.filter(i=>i.status==='unpaid').length;
   const partial=invoices.filter(i=>i.status==='partial').length;
   const buyerSummary=buyers.map(b=>{
     const bInvs=invoices.filter(i=>i.buyerId===b.id);
-    const out=bInvs.filter(i=>i.status!=='paid').reduce((s,i)=>s+(i.total||0),0);
+    const out=bInvs.filter(i=>i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0);
     const rev=bInvs.reduce((s,i)=>s+(i.total||0),0);
     return{...b,invoiceCount:bInvs.length,outstanding:out,revenue:rev};
   }).sort((a,b)=>b.outstanding-a.outstanding);
@@ -13878,15 +13343,16 @@ var IMP_TYPES={
   invoices:{ title:'Invoices (history)', help:'Bring in old invoices so balances and statements are right. One row per invoice line; repeat the invoice number for extra lines. Or give a single row with a total only.',
     cols:[['invoice_number','Invoice number',1,'EXAMPLE-INV-FPC2026-001'],['buyer_code','Buyer code',1,'FPC'],['date','Invoice date',1,'2026-01-31'],['due_date','Due date',0,''],['description','Line description',0,'Sample Lettuce'],['qty','Quantity',0,'120'],['unit_price','Unit price (excl. tax)',0,'1.50'],['total','Total incl. tax (only if no lines)',0,''],['status','Status (paid / unpaid / partial)',0,'paid'],['amount_paid','Amount paid',0,''],['paid_date','Paid date',0,''],['notes','Notes',0,'']],
     group:function(rows,ctx){ return impGroupInvoices(rows,ctx); } },
-  expenses:{ title:'Expenses', help:'One row per expense. Category: fuel, packaging, seeds, labour, equipment or other.',
+  expenses:{ title:'Expenses', help:'One row per expense. Category: fuel, packaging, seeds, fertiliser, chemicals, labour, contractors, freight, power, repairs, equipment, insurance, rent, testing or other.',
     cols:[['date','Date',1,'EXAMPLE 2026-01-31'],['supplier','Supplier',1,'Sample Supplier'],['category','Category',0,'other'],['amount','Amount (excl. tax)',0,'100.00'],['gst_claimable','Tax claimable (yes/no)',0,'yes'],['gst_amount','Tax amount',0,'15.00'],['total','Total',0,'115.00'],['notes','Notes',0,'']],
     build:function(r){
       var d=fwParseDate(r.date); if(!d) throw new Error('Date not understood ("'+(r.date||'')+'")');
       if(!r.supplier) throw new Error('Supplier is missing');
-      var cats=['fuel','packaging','seeds','labour','equipment','other'], cat=String(r.category||'other').toLowerCase().trim(); if(cats.indexOf(cat)<0) cat='other';
+      var cats=Object.keys(MO_CATS), cat=String(r.category||'other').toLowerCase().trim(); if(cats.indexOf(cat)<0) cat='other';
       var amount=fwNum(r.amount); if(!(amount>=0)) amount=0; var claim=/^(y|yes|true|1)$/i.test(String(r.gst_claimable||'').trim());
-      var gst=fwNum(r.gst_amount); if(!(gst>=0)) gst=0; var total=fwNum(r.total); if(!(total>=0)) total=impRound2(amount+gst);
-      return {collection:'expenses',summary:d+' '+r.supplier+' '+total.toFixed(2),doc:{date:d,category:cat,supplier:r.supplier,amount:amount,gstClaimable:claim,gstAmt:gst,total:total,notes:r.notes||'',receipt:''}};
+      var gst=fwNum(r.gst_amount); if(!(gst>=0)) gst=0; var total=fwNum(r.total); if(!(total>=0)) total=impRound2(amount+gst); else if(!(fwNum(r.amount)>=0)) amount=impRound2(total-gst);
+      if(Math.abs(total-amount-gst)>0.011) throw new Error('Amount and tax together are '+impRound2(amount+gst).toFixed(2)+', but the total says '+total.toFixed(2)); if(amount<0) throw new Error('The tax is more than the total');
+      return {collection:'expenses',summary:d+' '+r.supplier+' '+total.toFixed(2),doc:{date:d,category:cat,supplier:r.supplier,amount:amount,gstClaimable:claim,gstAmt:gst,total:impRound2(amount+gst),notes:r.notes||''}};
     }},
   spraylog:{ title:'Spray log', help:'One row per spray. Separate several bays with a semicolon (1;2;3) or write all.',
     cols:[['date','Date',1,'EXAMPLE 2026-01-31'],['time','Time',0,'08:30'],['product','Product / mix',1,'Sample Mix'],['rate','Rate / dilution',0,'5 mL per litre'],['volume','Volume applied (L)',0,'100'],['bays','Bays treated',0,'1;2'],['target','Target',0,''],['phi','PHI (days)',0,'3'],['weather','Weather',0,''],['operator','Operator',0,''],['notes','Notes',0,'']],
@@ -14027,9 +13493,10 @@ async function impConfirm(){
   var ok=IMP_STATE.items.filter(function(i){return !i.error;}); if(!ok.length) return;
   var b=document.getElementById('imp-confirm'); b.disabled=true; b.textContent='Importing...';
   try{
-    var ops=[]; var invIds={};
-    ok.forEach(function(i){ var ref=db.collection(i.collection).doc(); ops.push({ref:ref,data:i.doc}); if(i.extra){ var ref2=db.collection(i.extra.collection).doc(); var d2=Object.assign({},i.extra.doc); if(i.extra.linkInvoice) d2.invoiceId=ref.id; ops.push({ref:ref2,data:d2}); } });
+    var ops=[], invs=[];
+    ok.forEach(function(i){ var ref=db.collection(i.collection).doc(); if(i.collection==='invoices'){ invs.push([ref,i.doc]); return; } ops.push({ref:ref,data:i.collection==='expenses'?moExpImport(i.doc):i.doc}); if(i.extra){ var ref2=db.collection(i.extra.collection).doc(); var d2=Object.assign({},i.extra.doc); if(i.extra.linkInvoice) d2.invoiceId=ref.id; ops.push({ref:ref2,data:d2}); } });
     for(var s=0;s<ops.length;s+=400){ var batch=db.batch(); ops.slice(s,s+400).forEach(function(o){ batch.set(o.ref,o.data); }); await batch.commit(); }
+    if(invs.length) await moImport(invs);
     if(IMP_STATE.type==='invoices'){ // keep each buyer's next invoice number ahead of anything imported this year
       var year=new Date().getFullYear(), max={};
       ok.forEach(function(i){ var m=String(i.doc.number).match(new RegExp(String(i.buyerCode).replace(/[^A-Za-z0-9]/g,'\\$&')+year+'-(\\d+)$','i')); if(m){ var n=parseInt(m[1],10); if(!max[i.doc.buyerId]||n>max[i.doc.buyerId]) max[i.doc.buyerId]=n; } });
@@ -14042,7 +13509,7 @@ async function impReload(type){
   try{
     if(type==='buyers'){ await loadBuyers(); renderBuyers(); populateSelects(); }
     else if(type==='products'){ await loadProducts(); renderProducts(); }
-    else if(type==='invoices'){ await loadBuyers(); await loadInvoices(); renderInvoices(); renderDashboard(); if(typeof loadRebatesList==='function'){ await loadRebatesList(); } }
+    else if(type==='invoices'){ await loadBuyers(); await loadInvoices(); await moLoad(); renderInvoices(); renderDashboard(); if(typeof loadRebatesList==='function'){ await loadRebatesList(); } }
     else if(type==='expenses'){ await loadExpenses(); renderExpenses(); }
     else { await loadOpsData(); if(type==='spraylog') renderSprayLog(); else if(type==='nutrientlog') renderNutrientLog(); else if(type==='ipmlog') renderIPMLog(); }
   }catch(e){ console.error('impReload',e); }
@@ -14204,7 +13671,7 @@ async function confirmInvoiceImport(){
       ops.push({ref:db.collection('invoices').doc(),data:doc}); count++;
       var mm=code&&new RegExp(String(code).replace(/[^A-Za-z0-9]/g,'\\$&')+year+'-(\\d+)$','i').exec(doc.number); if(mm){ var s=parseInt(mm[1],10); if(!seqMax[bid]||s>seqMax[bid]) seqMax[bid]=s; }
     });
-    for(var s0=0;s0<ops.length;s0+=400){ var batch=db.batch(); ops.slice(s0,s0+400).forEach(function(o){batch.set(o.ref,o.data);}); await batch.commit(); }
+    await moImport(ops.map(function(o){ return [o.ref,o.data]; }));
     for(var bid2 in seqMax){ var nb2=buyers.find(function(x){return x.id===bid2;});
       if(nb2){ if((nb2.invStart||1)<=seqMax[bid2]) await db.collection('buyers').doc(bid2).update({invStart:seqMax[bid2]+1}); }
       else { await db.collection('buyers').doc(bid2).update({invStart:seqMax[bid2]+1}); } }
@@ -14421,6 +13888,7 @@ var FW_ICONS = {
   users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   box:'M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8', list:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   clock:'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M12 7v5l3 2', chart:'M3 3v18h18M7 15l4-4 3 3 5-6',
+  card:'M3 6h18v12H3zM3 10h18M7 15h4',
   wallet:'M3 7h18v12H3zM3 7l2-3h12l2 3M16 13h2', pct:'M19 5 5 19M7 9a2 2 0 1 0 0-4a2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4a2 2 0 0 0 0 4',
   sprout:'M12 21v-8M12 13c0-4-3-6-7-6 0 4 3 6 7 6M12 11c0-4 3-6 7-6 0 4-3 6-7 6', move:'M12 3v12M8 11l4 4 4-4M5 21h14',
   drop:'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11', flask:'M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2L14 9V3',
@@ -14441,7 +13909,7 @@ function fwShortDate(s) { if (!s) return ''; var d = new Date(String(s).slice(0,
 var FW_NAV = [
   { title:'', items:[ ['dashboard','Home','home'], ['tasks','Tasks','task'] ] },
   { title:'Sales', items:[ ['invoices','Invoices','inv'], ['packingslips','Packing slips','truck'], ['buyers','Buyers','users'], ['products','Products','box'], ['statements','Statements','list'], ['aging','Aging report','clock'] ] },
-  { title:'Money', items:[ ['sales','Sales report','chart'], ['expenses','Expenses','wallet'], ['rebates','Rebates','pct'] ] },
+  { title:'Money', items:[ ['sales','Sales report','chart'], ['money','Payments','card'], ['expenses','Expenses','wallet'], ['rebates','Rebates','pct'] ] },
   { title:'Growing', items:[ ['cropregister','Crop list','list'], ['germination','Germination','sprout'], ['transplant','Transplant','move'], ['spray','Spray','drop'], ['chemicals','Chemicals','lock'], ['equipment','Equipment','wrench'], ['nutrientlog','Nutrients','flask'], ['ipmlog','Pest control (IPM)','bug'], ['harvestlog','Harvest','basket'] ] },
   { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['people','People and safety','badge'], ['timesheets','Timesheets','clock'], ['water','Water, soil, tests','tube'], ['trace','Trace and recall','link'], ['audit','Audit centre','book'] ] },
   { title:'Admin', items:[ ['users-manage','Users','users'], ['settings','Settings','gear'], ['my-profile','My profile','person'] ] }
@@ -14577,8 +14045,8 @@ function renderDashboard() {
   k.push({ label:'Due today', value:String(dueN), sub: dueParts.length ? dueParts.slice(0, 2).join(', ') : 'Nothing due', color: dueN ? 'var(--fw-text)' : 'var(--fw-ok-strong)', go:"document.getElementById('dash-attention').scrollIntoView({behavior:'smooth',block:'start'})" });
   if (fin) {
     var open = invoices.filter(function(i){ return i.status !== 'paid' && i.status !== 'draft'; });
-    var owed = open.reduce(function(s,i){ return s + (i.total || 0) - (i.status === 'partial' ? (i.amountPaid || 0) : 0); }, 0);
-    var od = c.overdue.reduce(function(s,i){ return s + (i.total || 0) - (i.status === 'partial' ? (i.amountPaid || 0) : 0); }, 0);
+    var owed = open.reduce(function(s,i){ return s + fwOwing(i); }, 0);
+    var od = c.overdue.reduce(function(s,i){ return s + fwOwing(i); }, 0);
     var month = today.slice(0,7);
     var mSales = invoices.filter(function(i){ return i.status !== 'draft' && (i.date || '').slice(0,7) === month; }).reduce(function(s,i){ return s + (i.total || 0); }, 0);
     k.push({ label:'Owed to you', value:fwMoney(owed), sub:open.length + ' open invoice' + (open.length === 1 ? '' : 's'), go:"showPage('invoices')" });
@@ -14599,7 +14067,7 @@ function renderDashboard() {
   var att = [];
   if (fin && c.overdue.length) {
     var names = []; c.overdue.forEach(function(i){ var n = getBuyerName(i.buyerId); if (n && names.indexOf(n) < 0) names.push(n); });
-    att.push({ ic:'inv', cls:'fw-bad', t:c.overdue.length + ' invoice' + (c.overdue.length === 1 ? ' is' : 's are') + ' overdue', s:fwMoney(c.overdue.reduce(function(s,i){ return s + (i.total||0) - (i.status==='partial' ? (i.amountPaid||0) : 0); },0)) + ' from ' + names.slice(0,2).join(' and ') + (names.length > 2 ? ' and others' : ''), a:'View', go:"showPage('aging')" });
+    att.push({ ic:'inv', cls:'fw-bad', t:c.overdue.length + ' invoice' + (c.overdue.length === 1 ? ' is' : 's are') + ' overdue', s:fwMoney(c.overdue.reduce(function(s,i){ return s + fwOwing(i); },0)) + ' from ' + names.slice(0,2).join(' and ') + (names.length > 2 ? ' and others' : ''), a:'View', go:"showPage('aging')" });
   }
   if (ops && c.ready.length) {
     var r0 = c.ready[0], crop0 = fwCropName(r0.line.cropId);
@@ -14610,7 +14078,7 @@ function renderDashboard() {
     att.push({ ic:'truck', cls:'fw-info', t:c.slips.length + ' packing slip' + (c.slips.length === 1 ? '' : 's') + ' waiting for a signature', s:getBuyerName(s0.buyerId) + (s0.number ? ', ' + s0.number : '') + (c.slips.length > 1 ? ' and ' + (c.slips.length - 1) + ' more' : ''), a:'Open slips', go:"showPage('packingslips')" });
   }
   if (ops) fwHarvestHolds(today).forEach(function(hh){ att.push(hh); });
-  ceAttention(today).concat(ppAttention(today), trAttention(today), waAttention(today), auAttention(today), tsAttention(today)).forEach(function(x){ att.push(x); });
+  ceAttention(today).concat(ppAttention(today), trAttention(today), waAttention(today), auAttention(today), tsAttention(today), moAttention(today)).forEach(function(x){ att.push(x); });
   if (canSeePage('sops') && c.sops.length) {
     att.push({ ic:'book', cls:'fw-none', t:c.sops.length + ' SOP review' + (c.sops.length === 1 ? ' is' : 's are') + ' overdue', s:(c.sops[0].title || c.sops[0].name || 'SOP') + (c.sops.length > 1 ? ' and ' + (c.sops.length - 1) + ' more' : ''), a:'Review', go:"showPage('sops')" });
   }
@@ -14830,7 +14298,7 @@ function fwRenderActivity(fin, ops) {
 // ===== DEMO DATA =====
 // Loads a made-up farm (buyers, crops, invoices, growing records, sprays, SOPs and more) so every page has something to show.
 // Every record is tagged demo:true, and "Remove demo data" deletes only records with that tag. Admins only.
-var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','lotMoves','boughtIn','holds','recalls','complaints','concerns','waterSources','waterUse','testLimits','labTests','soilRecords','washRecords','audits','auditAnswers','auditActions','farmPlans','monthFigures','timeSheets','payRates','history'];
+var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','payments','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','lotMoves','boughtIn','holds','recalls','complaints','concerns','waterSources','waterUse','testLimits','labTests','soilRecords','washRecords','audits','auditAnswers','auditActions','farmPlans','monthFigures','timeSheets','payRates','history'];
 
 function fwDemoDay(offset) { var d = new Date(); d.setDate(d.getDate() + offset); return fwLocalDate(d); }
 // A simple drawn line used as the demo signature (an SVG picture, no real person's signature).
@@ -14887,23 +14355,24 @@ function fwDemoBuild() {
     return { deliveryStatus:'delivered', deliveredAt:fmtInTz(d, farmTz()), deliveredAtServer:ts, deliveryTz:farmTz(), receiverName:who, receiverRole:role, signatureData:fwDemoSignature(who), deliveryNotes:'Left in the chiller as asked.', packingSlipCreated:true };
   }
   var i1 = invoice('a', 'glg', 1, -52, [['butter', 10, 1.80], ['spinach', 6, 3.20]], delivered(-52, 'Jane Smith', 'Produce buyer'));
-  Object.assign(i1.data, { status:'paid', amountPaid:i1.data.total, amountReceived:i1.data.total, paidAt:D(-25) });
   var i2 = invoice('b', 'vfw', 1, -40, [['butter', 20, 1.70], ['cos', 12, 1.95], ['coriander', 8, 1.25]], delivered(-40, 'Chris Patel', 'Receiving'));
   var rebateAmt = Math.round(i2.data.total * 0.025 * 100) / 100;
-  Object.assign(i2.data, { status:'paid', amountPaid:i2.data.total, amountReceived:Math.round((i2.data.total - rebateAmt) * 100) / 100, rebateAmount:rebateAmt, rebatePct:2.5, rebateNotes:'Promotional rebate (demo).', paidAt:D(-12) });
   var i3 = invoice('c', 'hsm', 1, -33, [['spinach', 5, 3.40], ['coriander', 6, 1.40]], Object.assign(delivered(-33, 'Sam Lee', 'Owner'), { dueDate:D(-13), notes:'Overdue example.' }));
   var i4 = invoice('d', 'glg', 2, -9, [['butter', 12, 1.80], ['cos', 8, 2.10]], delivered(-9, 'Jane Smith', 'Produce buyer'));
   var i5 = invoice('e', 'hsm', 2, -2, [['butter', 6, 1.95], ['spinach', 4, 3.40]], delivered(-2, 'Sam Lee', 'Owner'));
   var i6 = invoice('f', 'vfw', 2, 0, [['butter', 15, 1.70], ['coriander', 10, 1.25]], { notes:'Out for delivery today; packing slip not signed yet.', packingSlipCreated:true });
   var i7 = invoice('g', 'glg', 3, -1, [['spinach', 8, 3.20]], { status:'draft', notes:'Draft, not sent yet.' });
+  [[i1, i1.data.total, 0, -25], [i2, mo2(i2.data.total - rebateAmt), rebateAmt, -12], [i3, 40, 0, -5]].forEach(function (x) { // two invoices paid in full, one in part
+    var id = newId('payments'), rec = ceStamp({ invoiceId:x[0].id, invoiceNumber:x[0].data.number, buyerId:x[0].data.buyerId, invoiceTotal:x[0].data.total, amount:x[1], rebate:x[2], date:D(x[3]), method:'Bank transfer', reference:x[0].data.number, notes:x[2] ? 'Promotional rebate (demo).' : '', receiptNo:x[0].data.number + '-R1', hasFile:false, voided:false });
+    add('payments', rec, id); Object.assign(x[0].data, moAfter(x[0].data, rec, 1, id));
+  });
   [i1, i2, i3, i4, i5, i6, i7].forEach(function (x) { add('invoices', x.data, x.id); });
-  add('rebates', { invoiceId:i2.id, invoiceNumber:i2.data.number, buyerId:B.vfw, invoiceTotal:i2.data.total, amountReceived:i2.data.amountReceived, rebateAmount:rebateAmt, rebatePct:2.5, notes:'Promotional rebate (demo).', date:D(-12) });
   add('commLogs', { buyerId:B.glg, subject:'Invoice ' + i4.data.number, body:'Hi Jane, please find this week\u2019s invoice attached. Thanks!', to:['jane@example.com'], type:'invoice', invoiceNumber:i4.data.number, sentAt:ts, sentBy:'office@example.com' });
 
   // Expenses
-  [[-45, 'seeds', 'Example Seeds Co', 412.00, 'Lettuce and spinach seed, spring order'], [-30, 'packaging', 'Box & Crate Supplies', 236.50, '200 produce crates and liners'],
-   [-21, 'fuel', 'Local fuel station', 98.40, 'Delivery van'], [-14, 'equipment', 'Farm Hardware Ltd', 154.90, 'Replacement spray nozzles and filters'], [-6, 'labour', 'Casual picker (demo)', 480.00, 'Harvest help, 2 days']]
-  .forEach(function (e) { var gst = Math.round(e[3] * gstRate * 100) / 100; add('expenses', { date:D(e[0]), category:e[1], supplier:e[2], amount:e[3], gstClaimable:e[1] !== 'labour', gstAmt:e[1] !== 'labour' ? gst : 0, total:e[1] !== 'labour' ? Math.round((e[3] + gst) * 100) / 100 : e[3], notes:e[4], receipt:'' }); });
+  [[-45, 'seeds', 'Example Seeds Co', 412.00, 'Lettuce seed, spring order', P.butter.name], [-30, 'packaging', 'Box & Crate Supplies', 236.50, '200 produce crates and liners'],
+   [-21, 'fuel', 'Local fuel station', 98.40, 'Delivery van'], [-14, 'equipment', 'Farm Hardware Ltd', 154.90, 'Replacement spray nozzles and filters'], [-6, 'contractors', 'Example Digger Hire', 480.00, 'Drain cleared, half a day'], [-3, 'fertiliser', 'Example Growing Supplies', 268.00, 'Nutrient mix, 25 kg', '', 9], [-20, 'power', 'Example Power Co', 190.00, 'Power for the packhouse', '', -1]]
+  .forEach(function (e) { var gst = Math.round(e[3] * gstRate * 100) / 100; add('expenses', ceStamp({ date:D(e[0]), category:e[1], supplier:e[2], amount:e[3], gstClaimable:e[1] !== 'labour', gstAmt:e[1] !== 'labour' ? gst : 0, total:e[1] !== 'labour' ? Math.round((e[3] + gst) * 100) / 100 : e[3], notes:e[4], crop:e[5] || '', block:'', billNo:'', paid:e[6] == null, dueDate:e[6] == null ? '' : D(e[6]), paidDate:e[6] == null ? D(e[0]) : '', paidMethod:e[6] == null ? 'Card' : '', hasReceipt:false, voided:false })); });
 
   // Germination -> transplant -> harvest (one linked chain), plus a batch due to transplant and one just sown
   var g1 = newId('germBatches'), g2 = newId('germBatches'), g3 = newId('germBatches');
@@ -15336,6 +14805,14 @@ body:not(.fw-has-hydro) .fw-hydro-only{display:none!important}
 .ts-table .ts-in{min-height:40px;}
 .ts-table .ts-in[type=time]{width:140px;}
 }
+.mo-off td{color:var(--fw-text-3);}
+.mo-off td strong{text-decoration:line-through;font-weight:500;}
+.mo-link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--fw-forest);cursor:pointer;text-align:left;}
+.mo-link:hover{text-decoration:underline;}
+.mo-bar{height:6px;border-radius:3px;background:var(--fw-line);margin-top:6px;max-width:180px;}
+.mo-bar i{display:block;height:100%;border-radius:3px;background:var(--fw-forest);}
+.mo-bar.out i{background:#a79c91;}
+.mo-sum td{font-weight:600;border-top:1px solid var(--fw-border-strong);}
 .au-filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
 .au-item{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;background:#fff;border:1px solid var(--fw-line);border-radius:var(--radius);padding:12px 16px;margin-bottom:8px;}
 .au-text{flex:1;min-width:0;overflow-wrap:anywhere;}
@@ -15564,6 +15041,7 @@ function fwOpenRow(kind, id) {
   else if (kind === 'audit') auOpen(id);
   else if (kind === 'plan') auPlanView(id);
   else if (kind === 'timeday') tsGo(id);
+  else if (kind === 'expense') moExpView(id);
   else if (kind === 'timesheet') tsView(id);
 }
 document.addEventListener('click', function(e){
@@ -16368,7 +15846,10 @@ function ceFormValues() {
   });
   return v;
 }
-function ceFormRedraw() { var v = ceFormValues(); _ceForm.fields = _ceForm.build(v); ceFormDraw(); }
+function ceFormRedraw() { // a chosen photo stays chosen
+  var v = ceFormValues(), had = _ceForm.fields.filter(function(x){ return x.type === 'file'; }).map(function(x){ return document.getElementById('cef-' + x.k); }); _ceForm.fields = _ceForm.build(v); ceFormDraw();
+  had.forEach(function(el){ var now = el && document.getElementById(el.id); if (now) now.replaceWith(el); });
+}
 async function ceFormSave() {
   var f = _ceForm, btn = document.getElementById('ce-form-save'), err = document.getElementById('ce-form-error');
   if (!f || btn.disabled) return;
@@ -16387,7 +15868,7 @@ async function ceFormSave() {
   finally { btn.disabled = false; btn.textContent = f.save || 'Save'; }
 }
 function ceRefresh() {
-  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'trace') trRender(); else if (currentPage === 'water') waRender(); else if (currentPage === 'audit') auRender(); else if (currentPage === 'timesheets') tsRender(); else if (currentPage === 'invoices') renderInvoices(); else if (currentPage === 'packingslips') renderPackingSlips(); else if (currentPage === 'harvestlog') renderHarvestLog(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
+  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'trace') trRender(); else if (currentPage === 'water') waRender(); else if (currentPage === 'audit') auRender(); else if (currentPage === 'timesheets') tsRender(); else if (currentPage === 'money') moRender(); else if (currentPage === 'expenses') renderExpenses(); else if (currentPage === 'invoices') renderInvoices(); else if (currentPage === 'packingslips') renderPackingSlips(); else if (currentPage === 'harvestlog') renderHarvestLog(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
   renderSidebar();
 }
 
@@ -16684,7 +16165,7 @@ var CE_WORDS = { date:'Date', time:'Start time', finishTime:'Finish time', produ
   name:'Name', active:'Active ingredient', approvalNo:'Registration number', form:'Form', crops:'Allowed crops', supplier:'Supplier', minStock:'Low stock level', archived:'Archived', kind:'Type', serial:'Serial number', location:'Kept in', calibrateDays:'Calibrate every (days)', serviceDays:'Service every (days)', startDate:'In use since',
   job:'Job', contractorName:'Works for', starts:'Started on', ends:'Left on', work:'Work', contact:'Contact', phone:'Phone', email:'Email', title:'Name on it', number:'Number', issuer:'Issued by', issued:'Start date', expires:'Expiry date',
   place:'Where', what:'What happened', who:'Who was hurt', injury:'Injury', treatment:'Treatment', immediate:'Done straight away', regulator:'Regulator told', action:'Follow-up', actionOwner:'Person in charge', actionDue:'Due date', harm:'Who could be hurt', level:'Risk', controls:'How we stay safe', owner:'Person in charge', reviewedDate:'Reviewed on', reviewDate:'Review due',
-  lot:'Lot code', qty:'Amount', unit:'Unit', batchRef:'Seed or transplant batch', block:'Block', grade:'Grade', harvestedByName:'Harvested by', supplierLot:'Their lot code', certified:'Certified', certNumber:'Certificate number', from:'From', invoiceNumber:'Delivery number', cause:'Cause', lots:'Lots', result:'Result', items:'Lab lines', linkName:'About', lab:'Laboratory', reportNo:'Report number', sampledBy:'Sample taken by', method:'How', market:'For', min:'Lowest allowed', max:'Highest allowed', source:'Where the limit comes from', checked:'Checked on', uses:'Used for', areas:'Places it waters', storage:'Storage', permit:'Permit needed', permitNo:'Permit number', permitExpires:'Permit ends', permitMax:'Most in a year', permitUnit:'Permit unit', permitRules:'Permit rules', risks:'What could make it unsafe', riskDate:'Risks reviewed on', testEvery:'Days between tests', sampling:'How samples are taken', sourceName:'Water', meter:'Meter reading', type:'What was done', why:'Why', dose:'Dose', waitDays:'Days to wait', machine:'Machine', company:'Company', origin:'Origin', batch:'Batch', until:'Finished on', readings:'Readings', lotNames:'Lots on hold or treated', now:'Where things are now', goal:'Goal', steps:'What will be done', outcome:'How it went', about:'About', due:'Due date', month:'Month', start:'Start', finish:'Finish', breakMin:'Unpaid break, minutes', hours:'Hours', lines:'Jobs', voided:'Taken off', workerSays:'Worker says', workerNote:'Worker note' };
+  lot:'Lot code', qty:'Amount', unit:'Unit', batchRef:'Seed or transplant batch', block:'Block', grade:'Grade', harvestedByName:'Harvested by', supplierLot:'Their lot code', certified:'Certified', certNumber:'Certificate number', from:'From', invoiceNumber:'Delivery number', cause:'Cause', lots:'Lots', result:'Result', items:'Lab lines', linkName:'About', lab:'Laboratory', reportNo:'Report number', sampledBy:'Sample taken by', method:'How', market:'For', min:'Lowest allowed', max:'Highest allowed', source:'Where the limit comes from', checked:'Checked on', uses:'Used for', areas:'Places it waters', storage:'Storage', permit:'Permit needed', permitNo:'Permit number', permitExpires:'Permit ends', permitMax:'Most in a year', permitUnit:'Permit unit', permitRules:'Permit rules', risks:'What could make it unsafe', riskDate:'Risks reviewed on', testEvery:'Days between tests', sampling:'How samples are taken', sourceName:'Water', meter:'Meter reading', type:'What was done', why:'Why', dose:'Dose', waitDays:'Days to wait', machine:'Machine', company:'Company', origin:'Origin', batch:'Batch', until:'Finished on', readings:'Readings', lotNames:'Lots on hold or treated', now:'Where things are now', goal:'Goal', steps:'What will be done', outcome:'How it went', about:'About', due:'Due date', month:'Month', start:'Start', finish:'Finish', breakMin:'Unpaid break, minutes', hours:'Hours', lines:'Jobs', voided:'Taken off', workerSays:'Worker says', workerNote:'Worker note', category:'Category', billNo:'Invoice or receipt number', total:'Total', gstAmt:'Tax', paid:'Paid', dueDate:'Pay before', paidDate:'Date paid', paidMethod:'Paid by', status:'Status', amountPaid:'Paid so far', rebateAmount:'Rebate' };
 function ceWord(k, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return 'empty';
   if (k === 'used') return v.map(function(u){ return u.name + ' ' + ceAmount(Number(u.qty) || 0, u.unit) + (u.batch ? ' (batch ' + u.batch + ')' : ''); }).join('; ');
@@ -18831,6 +18312,264 @@ function tsAttention(today) {
   if (tsApproves()) { var wrong = live.filter(function(s){ return s.workerSays === 'wrong'; }), wait = live.filter(function(s){ return !s.approvedAtServer && s.date < today; }); if (wrong.length) a.push({ ic:'clock', cls:'fw-bad', t:n(wrong.length, 'worker disagrees', 'workers disagree') + ' with their hours', s:wrong[0].staffName + ': ' + ppShort(wrong[0].workerNote, 80), a:'Open', go:go('list') }); if (wait.length) a.push({ ic:'clock', cls:'fw-warn', t:n(wait.length, 'timesheet is', 'timesheets are') + ' waiting for approval', s:'The oldest is from ' + fwShortDate(wait[wait.length - 1].date), a:'Open', go:go('list') }); }
   var mine = live.filter(function(s){ return s.loginUid && s.loginUid === ceUid() && !s.workerSays; }); if (mine.length) a.push({ ic:'clock', cls:'fw-info', t:'Check your hours for ' + n(mine.length, 'day', 'days'), s:'Say if they are right', a:'Open', go:go('mine') });
   return a;
+}
+</script>
+<script>
+// ===================================================================
+// FarmWise v10: Money. Expenses with receipts, bills to pay, payments from buyers, and cost by crop or block.
+// Each payment is its own record, saved in the same moment as the invoice it belongs to. The database refuses an invoice that says
+// "paid" without one. Nothing here is deleted: expenses are taken off, payments are cancelled, both with a reason.
+// FarmWise is not the ledger. It works out no tax return, no profit for the year and no bank balance.
+// ===================================================================
+var payments = [], _moTab = 'in', _moRep = { from:'', to:'', by:'crop' }, _moFind = '';
+var MO_CATS = { fuel:'Fuel', packaging:'Packaging', seeds:'Seeds and supplies', fertiliser:'Fertiliser', chemicals:'Chemicals', labour:'Labour', contractors:'Contractors', freight:'Freight', power:'Power and water', repairs:'Repairs', equipment:'Equipment', insurance:'Insurance', rent:'Rent and rates', testing:'Tests and certificates', other:'Other' };
+var MO_WAYS = ['Bank transfer', 'Card', 'Cash', 'Direct debit', 'Cheque', 'Online payment', 'Other'];
+var MO_OFFLINE = 'Payments need a connection, so nobody records the same one twice. Connect and try again.';
+
+function moPays() { return hasPermission('inv_pay'); }
+function moSeesPay() { return moPays() || ['inv_view', 'sales_view', 'stmt_view', 'aging_view'].some(hasPermission); }
+function moBuys() { return hasPermission('exp_edit'); }
+function moOks() { return hasPermission('exp_approve'); }
+function moSeesExp() { return hasPermission('exp_view') || moBuys() || moOks(); }
+function mo2(n) { return Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100; }
+function moRate() { return settings.gstRate == null || settings.gstRate === '' ? 15 : Number(settings.gstRate) || 0; }
+async function moLoad() {
+  if (!moSeesPay()) { payments = []; return; }
+  try { payments = (await db.collection('payments').get()).docs.map(function(d){ return Object.assign({}, d.data(), { id:d.id }); }).sort(function(a, b){ return String(b.date).localeCompare(String(a.date)) || ceMs(b.atServer) - ceMs(a.atServer); }); } catch (e) { console.error('payments:', e); }
+}
+var _fw10LoadOps = loadOpsData;
+loadOpsData = async function() { await Promise.all([_fw10LoadOps(), moLoad()]); };
+async function moFresh() { // after a payment or an expense: everything that shows money
+  await Promise.all([loadInvoices(), loadExpenses(), moLoad()]);
+  if (currentPage === 'invoices') renderInvoices(); else if (currentPage === 'expenses') renderExpenses(); else if (currentPage === 'money') moRender(); else if (currentPage === 'rebates') renderRebates(); else if (currentPage === 'aging') renderAgingReport(); else if (currentPage === 'dashboard') renderDashboard(); else if (currentPage === 'sales') renderSales();
+  renderSidebar();
+}
+
+// ---------- payments from buyers
+function moPaidIn(i) { return Number(i.amountPaid != null ? i.amountPaid : i.amountReceived) || 0; }
+function moHasMoney(i) { return i.status === 'paid' || i.status === 'partial' || moPaidIn(i) + (Number(i.rebateAmount) || 0) > 0.005 || (i.payLive || 0) > 0; }
+function moOf(id) { return payments.filter(function(p){ return p.invoiceId === id; }); }
+// What an invoice looks like after a payment (sign 1) or after one is cancelled (sign -1). The database checks the same sums.
+function moAfter(i, p, sign, payId) {
+  var paid = mo2(moPaidIn(i) + sign * p.amount), reb = mo2((Number(i.rebateAmount) || 0) + sign * p.rebate), total = Number(i.total) || 0, live = (i.payLive || 0) + sign, done = paid + reb;
+  var st = done > total - 0.011 && live > 0 ? 'paid' : done > 0.005 ? 'partial' : 'unpaid';
+  return { amountPaid:paid, amountReceived:paid, rebateAmount:reb, rebatePct:total > 0 ? mo2(reb / total * 100) : 0, remainingBalance:Math.max(0, mo2(total - done)), status:st, paidAt:st === 'paid' ? p.date : '', payId:payId, payWay:sign > 0 ? 'in' : 'out', payLive:live, payCount:(i.payCount || 0) + (sign > 0 ? 1 : 0), updatedAt:ceNow() };
+}
+function moRecord(i, id, p) {
+  var d = ceStamp({ invoiceId:id, invoiceNumber:i.number, buyerId:i.buyerId || '', invoiceTotal:Number(i.total) || 0, amount:mo2(p.amount), rebate:mo2(p.rebate), date:p.date, method:p.method || '', reference:p.reference || '', notes:p.notes || '', receiptNo:i.number + '-R' + ((i.payCount || 0) + 1), hasFile:!!p.file, voided:false });
+  if (p.imported) d.imported = true; if (i.demo) d.demo = true; return d;
+}
+async function moFromServer(ref, what) { var s = await ref.get({ source:'server' }); if (!s.exists) throw new Error('This ' + what + ' no longer exists.'); return s.data(); }
+async function moSavePayment(id, p) { // p: amount, rest ('open' or 'rebate'), date, method, reference, notes, file
+  if (navigator.onLine === false) throw new Error(MO_OFFLINE); ceNotFuture(p.date); var file = p.file ? await ceFile(p.file, 'x', 'Proof of payment', 'payment') : null;
+  var ref = db.collection('invoices').doc(id), i = await moFromServer(ref, 'invoice'); if (i.status === 'draft') throw new Error(i.number + ' has no prices yet. Add them first.');
+  var owing = fwOwing(i), amount = mo2(p.amount), reb = p.rest === 'rebate' ? Math.max(0, mo2(owing - amount)) : 0; if (i.status === 'paid') throw new Error(i.number + ' is already paid.'); if (!(amount + reb > 0) && i.total > 0.01) throw new Error('Type the amount that was received.');
+  if (p.date < i.date && !confirm('This payment is dated before the invoice (' + formatDate(i.date) + '). Is that right?')) throw new Error('Not saved. Change the date.');
+  if (amount > owing + 0.01 && !confirm(i.number + ' has ' + fwMoney(owing) + ' to pay, and you typed ' + fwMoney(amount) + '. Save it anyway?')) throw new Error('Not saved. Change the amount.');
+  var pay = db.collection('payments').doc(), rec = moRecord(i, id, Object.assign({}, p, { amount:amount, rebate:reb })), b = db.batch(); b.set(pay, rec); b.update(ref, moAfter(i, rec, 1, pay.id));
+  try { await b.commit(); } catch (e) { if (fwDenied(e) && moPays()) throw new Error('Not saved. Someone else has just changed this invoice. Close this, open it again and check.'); throw e; }
+  if (file) { file.linkId = pay.id; try { await db.collection('farmFiles').add(file); } catch (e) { toast('The payment is saved, but its file is not: ' + e.message, true); } } return pay.id;
+}
+function moRestField(on) { return { k:'rest', label:'If less than the full amount came in', type:'select', opts:[['open', 'The rest is still to be paid'], ['rebate', 'The rest is a rebate or discount']], v:on ? 'rebate' : 'open' }; }
+function moPayFields() { return [{ k:'date', label:'Date received', type:'date', v:fwLocalToday(), req:1 }, { k:'method', label:'How', type:'select', opts:MO_WAYS.map(function(w){ return [w, w]; }) }, { k:'reference', label:'Reference', ph:'As shown on the bank statement' }]; }
+function moExpect(i) { var b = buyers.find(function(x){ return x.id === i.buyerId; }) || {}, pct = moHasMoney(i) ? 0 : Number(b.rebatePct) || 0; return { pct:pct, amount:pct ? mo2(i.total * (1 - pct / 100)) : fwOwing(i) }; }
+function moPayForm(id) {
+  var i = ppById(invoices, id); if (!i || !moPays()) return; if (navigator.onLine === false) { toast(MO_OFFLINE, true); return; } if (i.status === 'draft') { toast('Add the prices first.', true); return; } var x = moExpect(i); closeModal('invoice-view-modal'); closeModal('ce-view-modal');
+  ceForm({ title:'Payment for ' + i.number, save:'Save payment', done:'Payment saved', intro:getBuyerName(i.buyerId) + ' has ' + fwMoney(fwOwing(i)) + ' to pay' + (x.pct ? ', and gets a rebate of ' + fwFmtNum(x.pct, 2) + '%.' : '.'), fields:[{ k:'amount', label:'Amount received', type:'number', v:x.amount, req:1 }].concat(moPayFields(), [moRestField(x.pct > 0), { k:'notes', label:'Notes', wide:1 }, { k:'file', label:'Proof of payment (photo or PDF)', type:'file', wide:1 }]), onSave:async function(v){ await moSavePayment(id, v); await moFresh(); return 'saved'; }, after:function(){ moPayView(id); } });
+}
+function moPayMany(ids) { // one bank transfer often pays several invoices
+  var list = ids.map(function(id){ return ppById(invoices, id); }).filter(function(i){ return i && i.status !== 'paid' && i.status !== 'draft'; }); if (!list.length) { toast('The chosen invoices are paid already, or have no prices yet.', true); return; } if (navigator.onLine === false) { toast(MO_OFFLINE, true); return; } if (list.length === 1) { moPayForm(list[0].id); return; } if (list.length > 40) { toast('Choose at most 40 invoices at a time.', true); return; }
+  var pct = list.some(function(i){ return moExpect(i).pct > 0; });
+  ceForm({ title:'Payments for ' + list.length + ' invoices', save:'Save payments', done:'Payments saved', intro:'Each invoice gets its own payment. Leave an amount empty to skip that invoice.', fields:list.map(function(i, n){ return { k:'a' + n, label:i.number + ', ' + getBuyerName(i.buyerId), type:'number', v:moExpect(i).amount, hint:fwMoney(fwOwing(i)) + ' to pay' }; }).concat(moPayFields(), [moRestField(pct)]), onSave:async function(v){
+    var todo = list.map(function(i, n){ return [i, v['a' + n]]; }).filter(function(x){ return x[1] != null; }), bad = []; if (!todo.length) throw new Error('Type at least one amount.');
+    for (var n = 0; n < todo.length; n++) { try { await moSavePayment(todo[n][0].id, Object.assign({}, v, { amount:todo[n][1], file:null })); } catch (e) { bad.push(todo[n][0].number + ' (' + (e.message || 'not saved') + ')'); } }
+    await moFresh(); clearSelection(); if (bad.length) { if (bad.length < todo.length) moPayMany(todo.map(function(x){ return x[0].id; })); throw new Error('Not saved: ' + bad.join('; ')); } return 'saved';
+  } });
+}
+function moPayRow(p, page) {
+  var id = fwEsc(p.id), jid = fwJs(p.id); return '<tr' + (p.voided ? ' class="mo-off"' : '') + '><td>' + fwEsc(formatDate(p.date)) + '</td>' + (page ? '<td><button type="button" class="mo-link" onclick="moPayView(\'' + fwJs(p.invoiceId) + '\')">' + fwEsc(p.invoiceNumber) + '</button><div class="sp-muted">' + fwEsc(getBuyerName(p.buyerId)) + '</div></td>' : '') + '<td><strong>' + fwEsc(fwMoney(p.amount)) + '</strong>' + (p.rebate ? '<div class="sp-muted">and ' + fwEsc(fwMoney(p.rebate)) + ' rebate</div>' : '') + '</td><td>' + fwEsc(p.method || '\u2013') + (p.reference ? '<div class="sp-muted">' + fwEsc(p.reference) + '</div>' : '') + '</td><td>' + fwEsc(p.by) + '<div class="sp-muted">' + fwEsc(ceWhen(p.atServer)) + '</div></td><td>'
+    + (p.voided ? '<span class="badge fw-bad">Cancelled</span><div class="sp-muted">' + fwEsc(p.voidReason) + ' (' + fwEsc(p.voidedBy) + ', ' + fwEsc(ceWhen(p.voidedAt)) + ')</div>' : '<span class="badge fw-ok">Received</span>') + '</td><td><div class="gap-8" data-pay="' + id + '">' + (p.voided ? '' : ppAct('Receipt', 'moReceipt', p.id)) + (p.hasFile && (moPays() || hasPermission('inv_edit')) ? ppAct('Proof', 'moProof', p.id) : '') + (!p.voided && moPays() ? '<button type="button" class="btn btn-ghost btn-sm" onclick="moCancelForm(\'' + jid + '\')">Cancel</button>' : '') + '</div></td></tr>';
+}
+function moPayView(id) {
+  var i = ppById(invoices, id); if (!i) return; closeModal('invoice-view-modal'); var list = moOf(id), live = list.filter(function(p){ return !p.voided; }), sum = mo2(live.reduce(function(n, p){ return n + p.amount; }, 0)), old = mo2(moPaidIn(i) - sum), older = moHasMoney(i) && !live.length, jid = fwJs(id);
+  ceView('Payments for ' + i.number, ceFacts([['Buyer', getBuyerName(i.buyerId)], ['Invoice total', fwMoney(i.total)], ['Received', fwMoney(moPaidIn(i))], ['Rebate or discount', i.rebateAmount ? fwMoney(i.rebateAmount) : ''], ['Still to pay', fwMoney(fwOwing(i))], ['Due', i.dueDate ? formatDate(i.dueDate) : '']])
+    + (old > 0.01 || older ? '<p class="sp-muted" style="margin-bottom:12px;">' + (older && !moPaidIn(i) ? 'Marked as paid' : fwEsc(fwMoney(old)) + ' was recorded') + ' before FarmWise kept each payment on its own.</p>' : '') + (list.length ? trHead(['Received', 'Amount', 'How', 'Recorded by', 'Status', 'Actions']) + list.map(function(p){ return moPayRow(p, false); }).join('') + TR_END : older ? '' : '<p class="sp-muted">No payments yet.</p>'),
+    (older && moPays() ? ceBtn('Open the invoice again', "moReopenForm('" + jid + "')") : '') + ceBtn('View invoice', "closeModal('ce-view-modal');viewInvoice('" + jid + "')") + (moPays() && i.status !== 'paid' && i.status !== 'draft' ? ceBtn('Record payment', "moPayForm('" + jid + "')", 1) : ''));
+}
+function moCancelForm(id) {
+  var p = ppById(payments, id); if (!p || p.voided) return; closeModal('ce-view-modal');
+  ceForm({ title:'Cancel this payment', save:'Cancel payment', done:'Payment cancelled. It stays in the list.', intro:fwMoney(p.amount) + ' for ' + p.invoiceNumber + '. The invoice will show it as still to pay.', fields:[{ k:'reason', label:'Why?', wide:1, req:1, ph:'e.g. Typed on the wrong invoice' }], onSave:async function(v){
+    if (navigator.onLine === false) throw new Error(MO_OFFLINE); if (v.reason.length < 3) throw new Error('Give a reason.'); var ref = db.collection('invoices').doc(p.invoiceId), i = await moFromServer(ref, 'invoice'), pr = db.collection('payments').doc(id), was = await moFromServer(pr, 'payment'); if (was.voided) throw new Error('This payment has already been cancelled.');
+    var b = db.batch(); b.update(pr, { voided:true, voidedAt:ceNow(), voidedBy:spWho(), voidedByUid:ceUid(), voidReason:v.reason }); b.update(ref, moAfter(i, was, -1, id)); await b.commit(); await moFresh(); return 'saved';
+  }, after:function(){ moPayView(p.invoiceId); } });
+}
+function moReopenForm(id) { // only for invoices marked as paid before payments were kept one by one
+  var i = ppById(invoices, id); if (!i) return; closeModal('ce-view-modal');
+  ceForm({ title:'Open ' + i.number + ' again', save:'Open again', done:'The invoice is open again', intro:'It will show as unpaid. How it looked before is kept.', fields:[{ k:'reason', label:'Why?', wide:1, req:1 }], onSave:async function(v){
+    if (v.reason.length < 3) throw new Error('Give a reason.'); if (navigator.onLine === false) throw new Error(MO_OFFLINE); var k = await ceKeptBatch('invoices', id, 'changed', v.reason); k.batch.update(k.ref, { status:'unpaid', amountPaid:0, amountReceived:0, rebateAmount:0, rebatePct:0, remainingBalance:mo2(k.before.total), paidAt:'', historyId:k.historyId, updatedAt:ceNow() }); await k.batch.commit();
+    var old = rebatesList.filter(function(r){ return !r.payId && r.invoiceId === id; }); for (var n = 0; n < old.length; n++) await moRebateGone(old[n].id, v.reason); await loadRebatesList(); await moFresh(); return 'saved';
+  } });
+}
+async function moProof(id) {
+  try { var s = await db.collection('farmFiles').where('area', '==', 'payment').where('linkId', '==', id).get(); if (s.empty) { toast('The file was not saved with this payment.', true); return; } fwOpenFile(s.docs[0].data()); } catch (e) { toast('The file could not be opened. Check your connection.', true); }
+}
+function moReceipt(id) { // for the buyer
+  var p = ppById(payments, id); if (!p || p.voided) return; var i = ppById(invoices, p.invoiceId) || {}, b = buyers.find(function(x){ return x.id === p.buyerId; }) || {}, t = auPdfText, doc = new window.jspdf.jsPDF({ unit:'mm', format:'a4' }), L = 18, R = 192, y = 20;
+  doc.setTextColor(34, 29, 25); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text(t(settings.company || ''), L, y); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); var from = doc.splitTextToSize(t(String(settings.address || '').replace(/\n/g, ', ')), 100); doc.text(from, L, y + 6);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text('Payment receipt', R, y, { align:'right' }); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(t(p.receiptNo), R, y + 6, { align:'right' }); y = 40 + from.length * 4;
+  doc.text('Received from', L, y); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(t(b.name || ''), L, y + 6); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); var to = doc.splitTextToSize(t(String(b.address || '').replace(/\n/g, ', ')), 100); doc.text(to, L, y + 11);
+  var upTo = moOf(p.invoiceId).filter(function(x){ return !x.voided; }), left = fwOwing(i), newest = upTo.length && upTo[0].id === p.id;
+  doc.autoTable({ startY:y + 14 + to.length * 4, margin:{ left:L, right:L }, theme:'plain', styles:{ fontSize:10, cellPadding:2.2, textColor:[34, 29, 25] }, columnStyles:{ 1:{ halign:'right' } }, body:[['Date received', formatDate(p.date)], ['Invoice', p.invoiceNumber], ['Invoice total', fwMoney(p.invoiceTotal)], ['Paid by', p.method], ['Reference', p.reference]].concat(p.rebate ? [['Rebate or discount', fwMoney(p.rebate)]] : [], [['Amount received', fwMoney(p.amount)]], newest ? [['Still to pay on this invoice', fwMoney(left)]] : []).filter(function(r){ return r[1]; }).map(function(r){ return [t(r[0]), t(r[1])]; }), didParseCell:function(d){ if (/^Amount received/.test(String(d.row.raw[0]))) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [244, 242, 239]; } } });
+  doc.setFontSize(8); doc.setTextColor(110, 100, 91); doc.text(t('Thank you. This is a receipt for a payment, not a tax invoice.'), L, doc.lastAutoTable.finalY + 10); doc.save('Receipt-' + String(p.receiptNo).replace(/[^A-Za-z0-9_-]/g, '-') + '.pdf');
+}
+// An imported invoice that was already paid arrives together with its payment.
+function moImportBatch(ref, doc) {
+  var d = Object.assign({}, doc), st = d.status, total = Number(d.total) || 0, amount = mo2(st === 'paid' ? (d.amountReceived != null ? d.amountReceived : d.amountPaid != null ? d.amountPaid : total) : d.amountPaid), reb = st === 'paid' ? Math.max(0, mo2(total - amount)) : 0, when = fwParseDate(d.paidAt) || d.date, b = db.batch();
+  ['amountPaid', 'amountReceived', 'rebateAmount', 'rebatePct', 'remainingBalance', 'paidAt'].forEach(function(k){ delete d[k]; }); if (st !== 'draft') d.status = 'unpaid';
+  if (st === 'draft' || st === 'unpaid' || (!(amount + reb > 0) && total > 0.01)) { b.set(ref, d); return b; } if (!moPays()) throw new Error(d.number + ' is paid. Someone who may record payments has to import it.');
+  var pay = db.collection('payments').doc(), rec = moRecord(d, ref.id, { amount:amount, rebate:reb, date:when, method:'', reference:'', notes:'Imported', imported:true }); b.set(ref, Object.assign(d, moAfter(d, rec, 1, pay.id))); b.set(pay, rec); return b;
+}
+async function moImport(list) { // [ref, doc]: open ones together, paid ones each with their payment
+  var open = list.filter(function(x){ return x[1].status !== 'paid' && x[1].status !== 'partial'; }), paid = list.filter(function(x){ return x[1].status === 'paid' || x[1].status === 'partial'; }); if (paid.length && !moPays()) throw new Error('Some of these invoices are paid. Someone who may record payments has to import them.');
+  for (var s = 0; s < open.length; s += 400) { var b = db.batch(); open.slice(s, s + 400).forEach(function(x){ b.set(x[0], x[1]); }); await b.commit(); }
+  for (var n = 0; n < paid.length; n++) await moImportBatch(paid[n][0], paid[n][1]).commit();
+}
+
+// ---------- deleting an invoice, and old rebates
+function moDeleteForm(ids) {
+  var list = ids.map(function(id){ return ppById(invoices, id); }).filter(Boolean), paid = list.filter(moHasMoney); if (!list.length) return; if (paid.length) { toast(paid[0].number + ' has a payment on it. Cancel the payment first if it is wrong.', true); return; } if (navigator.onLine === false) { toast('Deleting needs a connection.', true); return; }
+  ceForm({ title:list.length === 1 ? 'Delete ' + list[0].number : 'Delete ' + list.length + ' invoices', save:'Delete', done:'Deleted. A copy is kept in the history.', fields:[{ k:'reason', label:'Why?', wide:1, req:1, ph:'e.g. Made twice' }], onSave:async function(v){
+    if (v.reason.length < 3) throw new Error('Give a reason.'); var bad = []; for (var n = 0; n < list.length; n++) { try { var k = await ceKeptBatch('invoices', list[n].id, 'deleted', v.reason); k.batch.delete(k.ref); await k.batch.commit(); } catch (e) { bad.push(list[n].number + (fwDenied(e) ? (fwIsSigned(list[n]) ? ' (signed, so only an admin can)' : '') : ' (' + e.message + ')')); } }
+    await moFresh(); clearSelection(); await fwResetInvStart(list.map(function(i){ return i.buyerId; })); renderPackingSlips(); if (bad.length) throw new Error('Not deleted: ' + bad.join('; ')); return 'saved';
+  } });
+}
+function moRebateGone(id, reason) { return db.collection('rebates').doc(id).update({ voided:true, voidedAt:ceNow(), voidedBy:spWho(), voidedByUid:ceUid(), voidReason:reason }); }
+function moRebateForm(id) { ceForm({ title:'Take this rebate off', save:'Take off', done:'Taken off the list', fields:[{ k:'reason', label:'Why?', wide:1, req:1 }], onSave:async function(v){ if (v.reason.length < 3) throw new Error('Give a reason.'); await moRebateGone(id, v.reason); await renderRebates(); return 'saved'; } }); }
+function moRebates() { return payments.filter(function(p){ return !p.voided && p.rebate > 0; }).map(function(p){ return { id:p.id, payId:p.id, date:p.date, invoiceId:p.invoiceId, invoiceNumber:p.invoiceNumber, buyerId:p.buyerId, invoiceTotal:p.invoiceTotal, amountReceived:p.amount, rebateAmount:p.rebate, rebatePct:p.invoiceTotal > 0 ? mo2(p.rebate / p.invoiceTotal * 100) : 0, notes:p.notes }; }); }
+
+// ---------- expenses
+function moLive() { return expenses.filter(function(e){ return !e.voided; }); }
+function moIsPaid(e) { return e.paid !== false; } // older records were all paid
+function moHasReceipt(e) { return !!(e.hasReceipt || e.receipt); }
+function moOwnExp(e) { return e.byUid === ceUid() && currentUserRole !== 'admin'; }
+function moState(e) {
+  if (e.voided) return { cls:'', t:'Taken off' }; if (!moIsPaid(e)) { var late = e.dueDate && e.dueDate < fwLocalToday(); return { cls:late ? 'fw-bad' : 'fw-warn', t:late ? 'Overdue' : 'To pay' }; } return e.approvedAtServer ? { cls:'fw-ok', t:'Approved' } : { cls:'fw-info', t:'Paid' };
+}
+function moFor(e) { return [e.crop, e.block ? fwAreaLabel(e.block) : ''].filter(Boolean).join(', '); }
+function moTax(v) { var total = mo2(v.total), r = moRate(), tax = v.tax === 'own' ? mo2(v.taxAmount) : v.tax === 'no' ? 0 : mo2(total * r / (100 + r)); if (tax > total) throw new Error('The tax cannot be more than the total.'); return { total:total, gstAmt:tax, amount:mo2(total - tax), gstClaimable:v.tax !== 'no' }; }
+function moExpFields(e) {
+  var r = moRate(), std = mo2((e.total || 0) * r / (100 + r)), tax = !e.id ? 'yes' : !e.gstAmt && !e.gstClaimable ? 'no' : Math.abs((e.gstAmt || 0) - std) < 0.02 ? 'yes' : 'own', cat = MO_CATS[e.category] ? {} : e.category ? (function(o){ o[e.category] = e.category; return o; })({}) : {}, seen = expenses.map(function(x){ return x.supplier; }).filter(function(x, n, a){ return x && a.indexOf(x) === n; }).slice(0, 200), areas = fwFarmAreas().map(function(a){ return [a.name, a.name]; }); if (e.block && !areas.some(function(a){ return a[0] === e.block; })) areas.push([e.block, fwAreaLabel(e.block)]);
+  var build = function(v){ var own = v.tax === undefined ? tax === 'own' : v.tax === 'own', open = v.paid === undefined ? e.id && !moIsPaid(e) : v.paid === 'no', put = function(f){ if (v[f.k] !== undefined) f.v = v[f.k]; return f; };
+    return [{ k:'file', label:e.id ? 'Add another photo or PDF' : 'Photo or PDF of the receipt', type:'file', wide:1, hint:'On a phone you can take the photo right here.' }, { k:'supplier', label:'Supplier', v:e.supplier, req:1, list:seen }, { k:'date', label:'Date on the receipt', type:'date', v:e.date || fwLocalToday(), req:1 }, { k:'total', label:'Total on the receipt', type:'number', v:e.id ? e.total : '', req:1 }, { k:'tax', label:'Tax in that total', type:'select', redraw:1, v:tax, opts:[['yes', 'Yes, ' + fwFmtNum(r, 2) + '%'], ['own', 'Yes, another amount'], ['no', 'No tax']] }].concat(own ? [{ k:'taxAmount', label:'Tax amount', type:'number', v:e.gstAmt || '', req:1 }] : [],
+      [{ k:'category', label:'Category', type:'select', opts:waOpts(Object.assign({}, MO_CATS, cat)), v:e.category || 'fuel' }, { k:'billNo', label:'Invoice or receipt number', v:e.billNo }, { k:'crop', label:'For which crop', v:e.crop, list:tsCrops(), hint:'Leave empty when it is for the whole farm.' }, { k:'block', label:'For which block', type:'select', v:e.block || '', opts:[['', 'Whole farm']].concat(areas) }, { k:'paid', label:'Is it paid?', type:'select', redraw:1, v:open ? 'no' : 'yes', opts:[['yes', 'Yes'], ['no', 'Not yet, it is a bill to pay']] }], open ? [{ k:'dueDate', label:'Pay before', type:'date', v:e.dueDate }] : [{ k:'paidDate', label:'Date paid', type:'date', v:e.paidDate || e.date || '', hint:'Empty means the date on the receipt.' }, { k:'paidMethod', label:'How', type:'select', v:e.paidMethod || '', opts:[['', 'Not said']].concat(MO_WAYS.map(function(w){ return [w, w]; })) }], [{ k:'notes', label:'Notes', wide:1, v:e.notes }], e.id ? [{ k:'reason', label:'Why is it being changed?', wide:1, req:1 }] : []).map(put); };
+  return build;
+}
+function openExpenseModal(id) {
+  var e = id ? ppById(expenses, id) : {}; if (!e || e.voided || !(moBuys() || (id && moOks()))) return; if (e.approvedAtServer && !moOks()) { toast('This expense is approved, so it is locked. Ask someone who approves expenses.', true); return; } if (e.approvedAtServer && moOwnExp(e)) { toast('Someone else has to correct your own approved expense.', true); return; } var build = moExpFields(e); closeModal('ce-view-modal');
+  ceForm({ title:id ? 'Change expense' : 'Add expense', save:'Save expense', done:id ? 'Changed. The first version is kept.' : 'Expense saved', build:build, fields:build({}), onSave:async function(v){
+    ceNotFuture(v.date); var m = moTax(v), open = v.paid === 'no'; if (!(m.total > 0)) throw new Error('The total must be more than 0.'); if (open && v.dueDate && v.dueDate < v.date) throw new Error('"Pay before" is earlier than the date on the bill.'); if (!open && v.paidDate) ceNotFuture(v.paidDate); if (id && v.reason.length < 3) throw new Error('Give a reason.');
+    var twin = moLive().find(function(x){ return x.id !== id && ceKey(x.supplier) === ceKey(v.supplier) && ((v.billNo && ceKey(x.billNo) === ceKey(v.billNo)) || (x.date === v.date && Math.abs((x.total || 0) - m.total) < 0.005)); }); if (twin && !confirm('This looks the same as an expense that is already here: ' + twin.supplier + ', ' + formatDate(twin.date) + ', ' + fwMoney(twin.total) + '. Save it anyway?')) throw new Error('Not saved. It is already in the list.');
+    var crop = tsCrops().find(function(c){ return ceKey(c) === ceKey(v.crop); }) || v.crop, d = Object.assign({ date:v.date, supplier:v.supplier, category:v.category, billNo:v.billNo, crop:crop, block:v.block, notes:v.notes, paid:!open, dueDate:open ? v.dueDate : e.dueDate || '', paidDate:open ? '' : v.paidDate || v.date, paidMethod:open ? '' : v.paidMethod }, m), ref = db.collection('expenses').doc(), file = v.file ? await ceFile(v.file, id || ref.id, 'Receipt', 'expense') : null, b; if (file || !id) d.hasReceipt = !!file || moHasReceipt(e);
+    if (id) { var k = await ceKeptBatch('expenses', id, 'changed', v.reason); b = k.batch; b.update(k.ref, Object.assign(d, { historyId:k.historyId, updatedAt:ceNow() })); } else { b = db.batch(); b.set(ref, ceStamp(Object.assign(d, { voided:false, createdAt:ceNow() }))); }
+    var r = await ceWithFiles(await ceCommit(b), file ? [file] : []); await loadExpenses(); return r;
+  } });
+}
+function moExpView(id) {
+  var e = ppById(expenses, id); if (!e) return; var jid = fwJs(id), wait = !e.approvedAtServer && !e.voided;
+  ceView(e.supplier || 'Expense', '<p style="margin-bottom:12px;">' + ppBadge(moState(e)) + (moHasReceipt(e) || e.voided ? '' : ' <span class="badge fw-warn">No receipt</span>') + '</p>' + ceFacts([['Date', formatDate(e.date)], ['Total', fwMoney(e.total)], ['Tax in it', fwMoney(e.gstAmt)], ['Without tax', fwMoney(e.amount)], ['Category', MO_CATS[e.category] || e.category], ['Invoice or receipt number', e.billNo], ['Crop', e.crop], ['Block', e.block ? fwAreaLabel(e.block) : ''], [moIsPaid(e) ? 'Paid on' : 'Pay before', formatDate(moIsPaid(e) ? e.paidDate : e.dueDate)], ['Paid by', [e.paidMethod, e.paidRef].filter(Boolean).join(', ')], ['Notes', e.notes], ['Added by', e.by ? e.by + ', ' + ceWhen(e.atServer) : ''], ['Marked as paid by', e.paidBy ? e.paidBy + ', ' + ceWhen(e.paidAtServer) : ''], ['Approved by', e.approvedBy ? e.approvedBy + ', ' + ceWhen(e.approvedAtServer) : '']])
+    + (e.receipt ? '<p>' + ceBtn('Open receipt', "moOldReceipt('" + jid + "')") + '</p>' : '') + PP_FILES + PP_HIST,
+    (e.voided ? '' : (moBuys() || moOks() ? ceBtn('Take off', "moExpOff('" + jid + "')") + ceBtn('Change', "openExpenseModal('" + jid + "')") : '') + (moBuys() && !moIsPaid(e) ? ceBtn('Mark as paid', "moBillPaid('" + jid + "')", !moOks()) : '') + (moOks() && wait ? ceBtn('Approve', "moApprove(['" + jid + "'])", 1) : '')));
+  ceShowFiles([id], 'expense'); ceShowHistory('expenses', e);
+}
+function moOldReceipt(id) { var e = ppById(expenses, id); if (e) fwOpenFile({ fileData:e.receipt, mimeType:/^data:application\/pdf/.test(e.receipt) ? 'application/pdf' : /^data:image\/png/.test(e.receipt) ? 'image/png' : 'image/jpeg' }); }
+function moExpOff(id) {
+  var e = ppById(expenses, id); if (!e || e.voided) return; if (e.approvedAtServer && !moOks()) { toast('This expense is approved, so it is locked. Ask someone who approves expenses.', true); return; } if (e.approvedAtServer && moOwnExp(e)) { toast('Someone else has to correct your own approved expense.', true); return; } closeModal('ce-view-modal');
+  ceForm({ title:'Take this expense off', save:'Take off', done:'Taken off. It no longer counts, and it stays in the history.', intro:e.supplier + ', ' + formatDate(e.date) + ', ' + fwMoney(e.total), fields:[{ k:'reason', label:'Why?', wide:1, req:1, ph:'e.g. Entered twice' }], onSave:async function(v){ if (v.reason.length < 3) throw new Error('Give a reason.'); var k = await ceKeptBatch('expenses', id, 'taken off', v.reason), d = { voided:true, historyId:k.historyId, updatedAt:ceNow() }; if (!moIsOldFine(k.before)) Object.assign(d, moMend(k.before)); k.batch.update(k.ref, d); var r = await ceCommit(k.batch); await loadExpenses(); return r; } });
+}
+// The database wants a date, a supplier and a total that adds up. A few old records do not have those.
+function moIsOldFine(e) { return !!e.supplier && /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') && Math.abs((e.total || 0) - (e.amount || 0) - (e.gstAmt || 0)) < 0.011; }
+function moMend(e) { var tax = Math.max(0, Number(e.gstAmt) || 0), total = Math.max(tax, Number(e.total) || 0); return { supplier:e.supplier || 'Not written down', date:/^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? e.date : fwLocalToday(), total:total, gstAmt:tax, amount:mo2(total - tax) }; }
+function moBillPaid(id) {
+  var e = ppById(expenses, id); if (!e || moIsPaid(e)) return; closeModal('ce-view-modal');
+  ceForm({ title:'Bill paid', save:'Save', done:'Marked as paid', intro:e.supplier + ', ' + fwMoney(e.total), fields:[{ k:'paidDate', label:'Date paid', type:'date', v:fwLocalToday(), req:1 }, { k:'paidMethod', label:'How', type:'select', opts:MO_WAYS.map(function(w){ return [w, w]; }) }, { k:'paidRef', label:'Reference' }, { k:'file', label:'Proof of payment (photo or PDF)', type:'file' }], onSave:async function(v){ ceNotFuture(v.paidDate); var file = v.file ? await ceFile(v.file, id, 'Proof of payment', 'expense') : null, b = db.batch(); b.update(db.collection('expenses').doc(id), { paid:true, paidDate:v.paidDate, paidMethod:v.paidMethod, paidRef:v.paidRef, paidBy:spWho(), paidByUid:ceUid(), paidAtServer:ceNow(), updatedAt:ceNow() }); var r = await ceWithFiles(await ceCommit(b), file ? [file] : []); await loadExpenses(); return r; } });
+}
+function moToApprove() { return moOks() ? moLive().filter(function(e){ return e.atServer && !e.approvedAtServer && !moOwnExp(e); }) : []; }
+function moApproveMany() {
+  var list = moToApprove(); if (!list.length) { toast('Nothing to approve.', true); return; } var good = list.filter(moHasReceipt), bare = list.length - good.length;
+  ceView('Expenses to approve', trHead(['Date', 'Supplier', 'Total', 'For', 'Added by', 'Receipt']) + list.map(function(e){ return '<tr><td>' + fwEsc(formatDate(e.date)) + '</td><td>' + fwEsc(e.supplier) + '</td><td>' + fwEsc(fwMoney(e.total)) + '</td><td>' + fwEsc(moFor(e) || 'Whole farm') + '</td><td>' + fwEsc(e.by) + '</td><td>' + (moHasReceipt(e) ? 'Yes' : '<span class="badge fw-warn">No receipt</span>') + '</td></tr>'; }).join('') + TR_END + (bare ? '<p class="sp-muted" style="margin-top:12px;">' + fwEsc(bare === 1 ? 'One has' : bare + ' have') + ' no receipt. Open those one by one to approve them.</p>' : ''), good.length ? ceBtn('Approve ' + good.length, 'moApprove(moToApprove().filter(moHasReceipt).map(function(e){return e.id;}))', 1) : '');
+}
+async function moApprove(ids) {
+  if (navigator.onLine === false) { toast('Approving needs a connection.', true); return; } var bad = 0, own = ids.some(function(id){ return moOwnExp(ppById(expenses, id) || {}); }); if (own) { toast('Someone else has to approve what you added.', true); return; }
+  await Promise.all(ids.map(function(id){ return db.collection('expenses').doc(id).update({ approvedAtServer:ceNow(), approvedBy:spWho(), approvedByUid:ceUid() }).catch(function(e){ console.error('approve:', e); bad++; }); })); closeModal('ce-view-modal'); await moFresh(); toast(bad ? bad + ' could not be approved. Open them and look again.' : ids.length === 1 ? 'Approved and locked' : ids.length + ' approved and locked', !!bad);
+}
+function moExpRows(list) { return list.map(function(e){ return ppRow('expense', e.id, 'Open expense') + fwEsc(formatDate(e.date)) + '</td><td>' + fwEsc(MO_CATS[e.category] || e.category) + '</td><td><strong>' + fwEsc(e.supplier || '\u2013') + '</strong>' + (e.billNo || e.notes ? '<div class="sp-muted">' + fwEsc(ppShort([e.billNo, e.notes].filter(Boolean).join(', '), 70)) + '</div>' : '') + '</td><td>' + fwEsc(moFor(e) || 'Whole farm') + '</td><td>' + fwEsc(fwMoney(e.gstAmt)) + '</td><td><strong>' + fwEsc(fwMoney(e.total)) + '</strong></td><td>' + ppBadge(moState(e)) + (moHasReceipt(e) || e.voided ? '' : ' <span class="badge fw-warn">No receipt</span>') + PP_ACTS + ppAct('Open', 'moExpView', e.id) + PP_END; }).join(''); }
+function moExpImport(d) { return ceStamp(Object.assign({ paid:true, paidDate:d.date, voided:false, hasReceipt:false, billNo:'', crop:'', block:'', createdAt:ceNow() }, d)); }
+
+// ---------- the page: money in and out
+var MO_TABS = [['in', 'Received', moSeesPay], ['bills', 'Bills to pay', moSeesExp], ['flow', 'Month by month', function(){ return moSeesPay() && moSeesExp(); }], ['cost', 'Crops and blocks', moSeesExp]];
+function moSees() { return moSeesExp() || moPays() || hasPermission('sales_view') || hasPermission('stmt_view') || hasPermission('aging_view') || hasPermission('inv_view') && currentUserRole !== 'driver'; }
+function moTab(t) { _moTab = t; if (t === 'cost') moSetRep('by', _moRep.by); else moRender(); }
+function moRender() {
+  var body = document.getElementById('mo-body'); if (!body) return; var tabs = MO_TABS.filter(function(t){ return t[2](); }); if (!tabs.length) { body.innerHTML = ''; return; } if (!tabs.some(function(t){ return t[0] === _moTab; })) _moTab = tabs[0][0];
+  document.getElementById('mo-tabs').innerHTML = tabs.map(function(t){ var on = t[0] === _moTab; return '<button type="button" class="sp-tab' + (on ? ' active' : '') + '" aria-pressed="' + on + '" onclick="moTab(\'' + fwEsc(t[0]) + '\')">' + fwEsc(t[1]) + '</button>'; }).join('');
+  var out = { in:moInPage, bills:moBillsPage, flow:moFlowPage, cost:moCostPage }[_moTab](), html = out.html, foot = out.acts || ''; // built with fwEsc by the functions below
+  document.getElementById('mo-actions').innerHTML = foot; document.getElementById('mo-note').textContent = out.note; body.innerHTML = html;
+}
+function moInList() { var q = ceKey(_moFind); return payments.filter(function(p){ return !q || ceKey([p.invoiceNumber, getBuyerName(p.buyerId), p.reference, p.method, p.amount, p.receiptNo].join(' ')).indexOf(q) >= 0; }); }
+function moInPage() {
+  var list = moInList(), today = fwLocalToday(), live = payments.filter(function(p){ return !p.voided; }), month = live.filter(function(p){ return String(p.date).slice(0, 7) === today.slice(0, 7); }).reduce(function(n, p){ return n + p.amount; }, 0), open = invoices.filter(function(i){ return fwOwing(i) > 0 && i.status !== 'draft'; }), owed = open.reduce(function(n, i){ return n + fwOwing(i); }, 0);
+  return { note:fwMoney(month) + ' received this month. ' + fwMoney(owed) + ' still to come from ' + open.length + (open.length === 1 ? ' invoice.' : ' invoices.'), acts:ceBtn('CSV', 'moInCsv()') + (moPays() && open.length ? ceBtn('Record payment', 'moPickForm()', 1) : ''),
+    html:'<div class="filter-bar"><input type="text" style="min-width:260px" aria-label="Search payments" placeholder="Search invoice, buyer or reference" value="' + fwEsc(_moFind) + '" onchange="_moFind=this.value;moRender()"></div>' + trHead(['Received', 'Invoice', 'Amount', 'How', 'Recorded by', 'Status', 'Actions']) + (list.slice(0, 300).map(function(p){ return moPayRow(p, true); }).join('') || ceEmpty(7, _moFind ? 'Nothing found.' : 'No payments yet. Open an invoice and choose Payments, or use Record payment.')) + TR_END + (list.length > 300 ? '<p class="sp-muted" style="margin-top:12px;">Showing the newest 300 of ' + Number(list.length) + '. The CSV has them all.</p>' : '') };
+}
+function moPickForm() {
+  var open = invoices.filter(function(i){ return i.status !== 'draft' && i.status !== 'paid'; }).sort(function(a, b){ return String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date)); });
+  ceView('Which invoice was paid?', trHead(['Invoice', 'Buyer', 'Due', 'Still to pay', 'Actions']) + open.slice(0, 200).map(function(i){ return '<tr><td><strong>' + fwEsc(i.number) + '</strong></td><td>' + fwEsc(getBuyerName(i.buyerId)) + '</td><td>' + fwEsc(i.dueDate ? formatDate(i.dueDate) : '\u2013') + '</td><td>' + fwEsc(fwMoney(fwOwing(i))) + '</td><td>' + ppAct('Paid', 'moPayForm', i.id) + '</td></tr>'; }).join('') + TR_END + '<p class="sp-muted" style="margin-top:12px;">One payment for several invoices? Tick them on the Invoices page and choose Record payments.</p>');
+}
+function moInCsv() { trSave('payments-received', [['Date received', 'Receipt', 'Invoice', 'Buyer', 'Amount', 'Rebate or discount', 'How', 'Reference', 'Notes', 'Recorded by', 'Recorded at', 'Cancelled', 'Why cancelled']].concat(moInList().map(function(p){ return [p.date, p.receiptNo, p.invoiceNumber, getBuyerName(p.buyerId), p.amount, p.rebate || '', p.method, p.reference, p.notes, p.by, ceWhen(p.atServer), p.voided ? 'Yes' : '', p.voidReason || '']; }))); }
+function moBills() { return moLive().filter(function(e){ return !moIsPaid(e); }).sort(function(a, b){ return String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')); }); }
+function moBillsPage() {
+  var list = moBills(), today = fwLocalToday(), sum = function(f){ return list.filter(f).reduce(function(n, e){ return n + (e.total || 0); }, 0); };
+  return { note:list.length ? fwMoney(sum(function(){ return true; })) + ' to pay, of which ' + fwMoney(sum(function(e){ return e.dueDate && e.dueDate < today; })) + ' is overdue.' : 'Bills you still have to pay show here.', acts:moBuys() ? ceBtn('+ Add bill', 'openExpenseModal()', 1) : '',
+    html:trHead(['Pay before', 'Supplier', 'Category', 'Total', 'Status', 'Actions']) + (list.map(function(e){ var n = e.dueDate ? fwDaysBetween(today, e.dueDate) : null; return ppRow('expense', e.id, 'Open bill') + fwEsc(e.dueDate ? formatDate(e.dueDate) : 'No date') + (n === null ? '' : '<div class="sp-muted">' + fwEsc(n < 0 ? -n + (n === -1 ? ' day late' : ' days late') : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : 'In ' + n + ' days') + '</div>') + '</td><td><strong>' + fwEsc(e.supplier) + '</strong>' + (e.billNo ? '<div class="sp-muted">' + fwEsc(e.billNo) + '</div>' : '') + '</td><td>' + fwEsc(MO_CATS[e.category] || e.category) + '</td><td><strong>' + fwEsc(fwMoney(e.total)) + '</strong></td><td>' + ppBadge(moState(e)) + PP_ACTS + (moBuys() ? ppAct('Paid', 'moBillPaid', e.id) : '') + ppAct('Open', 'moExpView', e.id) + PP_END; }).join('') || ceEmpty(6, 'No bills to pay.')) + TR_END };
+}
+function moFlow() { // the last 12 months, by the day the money moved
+  var m = {}, get = function(d){ var k = String(d || '').slice(0, 7); return /^\d{4}-\d{2}$/.test(k) ? m[k] = m[k] || { k:k, got:0, spent:0 } : null; }, own = {}, x;
+  payments.forEach(function(p){ if (p.voided) return; own[p.invoiceId] = mo2((own[p.invoiceId] || 0) + p.amount); x = get(p.date); if (x) x.got += p.amount; });
+  invoices.forEach(function(i){ if (i.status !== 'paid' && i.status !== 'partial') return; var old = mo2((moPaidIn(i) || (i.status === 'paid' && i.amountPaid == null && i.amountReceived == null ? i.total : 0)) - (own[i.id] || 0)); if (old > 0.01 && (x = get(i.paidAt || i.date))) x.got += old; }); // from before payments were kept one by one
+  moLive().forEach(function(e){ if (moIsPaid(e) && (x = get(e.paidDate || e.date))) x.spent += e.total || 0; });
+  var out = [], d = fwLocalToday().slice(0, 7), y = Number(d.slice(0, 4)), n = Number(d.slice(5)); for (var s = 0; s < 12; s++) { var k = y + '-' + String(n).padStart(2, '0'); out.push(m[k] || { k:k, got:0, spent:0 }); if (--n < 1) { n = 12; y--; } } return out;
+}
+function moMonth(k) { return new Date(k + '-15T12:00:00').toLocaleDateString('en-NZ', { month:'long', year:'numeric' }); }
+function moFlowPage() {
+  var list = moFlow(), top = Math.max.apply(null, list.map(function(x){ return Math.max(x.got, x.spent); }).concat([1])), got = 0, spent = 0; list.forEach(function(x){ got += x.got; spent += x.spent; }); while (list.length > 1 && !list[list.length - 1].got && !list[list.length - 1].spent) list.pop();
+  return { note:'By the day the money moved, tax included. Wages count only when you add them as an expense.', acts:ceBtn('CSV', 'moFlowCsv()'), html:trHead(['Month', 'Received', 'Paid out', 'Left over']) + list.map(function(x){ var left = x.got - x.spent; return '<tr><td><strong>' + fwEsc(moMonth(x.k)) + '</strong></td><td>' + fwEsc(fwMoney(x.got)) + moBar(x.got / top, false) + '</td><td>' + fwEsc(fwMoney(x.spent)) + moBar(x.spent / top, true) + '</td><td' + (left < -0.005 ? ' style="color:var(--fw-bad)"' : '') + '><strong>' + fwEsc(fwMoney(left)) + '</strong></td></tr>'; }).join('') + '<tr class="mo-sum"><td>Together</td><td>' + fwEsc(fwMoney(got)) + '</td><td>' + fwEsc(fwMoney(spent)) + '</td><td>' + fwEsc(fwMoney(got - spent)) + '</td></tr>' + TR_END };
+}
+function moBar(part, out) { return '<div class="mo-bar' + (out ? ' out' : '') + '" aria-hidden="true"><i style="width:' + Number(Math.max(0, Math.min(100, Math.round(part * 100)))) + '%"></i></div>'; }
+function moFlowCsv() { trSave('money-by-month', [['Month', 'Received', 'Paid out', 'Left over']].concat(moFlow().slice().reverse().map(function(x){ return [x.k, mo2(x.got), mo2(x.spent), mo2(x.got - x.spent)]; }))); }
+// Cost without tax. Labour comes from timesheets and pay rates, so only admins see it. Sales are matched by the name of the product.
+function moCost(from, to, by) {
+  var g = {}, rows = [], pay = currentUserRole === 'admin', get = function(k, name){ if (!g[k]) { g[k] = { name:name, cost:0, labour:0, missing:0, kg:0, noKg:0, units:{}, sold:0, whole:!k }; rows.push(g[k]); } return g[k]; }, inside = function(x){ return x.date >= from && x.date <= to; };
+  moLive().filter(inside).forEach(function(e){ var v = by === 'crop' ? e.crop : e.block; get(ceKey(v), v ? (by === 'crop' ? v : fwAreaLabel(v)) : 'Whole farm').cost += e.gstClaimable === false ? e.total || 0 : e.amount || 0; });
+  tsReport(from, to, by).rows.forEach(function(x){ var crop = x.crop && x.name !== 'No block chosen', r = get(crop ? ceKey(x.k.slice(by === 'crop' ? 1 : 0)) : '', crop ? x.name : 'Whole farm'); r.labour += x.pay; r.missing += x.missing; if (crop) { r.kg += x.kg; r.noKg += x.noKg; Object.keys(x.units).forEach(function(u){ r.units[u] = (r.units[u] || 0) + x.units[u]; }); } });
+  if (by === 'crop' && moSeesPay()) invoices.forEach(function(i){ if (i.status === 'draft' || !inside(i)) return; (i.lines || []).forEach(function(l){ var p = products.find(function(x){ return x.id === l.productId; }), r = g[ceKey(p ? p.name : l.description)]; if (r && !r.whole) r.sold += (Number(l.qty) || 0) * (Number(l.price) || 0); }); });
+  rows.forEach(function(r){ r.all = r.cost + (pay ? r.labour : 0); }); return rows.filter(function(r){ return r.all || r.kg || r.noKg || r.sold; }).sort(function(a, b){ return a.whole - b.whole || b.all - a.all; });
+}
+function moCostHead() { var pay = currentUserRole === 'admin', crop = _moRep.by === 'crop' && moSeesPay(); return [_moRep.by === 'crop' ? 'Crop' : 'Block', 'Bought'].concat(pay ? ['Labour', 'Together'] : [], ['Harvested', 'Cost for one'], crop ? ['Sold'] : []); }
+function moCostCells(r) { var pay = currentUserRole === 'admin', crop = _moRep.by === 'crop' && moSeesPay(), p = r.whole ? null : tsPicked(r); return [r.name, mo2(r.cost)].concat(pay ? [mo2(r.labour), mo2(r.all)] : [], [r.whole ? '' : [r.kg ? fwKgText(r.kg) : ''].concat(Object.keys(r.units).map(function(u){ return trAmount(r.units[u], u); })).filter(Boolean).join(' and '), p && r.all && r.missing < 0.001 ? fwMoney(r.all / p.qty) + ' a ' + p.one : ''], crop ? [r.whole ? '' : mo2(r.sold)] : []); }
+function moCostPage() {
+  var q = _moRep, today = fwLocalToday(); if (!q.from) { q.from = fwAddDays(today, -90); q.to = today; } var rows = moCost(q.from, q.to, q.by), head = moCostHead(), pay = currentUserRole === 'admin', miss = rows.reduce(function(n, r){ return n + r.missing; }, 0), whole = rows.find(function(r){ return r.whole; });
+  var notes = [pay && miss > 0.001 ? tsNum(miss) + ' hours have no pay rate, so labour is too low.' : '', whole && whole.all ? 'Costs for the whole farm are kept apart and not divided over crops.' : '', !pay ? 'Labour shows to admins only.' : ''].filter(Boolean);
+  return { note:'What each crop or block cost, without tax you can claim back.', acts:ceBtn('CSV', 'moCostCsv()'), html:'<div class="ts-day"><input type="date" aria-label="From" value="' + fwEsc(q.from) + '" onchange="moSetRep(\'from\',this.value)"><span>to</span><input type="date" aria-label="To" value="' + fwEsc(q.to) + '" onchange="moSetRep(\'to\',this.value)"><select aria-label="Group by" onchange="moSetRep(\'by\',this.value)"><option value="crop"' + (q.by === 'crop' ? ' selected' : '') + '>By crop</option><option value="block"' + (q.by === 'block' ? ' selected' : '') + '>By block</option></select></div>'
+    + trHead(head) + (rows.map(function(r){ return '<tr><td>' + moCostCells(r).map(function(c, n){ return typeof c === 'number' ? fwEsc(fwMoney(c)) : n ? fwEsc(c || '\u2013') : '<strong>' + fwEsc(c) + '</strong>'; }).join('</td><td>') + '</td></tr>'; }).join('') || ceEmpty(head.length, 'No costs or harvests in these dates. Choose a crop or block when you add an expense.')) + TR_END + (notes.length ? '<p class="sp-muted" style="margin-top:12px;">' + fwEsc(notes.join(' ')) + '</p>' : '') };
+}
+async function moSetRep(k, v) { if (!v) return; var was = _moRep[k]; _moRep[k] = v; if (_moRep.from && _moRep.from > _moRep.to) { _moRep[k] = was; toast('The first date is after the last.', true); } else await tsNeed(_moRep.from || fwAddDays(fwLocalToday(), -90)); moRender(); }
+function moCostCsv() { trSave('cost-by-' + _moRep.by, [moCostHead()].concat(moCost(_moRep.from, _moRep.to, _moRep.by).map(moCostCells))); }
+
+// ---------- Home
+function moAttention(today) {
+  var a = [], bills = moSeesExp() ? moBills() : [], late = bills.filter(function(e){ return e.dueDate && e.dueDate < today; }), soon = bills.filter(function(e){ return e.dueDate && e.dueDate >= today && e.dueDate <= fwAddDays(today, 7); }), ok = moToApprove(), go = "_moTab='bills';showPage('money')", sum = function(l){ return fwMoney(l.reduce(function(n, e){ return n + (e.total || 0); }, 0)); }, s = function(l){ return l.length === 1 ? l[0].supplier + ', ' + sum(l) : sum(l) + ' together'; };
+  if (late.length) a.push({ ic:'wallet', cls:'fw-bad', t:late.length === 1 ? 'A bill is overdue' : late.length + ' bills are overdue', s:s(late), a:'Open', go:go }); if (soon.length) a.push({ ic:'wallet', cls:'fw-warn', t:soon.length === 1 ? 'A bill is due this week' : soon.length + ' bills are due this week', s:s(soon), a:'Open', go:go });
+  if (ok.length) a.push({ ic:'wallet', cls:'fw-info', t:ok.length === 1 ? 'An expense to approve' : ok.length + ' expenses to approve', s:s(ok), a:'Open', go:"showPage('expenses');moApproveMany()" }); return a;
 }
 </script>
 </body>

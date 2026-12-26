@@ -46,6 +46,10 @@ service cloud.firestore {
       return !(field in incoming()) || incoming()[field] == null
         || (incoming()[field] is number && incoming()[field] >= 0);
     }
+    function hasText(field, least) { return incoming().get(field, '') is string && incoming().get(field, '').size() >= least && incoming()[field].size() <= 2000; }
+    // Records that must show who wrote them and when: the login and the server's clock, never typed in.
+    function stamped() { return incoming().byUid == request.auth.uid && incoming().atServer == request.time; }
+    function markedDemo() { return incoming().get('demo', false) == true; }
 
     // ---------- people who run FarmWise ----------
     match /platformAdmins/{uid} {
@@ -206,23 +210,141 @@ service cloud.firestore {
 
       // ---------- growing records ----------
       match /{col}/{id} {
-        function growing() { return col in ['crops', 'germBatches', 'transplantLogs', 'sprayLogs', 'nutrientLogs', 'ipmLogs', 'harvest']; }
+        function growing() { return col in ['crops', 'germBatches', 'transplantLogs', 'nutrientLogs', 'ipmLogs', 'harvest']; }
         // The permission that lets someone add to each log without being able to rewrite or delete it.
         function addKey() {
-          return {'crops': 'ops_edit', 'germBatches': 'ops_germ', 'transplantLogs': 'ops_transplant', 'sprayLogs': 'ops_spray',
+          return {'crops': 'ops_edit', 'germBatches': 'ops_germ', 'transplantLogs': 'ops_transplant',
                   'nutrientLogs': 'ops_nutrient', 'ipmLogs': 'ops_ipm', 'harvest': 'harvest_view'}[col];
+        }
+        // Harvesting inside a withholding period: only an admin can allow it, with a reason and the real time.
+        function earlyHarvestAllowed() {
+          return isAdmin(farmId) && incoming().phiOverride.byUid == request.auth.uid
+            && incoming().phiOverride.at == request.time && incoming().phiOverride.reason.size() >= 3;
         }
         allow read: if growing() && can(farmId, ['ops_view', 'ops_edit', 'harvest_view', addKey()]);
         allow create: if growing() && safeId(id) && (moving(farmId) || (notNegative('qty') && notNegative('kg') && notNegative('crates')
+          && (!('phiOverride' in incoming()) || (col == 'harvest' && earlyHarvestAllowed()))
           && can(farmId, ['ops_edit', addKey()])));
         allow update: if growing() && moving(farmId);
-        allow update: if growing() && notNegative('qty') && notNegative('kg') && notNegative('crates')
+        allow update: if growing() && (!('phiOverride' in changed()) || (col == 'harvest' && 'phiOverride' in incoming() && earlyHarvestAllowed()))
+          && notNegative('qty') && notNegative('kg') && notNegative('crates')
           && (can(farmId, ['ops_edit'])
             || (col == 'germBatches' && can(farmId, ['ops_transplant']) && onlyChanges(['lines', 'updatedAt']))
             || (col == 'harvest' && can(farmId, ['harvest_view']))
             || (col == 'harvest' && can(farmId, ['inv_create']) && onlyChanges(['packingSlipCreated', 'invoiceRef', 'updatedAt'])));
         allow delete: if growing() && can(farmId, ['ops_edit']);
       }
+      // Sprays. Once approved, a record is locked: it can only be corrected by an approver, and every change
+      // must be saved together with a copy of the record as it was (see /history).
+      match /sprayLogs/{id} {
+        function approvalKeys() { return ['approvedByUid', 'approvedBy', 'approvedAt', 'approvedAtServer', 'approvedTz']; }
+        function isApproved() { return resource.data.get('approvedAtServer', null) != null; }
+        function goodAmounts() { return notNegative('volume') && notNegative('mixed') && notNegative('phi') && notNegative('reentryHours') && notNegative('areaTreated'); }
+        function keepsHistory() {
+          return incoming().historyId is string && safeId(incoming().historyId)
+            && !exists(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId))
+            && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId)).data.recId == id
+            && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId)).data.col == 'sprayLogs';
+        }
+        allow read: if can(farmId, ['ops_view', 'ops_edit', 'harvest_view', 'ops_spray', 'spray_approve']);
+        allow create: if safeId(id) && (moving(farmId) || (goodAmounts() && can(farmId, ['ops_edit', 'ops_spray'])
+          && ((!markedDemo() && !incoming().keys().hasAny(approvalKeys())) || (isAdmin(farmId) && markedDemo()))));
+        allow update: if moving(farmId);
+        // Approve: once, by the person signed in, at the server's time, and nothing else changes.
+        allow update: if can(farmId, ['spray_approve']) && !isApproved() && onlyChanges(approvalKeys())
+          && incoming().approvedByUid == request.auth.uid && incoming().approvedAtServer == request.time;
+        // Edit before approval, or correct after it.
+        allow update: if goodAmounts() && can(farmId, isApproved() ? ['spray_approve'] : ['ops_edit'])
+          && !changed().hasAny(approvalKeys().concat(['demo', 'createdAt', 'enteredBy', 'enteredByUid'])) && keepsHistory();
+        allow delete: if (isAdmin(farmId) && isDemo()) || (can(farmId, ['ops_edit']) && !isApproved()
+          && existsAfter(/databases/$(database)/documents/farms/$(farmId)/history/$('del_' + id)));
+      }
+      // How a record looked before each change. Added together with the change, never edited, never deleted.
+      match /history/{id} {
+        function whoCanChange() {
+          return {'sprayLogs': ['ops_edit', 'spray_approve'], 'chemicals': ['chem_edit'], 'equipment': ['chem_edit']}[incoming().col];
+        }
+        function asItWas() { return get(/databases/$(database)/documents/farms/$(farmId)/$(incoming().col)/$(incoming().recId)).data; }
+        allow read: if can(farmId, ['ops_view', 'ops_edit', 'ops_spray', 'spray_approve', 'chem_view', 'chem_edit']);
+        allow create: if safeId(id) && incoming().col in ['sprayLogs', 'chemicals', 'equipment'] && safeId(incoming().recId)
+          && can(farmId, whoCanChange()) && stamped() && incoming().before == asItWas()
+          && markedDemo() == (asItWas().get('demo', false) == true)
+          && (asItWas().get('approvedAtServer', null) == null || hasText('reason', 3));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+
+      // ---------- chemicals and equipment ----------
+      function seesChemicals() { return can(farmId, ['chem_view', 'chem_add', 'chem_edit', 'ops_spray', 'spray_approve']); }
+      match /{col}/{id} {
+        function listed() { return col in ['chemicals', 'equipment']; }
+        function goodListing() {
+          return hasText('name', 1) && notNegative('phi') && notNegative('reentryHours') && notNegative('minStock')
+            && notNegative('calibrateDays') && notNegative('serviceDays');
+        }
+        function listingHistory() {
+          return incoming().historyId is string && safeId(incoming().historyId)
+            && !exists(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId))
+            && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId)).data.recId == id
+            && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId)).data.col == col;
+        }
+        allow read: if listed() && seesChemicals();
+        allow create: if listed() && safeId(id) && can(farmId, ['chem_edit']) && goodListing() && (!markedDemo() || isAdmin(farmId));
+        allow update: if listed() && can(farmId, ['chem_edit']) && goodListing() && !('demo' in changed()) && listingHistory();
+        // Listings are archived, not deleted, so old records keep their meaning.
+        allow delete: if listed() && isAdmin(farmId) && isDemo();
+      }
+      // Stock is a list of movements. The total is worked out from them and is never typed over.
+      match /stockMoves/{id} {
+        function sprayIsReal() {
+          return safeId(incoming().sprayId)
+            && (exists(/databases/$(database)/documents/farms/$(farmId)/sprayLogs/$(incoming().sprayId))
+              || existsAfter(/databases/$(database)/documents/farms/$(farmId)/sprayLogs/$(incoming().sprayId)));
+        }
+        function goodMove() {
+          return incoming().qty is number && incoming().unit in ['mL', 'g'] && (
+            (incoming().type == 'delivery' && incoming().qty > 0 && can(farmId, ['chem_add']))
+            || (incoming().type == 'disposal' && incoming().qty < 0 && hasText('reason', 3) && can(farmId, ['chem_add']))
+            || (incoming().type == 'count' && hasText('reason', 3) && can(farmId, ['chem_edit']))
+            || (incoming().type == 'use' && incoming().qty < 0 && can(farmId, ['ops_spray', 'ops_edit', 'spray_approve']) && sprayIsReal())
+            || (incoming().type == 'useBack' && incoming().qty > 0 && can(farmId, ['ops_edit', 'spray_approve']) && sprayIsReal()));
+        }
+        function product() { return get(/databases/$(database)/documents/farms/$(farmId)/chemicals/$(incoming().chemicalId)).data; }
+        allow read: if seesChemicals();
+        allow create: if safeId(id) && stamped() && ((isAdmin(farmId) && markedDemo())
+          || (goodMove() && safeId(incoming().chemicalId) && markedDemo() == (product().get('demo', false) == true)));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /storeChecks/{id} {
+        allow read: if seesChemicals();
+        allow create: if safeId(id) && can(farmId, ['chem_add']) && stamped() && incoming().items is list && incoming().items.size() <= 60
+          && !incoming().keys().hasAny(['fixedAt', 'fixedByUid']) && (!markedDemo() || isAdmin(farmId));
+        // A problem can be marked as fixed once. The check itself stays as it was.
+        allow update: if can(farmId, ['chem_add']) && !('fixedAt' in resource.data)
+          && onlyChanges(['fixedAt', 'fixedBy', 'fixedByUid', 'fixedNote']) && hasText('fixedNote', 3)
+          && incoming().fixedAt == request.time && incoming().fixedByUid == request.auth.uid;
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /chemDisposals/{id} {
+        allow read: if seesChemicals();
+        allow create: if safeId(id) && can(farmId, ['chem_add']) && stamped() && notNegative('qty') && (!markedDemo() || isAdmin(farmId));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /equipmentLogs/{id} {
+        allow read: if seesChemicals();
+        allow create: if safeId(id) && can(farmId, ['chem_add']) && stamped() && safeId(incoming().equipmentId)
+          && incoming().type in ['clean', 'calibrate', 'service', 'repair', 'fault'] && (!markedDemo() || isAdmin(farmId));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Labels, safety sheets, invoices and certificates. "area" says which part of the farm records a file belongs to.
+      match /farmFiles/{id} {
+        allow read: if resource.data.area == 'chem' && seesChemicals();
+        allow create: if safeId(id) && incoming().area == 'chem' && can(farmId, ['chem_add', 'chem_edit']) && stamped()
+          && safeId(incoming().linkId) && !markedDemo()
+          && incoming().get('mimeType', '') in ['application/pdf', 'image/jpeg', 'image/png']
+          && incoming().fileData is string && incoming().fileData.size() <= 1040000;
+        allow delete: if isAdmin(farmId);
+      }
+
       // Spray recipes: only an admin approves or changes one.
       match /sprayRegister/{id} {
         allow read: if can(farmId, ['ops_spray', 'ops_view', 'ops_edit']);

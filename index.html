@@ -17885,8 +17885,10 @@ function waMarkets() { var o = []; testLimits.concat(labTests).forEach(function(
 function waField(k) { return document.getElementById('cef-' + k); }
 function waFieldText(k) { return ceTrim((waField(k) || {}).value); }
 // Fills in the limit for each line, unless the line keeps the one it was judged with.
+// A tested lot already has a crop, so that one counts, whatever was typed.
+function waCropOf(about, typed) { var l = String(about).indexOf('lot:') === 0 ? trLot(about.slice(4)) : null; return l ? l.crop : typed || ''; }
 function waLinesLimit() {
-  var kind = waFieldText('kind'), crop = waFieldText('crop'), market = waFieldText('market');
+  var kind = waFieldText('kind'), crop = waCropOf(waFieldText('about'), waFieldText('crop')), market = waFieldText('market');
   _waLines.forEach(function(l){
     if (l.fixed || l.own) return; var f = waLimitFor(kind, l.name, crop, market); l.min = l.max = null; l.source = ''; l.wrongUnit = '';
     if (!f) return; if (ceKey(f.unit) !== ceKey(l.unit)) { l.wrongUnit = f.unit || 'no unit'; return; } l.min = f.min; l.max = f.max; l.source = f.source;
@@ -17928,7 +17930,7 @@ function waLotsDraw(fail) {
     + (held.length ? '<p class="sp-muted">Already on hold: ' + fwEsc(held.map(function(x){ return x.l.lot; }).join(', ')) + '.</p>' : '') + (gone.length ? '<div class="ce-lock fw-warn"><div><strong>Some has already been sent.</strong><div>' + fwEsc(gone.slice(0, 12).map(function(x){ return x.l.lot; }).join(', ')) + (gone.length > 12 ? ' and ' + (gone.length - 12) + ' more' : '') + '. Trace these lots and decide whether a recall is needed.</div></div></div>' : '');
 }
 async function waTestSave(v, old, done, from) {
-  ceNotFuture(v.date); if (v.kind === 'residue' && !v.crop) { var tl = v.about.indexOf('lot:') === 0 ? trLot(v.about.slice(4)) : null; if (tl) v.crop = tl.crop; else throw new Error('Fill in: Crop.'); }
+  ceNotFuture(v.date); v.crop = waCropOf(v.about, v.crop); if (v.kind === 'residue' && !v.crop) throw new Error('Fill in: Crop.');
   waLinesLimit(); var lines = _waLines.filter(function(l){ return ceTrim(l.name) && (ceTrim(l.result) || l.fixed); }), blank = _waLines.find(function(l){ return ceTrim(l.result) && !ceTrim(l.name); }); if (blank) throw new Error('Say what was measured for the result ' + blank.result + '.');
   var fresh = [], items = lines.map(function(l){
     waNumber(l.result); if (l.own && (waHas(l.min) || waHas(l.max))) { if (ceTrim(l.source).length < 2) throw new Error('Say where the limit for ' + l.name + ' comes from.'); waLimitCheck(l); fresh.push(l); }

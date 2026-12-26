@@ -46,6 +46,10 @@ service cloud.firestore {
       return !(field in incoming()) || incoming()[field] == null
         || (incoming()[field] is number && incoming()[field] >= 0);
     }
+    function hasText(field, least) { return incoming().get(field, '') is string && incoming().get(field, '').size() >= least && incoming()[field].size() <= 2000; }
+    // Records that must show who wrote them and when: the login and the server's clock, never typed in.
+    function stamped() { return incoming().byUid == request.auth.uid && incoming().atServer == request.time; }
+    function markedDemo() { return incoming().get('demo', false) == true; }
 
     // ---------- people who run FarmWise ----------
     match /platformAdmins/{uid} {
@@ -127,12 +131,61 @@ service cloud.firestore {
                   'receiverName', 'receivedBy', 'receiverRole', 'signatureData'];
         }
         function amountKeys() { return ['number', 'date', 'buyerId', 'lines', 'subtotal', 'gstAmt', 'total']; }
-        function payKeys() {
-          return ['status', 'amountPaid', 'amountReceived', 'remainingBalance', 'rebateAmount', 'rebatePct', 'rebateNotes',
-                  'paidAt', 'lastPaymentRef', 'lastPaymentAt', 'paymentHistory', 'updatedAt'];
+        // What has been paid is only ever changed together with a payment record (see /payments).
+        function moneyKeys() {
+          return ['amountPaid', 'amountReceived', 'remainingBalance', 'rebateAmount', 'rebatePct', 'rebateNotes',
+                  'paidAt', 'lastPaymentRef', 'lastPaymentAt', 'paymentHistory', 'payId', 'payWay', 'payLive', 'payCount'];
+        }
+        function near(a, b) { return a - b < 0.006 && b - a < 0.006; }
+        function settledOf(d) { return d.get('amountPaid', d.get('amountReceived', 0)) + d.get('rebateAmount', 0); }
+        function hasMoney(d) { return d.status in ['paid', 'partial'] || settledOf(d) > 0.005 || d.get('payLive', 0) > 0; }
+        function statusFits() {
+          let done = incoming().amountPaid + incoming().rebateAmount;
+          return incoming().status == (done > incoming().total - 0.011 && incoming().payLive > 0 ? 'paid' : done > 0.005 ? 'partial' : 'unpaid');
+        }
+        // One new payment, or one payment cancelled, saved at the same moment. The sums must come out right.
+        function paymentFits(id, d) {
+          let ref = /databases/$(database)/documents/farms/$(farmId)/payments/$(incoming().payId);
+          let pay = getAfter(ref).data;
+          let sign = incoming().payWay == 'in' ? 1 : -1;
+          return safeId(incoming().payId) && pay.invoiceId == id && pay.get('demo', false) == incoming().get('demo', false)
+            && ((incoming().payWay == 'in' && !exists(ref) && pay.voided == false)
+              || (incoming().payWay == 'out' && get(ref).data.voided == false && pay.voided == true))
+            && near(incoming().amountPaid, d.get('amountPaid', d.get('amountReceived', 0)) + sign * pay.amount)
+            && near(incoming().rebateAmount, d.get('rebateAmount', 0) + sign * pay.rebate)
+            && near(incoming().amountReceived, incoming().amountPaid)
+            && incoming().payLive == d.get('payLive', 0) + sign && statusFits();
+        }
+        // An invoice that was marked as paid before payments were kept one by one can be opened again, with a reason.
+        function openedAgain(id) {
+          return resource.data.get('payLive', 0) == 0 && incoming().status == 'unpaid' && incoming().amountPaid == 0 && incoming().amountReceived == 0
+            && incoming().rebateAmount == 0 && !changed().hasAny(['payId', 'payWay', 'payLive', 'payCount']) && keepsCopy('invoices', id);
+        }
+        // Together with other changes only one thing is possible: a draft becomes an open invoice.
+        function statusStays() {
+          return !('status' in changed()) || (resource.data.status == 'draft' && incoming().status == 'unpaid' && can(farmId, ['inv_edit']));
+        }
+        // A new invoice starts unpaid, unless its payment is saved with it (used when importing).
+        function startsClean(id) {
+          return (incoming().status in ['draft', 'unpaid'] && !incoming().keys().hasAny(moneyKeys()))
+            || (can(farmId, ['inv_pay']) && paymentFits(id, {}));
         }
         function isSigned(d) {
           return d.get('deliveryStatus', '') == 'delivered' && d.get('receiverName', '') != 'Bulk confirmed';
+        }
+        // Which harvest or bought-in lots went out. A lot on hold cannot be added. After signing, a change
+        // to the lots needs a reason and a copy of the record as it was.
+        function heldLots() {
+          return exists(/databases/$(database)/documents/farms/$(farmId)/lotStatus/held)
+            ? get(/databases/$(database)/documents/farms/$(farmId)/lotStatus/held).data.ids : [];
+        }
+        function goodLots(before) {
+          return incoming().lots is list && incoming().lotIds is list && incoming().lots.size() == incoming().lotIds.size() && incoming().lots.size() <= 60
+            && !incoming().lotIds.toSet().difference(before.toSet()).hasAny(heldLots());
+        }
+        // Together with other changes: only before signing. On its own: see the first update rule below.
+        function lotsAreFine() {
+          return !changed().hasAny(['lots', 'lotIds']) || (!isSigned(resource.data) && goodLots(resource.data.get('lotIds', [])));
         }
         // A signed slip can still have its prices filled in once, if it was made without prices.
         function signedStaysLocked() {
@@ -143,7 +196,7 @@ service cloud.firestore {
                     || (resource.data.get('isDraftPS', false) == true && incoming().lines.size() == resource.data.lines.size())));
         }
         function paidStaysLocked() {
-          return resource.data.status != 'paid' || !changed().hasAny(amountKeys());
+          return !changed().hasAny(amountKeys()) || !hasMoney(resource.data);
         }
         // The delivery time must be the server's own clock at the moment of signing.
         function deliveryTimeIsReal() {
@@ -153,15 +206,44 @@ service cloud.firestore {
         }
         allow read: if can(farmId, ['inv_view', 'ps_view', 'sales_view', 'stmt_view', 'aging_view', 'inv_delete']);
         allow create: if safeId(id) && (moving(farmId) || (validInvoice() && (
-          (can(farmId, ['inv_create']) && !isSigned(incoming()))
+          (can(farmId, ['inv_create']) && startsClean(id) && !isSigned(incoming()) && (!incoming().keys().hasAny(['lots', 'lotIds']) || goodLots([])))
           || (isAdmin(farmId) && incoming().get('demo', false) == true))));
-        allow update: if moving(farmId) || (validInvoice() && signedStaysLocked() && paidStaysLocked() && deliveryTimeIsReal() && (
+        // Money on its own, so nothing else can slip in with it.
+        allow update: if changed().hasAny(moneyKeys()) && onlyChanges(moneyKeys().concat(['status', 'historyId', 'updatedAt'])) && can(farmId, ['inv_pay'])
+          && resource.data.status != 'draft' && notNegative('amountPaid') && notNegative('rebateAmount')
+          && (changed().hasAny(['payId', 'payWay']) ? paymentFits(id, resource.data) : openedAgain(id));
+        allow update: if onlyChanges(['lots', 'lotIds', 'historyId', 'updatedAt']) && can(farmId, ['inv_edit', 'trace_edit'])
+          && goodLots(resource.data.get('lotIds', [])) && (!isSigned(resource.data) || keepsCopy('invoices', id));
+        allow update: if moving(farmId);
+        allow update: if !changed().hasAny(moneyKeys()) && (validInvoice() && signedStaysLocked() && paidStaysLocked() && !('demo' in changed()) && statusStays() && deliveryTimeIsReal() && lotsAreFine() && (
           can(farmId, ['inv_edit'])
-          || (can(farmId, ['inv_pay']) && onlyChanges(payKeys()))
           || (can(farmId, ['ps_deliver']) && onlyChanges(deliveryKeys().concat(['updatedAt'])))
           || (can(farmId, ['ps_view']) && onlyChanges(['packingSlipCreated']))
         ));
-        allow delete: if isAdmin(farmId) || (can(farmId, ['inv_delete']) && !isSigned(resource.data));
+        // Deleting needs a reason and leaves a copy. An invoice with money on it cannot be deleted.
+        allow delete: if (isAdmin(farmId) && isDemo()) || ((isAdmin(farmId) || (can(farmId, ['inv_delete']) && !isSigned(resource.data))) && !hasMoney(resource.data)
+          && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$('del_' + id)).data.atServer == request.time);
+      }
+
+      // ---------- payments from buyers ----------
+      // Each payment is its own record, saved together with the invoice it belongs to. It is never changed or deleted:
+      // a mistake is cancelled once, with a reason, and stays in the list.
+      match /payments/{id} {
+        function theInvoice() { return getAfter(/databases/$(database)/documents/farms/$(farmId)/invoices/$(incoming().invoiceId)).data; }
+        function goodPayment() {
+          return safeId(incoming().invoiceId) && incoming().amount is number && incoming().amount >= 0 && incoming().rebate is number && incoming().rebate >= 0
+            && (incoming().amount + incoming().rebate > 0 || theInvoice().total < 0.011)
+            && hasText('date', 10) && incoming().date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && hasText('receiptNo', 1) && incoming().voided == false
+            && incoming().keys().hasOnly(['invoiceId', 'invoiceNumber', 'buyerId', 'invoiceTotal', 'amount', 'rebate', 'date', 'method', 'reference', 'notes', 'receiptNo', 'hasFile', 'imported', 'voided', 'by', 'byUid', 'atServer', 'demo']);
+        }
+        allow read: if can(farmId, ['inv_view', 'inv_pay', 'sales_view', 'stmt_view', 'aging_view']);
+        allow create: if safeId(id) && ((isAdmin(farmId) && markedDemo()) || (can(farmId, ['inv_pay']) && goodPayment() && stamped()
+          && theInvoice().payId == id && theInvoice().payWay == 'in' && theInvoice().buyerId == incoming().buyerId && theInvoice().number == incoming().invoiceNumber && theInvoice().total == incoming().invoiceTotal
+          && (incoming().rebate == 0 || theInvoice().amountPaid + theInvoice().rebateAmount < theInvoice().total + 0.011)));
+        allow update: if can(farmId, ['inv_pay']) && resource.data.voided == false && incoming().voided == true
+          && onlyChanges(['voided', 'voidedAt', 'voidedBy', 'voidedByUid', 'voidReason']) && hasText('voidReason', 3)
+          && incoming().voidedByUid == request.auth.uid && incoming().voidedAt == request.time && theInvoice().payId == id && theInvoice().payWay == 'out';
+        allow delete: if isAdmin(farmId) && isDemo();
       }
 
       match /buyers/{id} {
@@ -176,19 +258,39 @@ service cloud.firestore {
         allow update: if can(farmId, ['prod_edit']);
         allow delete: if can(farmId, ['prod_delete']);
       }
+      // Rebates from before payments were kept one by one. New ones are part of the payment.
       match /rebates/{id} {
         allow read: if can(farmId, ['sales_view', 'inv_pay', 'inv_delete']);
-        allow create: if safeId(id) && (moving(farmId) || (can(farmId, ['inv_pay', 'inv_create', 'inv_edit'])
-          && notNegative('rebateAmount') && notNegative('amountReceived')));
-        allow update: if moving(farmId);
-        allow delete: if can(farmId, ['inv_delete']);
+        allow create: if safeId(id) && (moving(farmId) || (isAdmin(farmId) && markedDemo()));
+        allow update: if moving(farmId) || (can(farmId, ['inv_pay', 'inv_delete']) && resource.data.get('voided', false) != true && incoming().voided == true
+          && onlyChanges(['voided', 'voidedAt', 'voidedBy', 'voidedByUid', 'voidReason']) && hasText('voidReason', 3) && incoming().voidedByUid == request.auth.uid && incoming().voidedAt == request.time);
+        allow delete: if isAdmin(farmId) && isDemo();
       }
+      // What the farm buys. A change needs a reason and keeps the old version. Approving locks it. Nothing is deleted, only taken off.
       match /expenses/{id} {
-        function validExpense() { return notNegative('amount') && notNegative('gstAmt') && notNegative('total'); }
-        allow read: if can(farmId, ['exp_view', 'exp_edit']);
-        allow create: if safeId(id) && (moving(farmId) || (can(farmId, ['exp_edit']) && validExpense()));
-        allow update: if moving(farmId) || (can(farmId, ['exp_edit']) && validExpense());
-        allow delete: if can(farmId, ['exp_edit']);
+        function approveKeys() { return ['approvedAtServer', 'approvedBy', 'approvedByUid']; }
+        function paidKeys() { return ['paid', 'paidDate', 'paidMethod', 'paidRef', 'paidBy', 'paidByUid', 'paidAtServer']; }
+        function validExpense() {
+          return notNegative('amount') && notNegative('gstAmt') && notNegative('total') && hasText('supplier', 1)
+            && hasText('date', 10) && incoming().date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && incoming().total - incoming().amount - incoming().gstAmt < 0.011 && incoming().amount + incoming().gstAmt - incoming().total < 0.011;
+        }
+        function off() { return resource.data.get('voided', false) == true; }
+        function locked() { return 'approvedAtServer' in resource.data; }
+        function own() { return resource.data.get('byUid', '') == request.auth.uid; }
+        allow read: if can(farmId, ['exp_view', 'exp_edit', 'exp_approve']);
+        allow create: if safeId(id) && (moving(farmId) || (isAdmin(farmId) && markedDemo() && validExpense()) || (can(farmId, ['exp_edit']) && !markedDemo() && validExpense() && stamped()
+          && incoming().get('voided', false) == false && !incoming().keys().hasAny(approveKeys().concat(['paidByUid', 'paidAtServer', 'historyId']))));
+        allow update: if moving(farmId);
+        // An open bill is marked as paid once, at the real time.
+        allow update: if can(farmId, ['exp_edit']) && !off() && resource.data.get('paid', true) == false && incoming().paid == true && onlyChanges(paidKeys().concat(['updatedAt']))
+          && incoming().paidByUid == request.auth.uid && incoming().paidAtServer == request.time && hasText('paidDate', 10);
+        // Approve once, and not your own unless you are an admin.
+        allow update: if can(farmId, ['exp_approve']) && !off() && !locked() && onlyChanges(approveKeys()) && incoming().approvedAtServer == request.time && incoming().approvedByUid == request.auth.uid
+          && (!own() || isAdmin(farmId));
+        allow update: if can(farmId, locked() ? ['exp_approve'] : ['exp_edit', 'exp_approve']) && !off() && (!locked() || !own() || isAdmin(farmId)) && validExpense()
+          && !changed().hasAny(approveKeys().concat(['demo', 'by', 'byUid', 'atServer', 'createdAt', 'receipt', 'paidByUid', 'paidAtServer'])) && keepsCopy('expenses', id);
+        allow delete: if isAdmin(farmId) && isDemo();
       }
       match /documents/{id} {
         allow read: if can(farmId, ['docs_view', 'docs_upload']);
@@ -206,23 +308,511 @@ service cloud.firestore {
 
       // ---------- growing records ----------
       match /{col}/{id} {
-        function growing() { return col in ['crops', 'germBatches', 'transplantLogs', 'sprayLogs', 'nutrientLogs', 'ipmLogs', 'harvest']; }
+        function growing() { return col in ['crops', 'germBatches', 'transplantLogs', 'nutrientLogs', 'ipmLogs', 'harvest']; }
         // The permission that lets someone add to each log without being able to rewrite or delete it.
         function addKey() {
-          return {'crops': 'ops_edit', 'germBatches': 'ops_germ', 'transplantLogs': 'ops_transplant', 'sprayLogs': 'ops_spray',
+          return {'crops': 'ops_edit', 'germBatches': 'ops_germ', 'transplantLogs': 'ops_transplant',
                   'nutrientLogs': 'ops_nutrient', 'ipmLogs': 'ops_ipm', 'harvest': 'harvest_view'}[col];
         }
+        // Harvesting inside a withholding period: only an admin can allow it, with a reason and the real time.
+        function earlyHarvestAllowed() {
+          return isAdmin(farmId) && incoming().phiOverride.byUid == request.auth.uid
+            && incoming().phiOverride.at == request.time && incoming().phiOverride.reason.size() >= 3;
+        }
+        // A harvest with a lot code is a kept record: the code never changes, and a change or deletion leaves a copy.
+        function kept() { return col == 'harvest' && 'lot' in resource.data; }
+        function lotStays() {
+          return !kept() || (!('lot' in changed()) && (onlyChanges(['packingSlipCreated', 'invoiceRef', 'updatedAt']) || keepsCopy('harvest', id)));
+        }
         allow read: if growing() && can(farmId, ['ops_view', 'ops_edit', 'harvest_view', addKey()]);
+        // People who trace a lot or link a test to it need the planting and harvest records, but not the rest.
+        allow read: if col in ['harvest', 'transplantLogs', 'germBatches'] && can(farmId, ['trace_view', 'trace_edit', 'trace_approve', 'test_view', 'test_add', 'test_edit']);
+        allow read: if col == 'harvest' && can(farmId, ['inv_create', 'inv_edit', 'time_view', 'time_add', 'time_approve']);
         allow create: if growing() && safeId(id) && (moving(farmId) || (notNegative('qty') && notNegative('kg') && notNegative('crates')
+          && (!('phiOverride' in incoming()) || (col == 'harvest' && earlyHarvestAllowed())) && (!('lot' in incoming()) || (hasText('lot', 3) && incoming().lot.size() <= 60))
           && can(farmId, ['ops_edit', addKey()])));
         allow update: if growing() && moving(farmId);
-        allow update: if growing() && notNegative('qty') && notNegative('kg') && notNegative('crates')
+        allow update: if growing() && (!('phiOverride' in changed()) || (col == 'harvest' && 'phiOverride' in incoming() && earlyHarvestAllowed()))
+          && notNegative('qty') && notNegative('kg') && notNegative('crates') && lotStays()
           && (can(farmId, ['ops_edit'])
             || (col == 'germBatches' && can(farmId, ['ops_transplant']) && onlyChanges(['lines', 'updatedAt']))
             || (col == 'harvest' && can(farmId, ['harvest_view']))
             || (col == 'harvest' && can(farmId, ['inv_create']) && onlyChanges(['packingSlipCreated', 'invoiceRef', 'updatedAt'])));
-        allow delete: if growing() && can(farmId, ['ops_edit']);
+        allow delete: if growing() && can(farmId, ['ops_edit']) && (!kept() || (isAdmin(farmId) && isDemo())
+          || getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$('del_' + id)).data.atServer == request.time);
       }
+      // A change to a kept record must be saved together with a new copy of how it was (see /history).
+      function keepsCopy(col, id) {
+        return incoming().historyId is string && safeId(incoming().historyId)
+          && !exists(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId))
+          && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId)).data.recId == id
+          && getAfter(/databases/$(database)/documents/farms/$(farmId)/history/$(incoming().historyId)).data.col == col;
+      }
+      // Sprays. Once approved, a record is locked: it can only be corrected by an approver, and every change
+      // must be saved together with a copy of the record as it was (see /history).
+      match /sprayLogs/{id} {
+        function approvalKeys() { return ['approvedByUid', 'approvedBy', 'approvedAt', 'approvedAtServer', 'approvedTz']; }
+        function isApproved() { return resource.data.get('approvedAtServer', null) != null; }
+        function goodAmounts() { return notNegative('volume') && notNegative('mixed') && notNegative('phi') && notNegative('reentryHours') && notNegative('areaTreated'); }
+        allow read: if can(farmId, ['ops_view', 'ops_edit', 'harvest_view', 'ops_spray', 'spray_approve', 'trace_view', 'trace_edit', 'trace_approve']);
+        allow create: if safeId(id) && (moving(farmId) || (goodAmounts() && can(farmId, ['ops_edit', 'ops_spray'])
+          && (!('enteredByUid' in incoming()) || incoming().enteredByUid == request.auth.uid)
+          && ((!markedDemo() && !incoming().keys().hasAny(approvalKeys())) || (isAdmin(farmId) && markedDemo()))));
+        allow update: if moving(farmId);
+        // Approve: once, by the person signed in, at the server's time, and nothing else changes.
+        allow update: if can(farmId, ['spray_approve']) && !isApproved() && onlyChanges(approvalKeys())
+          && incoming().approvedByUid == request.auth.uid && incoming().approvedAtServer == request.time;
+        // Edit before approval, or correct after it.
+        allow update: if goodAmounts() && can(farmId, isApproved() ? ['spray_approve'] : ['ops_edit'])
+          && !changed().hasAny(approvalKeys().concat(['demo', 'createdAt', 'enteredBy', 'enteredByUid'])) && keepsCopy('sprayLogs', id);
+        allow delete: if (isAdmin(farmId) && isDemo()) || (can(farmId, ['ops_edit']) && !isApproved()
+          && existsAfter(/databases/$(database)/documents/farms/$(farmId)/history/$('del_' + id)));
+      }
+      // How a record looked before each change. Added together with the change, never edited, never deleted.
+      match /history/{id} {
+        function whoCanChange() {
+          return {'sprayLogs': ['ops_edit', 'spray_approve'], 'chemicals': ['chem_edit'], 'equipment': ['chem_edit'],
+                  'staff': ['staff_edit'], 'contractors': ['staff_edit'], 'certificates': ['staff_edit'],
+                  'incidents': ['safety_edit'], 'hazards': ['safety_edit'],
+                  'harvest': ['ops_edit', 'harvest_view'], 'invoices': ['inv_edit', 'inv_pay', 'inv_delete', 'trace_edit'], 'expenses': ['exp_edit', 'exp_approve'], 'boughtIn': ['trace_edit'],
+                  'complaints': ['trace_edit'], 'concerns': ['concern_view'],
+                  'labTests': ['test_add', 'test_edit'], 'waterSources': ['test_edit'], 'waterUse': ['test_edit'], 'testLimits': ['test_edit'],
+                  'soilRecords': ['test_edit'], 'washRecords': ['test_edit'],
+                  'auditActions': ['audit_edit', 'audit_approve'], 'farmPlans': ['audit_edit', 'audit_approve'], 'monthFigures': ['audit_edit', 'audit_approve'],
+                  'timeSheets': ['time_add', 'time_approve']}[incoming().col];
+        }
+        // Old copies are as private as the record itself, so a list must ask for one kind of record at a time.
+        function whoCanRead() {
+          return resource.data.col in ['sprayLogs', 'chemicals', 'equipment'] ? ['ops_view', 'ops_edit', 'ops_spray', 'spray_approve', 'chem_view', 'chem_edit']
+            : resource.data.col in ['staff', 'contractors', 'certificates'] ? ['staff_view', 'staff_edit']
+            : resource.data.col in ['incidents', 'hazards'] ? ['safety_view', 'safety_edit']
+            : resource.data.col == 'harvest' ? ['ops_view', 'ops_edit', 'harvest_view', 'trace_view', 'trace_edit']
+            : resource.data.col in ['labTests', 'waterSources', 'waterUse', 'testLimits', 'soilRecords', 'washRecords'] ? ['test_view', 'test_add', 'test_edit']
+            : resource.data.col in ['auditActions', 'farmPlans', 'monthFigures'] ? ['audit_view', 'audit_edit', 'audit_approve']
+            : resource.data.col == 'timeSheets' ? ['time_view', 'time_add', 'time_approve']
+            : resource.data.col == 'expenses' ? ['exp_view', 'exp_edit', 'exp_approve']
+            : resource.data.col == 'invoices' ? ['inv_view'] : resource.data.col == 'concerns' ? ['concern_view'] : ['trace_view', 'trace_edit', 'trace_approve'];
+        }
+        function asItWas() { return get(/databases/$(database)/documents/farms/$(farmId)/$(incoming().col)/$(incoming().recId)).data; }
+        allow read: if isAdmin(farmId) || can(farmId, whoCanRead());
+        allow create: if safeId(id) && incoming().col in ['sprayLogs', 'chemicals', 'equipment', 'staff', 'contractors', 'certificates', 'incidents', 'hazards', 'harvest', 'invoices', 'boughtIn', 'complaints', 'concerns',
+            'labTests', 'waterSources', 'waterUse', 'testLimits', 'soilRecords', 'washRecords', 'auditActions', 'farmPlans', 'monthFigures', 'timeSheets', 'expenses'] && safeId(incoming().recId)
+          && can(farmId, whoCanChange()) && stamped() && incoming().before == asItWas()
+          && markedDemo() == (asItWas().get('demo', false) == true)
+          && ((asItWas().get('approvedAtServer', null) == null && !(incoming().col in ['incidents', 'invoices', 'expenses', 'complaints', 'concerns', 'labTests', 'waterUse', 'soilRecords', 'washRecords', 'auditActions', 'monthFigures'])) || hasText('reason', 3));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+
+      // ---------- chemicals and equipment ----------
+      function seesChemicals() { return can(farmId, ['chem_view', 'chem_add', 'chem_edit', 'ops_spray', 'spray_approve']); }
+      match /{col}/{id} {
+        function listed() { return col in ['chemicals', 'equipment']; }
+        function goodListing() {
+          return hasText('name', 1) && notNegative('phi') && notNegative('reentryHours') && notNegative('minStock')
+            && notNegative('calibrateDays') && notNegative('serviceDays');
+        }
+        allow read: if listed() && seesChemicals();
+        allow create: if listed() && safeId(id) && can(farmId, ['chem_edit']) && goodListing() && (!markedDemo() || isAdmin(farmId));
+        allow update: if listed() && can(farmId, ['chem_edit']) && goodListing() && !('demo' in changed()) && keepsCopy(col, id);
+        // Listings are archived, not deleted, so old records keep their meaning.
+        allow delete: if listed() && isAdmin(farmId) && isDemo();
+      }
+      // Stock is a list of movements. The total is worked out from them and is never typed over.
+      match /stockMoves/{id} {
+        function sprayIsReal() {
+          return safeId(incoming().sprayId)
+            && (exists(/databases/$(database)/documents/farms/$(farmId)/sprayLogs/$(incoming().sprayId))
+              || existsAfter(/databases/$(database)/documents/farms/$(farmId)/sprayLogs/$(incoming().sprayId)));
+        }
+        function goodMove() {
+          return incoming().qty is number && incoming().unit in ['mL', 'g'] && (
+            (incoming().type == 'delivery' && incoming().qty > 0 && can(farmId, ['chem_add']))
+            || (incoming().type == 'disposal' && incoming().qty < 0 && hasText('reason', 3) && can(farmId, ['chem_add']))
+            || (incoming().type == 'count' && hasText('reason', 3) && can(farmId, ['chem_edit']))
+            || (incoming().type == 'use' && incoming().qty < 0 && can(farmId, ['ops_spray', 'ops_edit', 'spray_approve']) && sprayIsReal())
+            || (incoming().type == 'useBack' && incoming().qty > 0 && can(farmId, ['ops_edit', 'spray_approve']) && sprayIsReal()));
+        }
+        function product() { return get(/databases/$(database)/documents/farms/$(farmId)/chemicals/$(incoming().chemicalId)).data; }
+        allow read: if seesChemicals();
+        allow create: if safeId(id) && stamped() && ((isAdmin(farmId) && markedDemo())
+          || (goodMove() && safeId(incoming().chemicalId) && markedDemo() == (product().get('demo', false) == true)));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /storeChecks/{id} {
+        allow read: if seesChemicals();
+        allow create: if safeId(id) && can(farmId, ['chem_add']) && stamped() && incoming().items is list && incoming().items.size() <= 60
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() && !incoming().keys().hasAny(['fixedAt', 'fixedByUid', 'fixedBy', 'fixedNote'])));
+        // A problem can be marked as fixed once. The check itself stays as it was.
+        allow update: if can(farmId, ['chem_add']) && !('fixedAt' in resource.data)
+          && onlyChanges(['fixedAt', 'fixedBy', 'fixedByUid', 'fixedNote']) && hasText('fixedNote', 3)
+          && incoming().fixedAt == request.time && incoming().fixedByUid == request.auth.uid;
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /chemDisposals/{id} {
+        allow read: if seesChemicals();
+        allow create: if safeId(id) && can(farmId, ['chem_add']) && stamped() && notNegative('qty') && (!markedDemo() || isAdmin(farmId));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /equipmentLogs/{id} {
+        allow read: if seesChemicals();
+        allow create: if safeId(id) && can(farmId, ['chem_add']) && stamped() && safeId(incoming().equipmentId)
+          && incoming().type in ['clean', 'calibrate', 'service', 'repair', 'fault'] && (!markedDemo() || isAdmin(farmId));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+
+      // ---------- people and safety ----------
+      function seesStaff() { return can(farmId, ['staff_view', 'staff_edit']); }
+      function seesSafety() { return can(farmId, ['safety_view', 'safety_edit']); }
+      // Names of the people who work here, with or without a login. Phone numbers are kept apart, in staffPrivate.
+      match /staff/{id} {
+        function goodStaff() { return hasText('name', 1) && !incoming().keys().hasAny(['phone', 'email', 'emergencyName', 'emergencyPhone', 'notes']); }
+        allow read: if isMember(farmId);
+        allow create: if safeId(id) && can(farmId, ['staff_edit']) && goodStaff() && (!markedDemo() || isAdmin(farmId));
+        allow update: if can(farmId, ['staff_edit']) && goodStaff() && !('demo' in changed()) && keepsCopy('staff', id);
+        // People who leave are archived, so old records keep their name.
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Contact details. No old copies are kept, and they can be deleted when someone leaves.
+      match /staffPrivate/{id} {
+        allow read: if seesStaff();
+        allow create, update: if safeId(id) && can(farmId, ['staff_edit'])
+          && incoming().keys().hasOnly(['phone', 'email', 'emergencyName', 'emergencyPhone', 'notes', 'updatedAt', 'demo', 'createdAt'])
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() || isDemo()) && existsAfter(/databases/$(database)/documents/farms/$(farmId)/staff/$(id)));
+        allow delete: if can(farmId, ['staff_edit']);
+      }
+      match /contractors/{id} {
+        allow read: if can(farmId, ['staff_view', 'staff_edit', 'ops_spray', 'ops_edit', 'spray_approve']);
+        allow create: if safeId(id) && can(farmId, ['staff_edit']) && hasText('name', 1) && (!markedDemo() || isAdmin(farmId));
+        allow update: if can(farmId, ['staff_edit']) && hasText('name', 1) && !('demo' in changed()) && keepsCopy('contractors', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Certificates, insurance and calibration papers. People who spray can read them, so the app can warn when one has expired.
+      match /certificates/{id} {
+        function goodCertificate() {
+          return hasText('kind', 1) && incoming().ownerType in ['staff', 'contractors'] && safeId(incoming().ownerId)
+            && incoming().get('expires', '') is string;
+        }
+        allow read: if can(farmId, ['staff_view', 'staff_edit', 'ops_spray', 'ops_edit', 'spray_approve']);
+        allow create: if safeId(id) && can(farmId, ['staff_edit']) && goodCertificate() && stamped()
+          && ((isAdmin(farmId) && markedDemo())
+            || (!markedDemo() && existsAfter(/databases/$(database)/documents/farms/$(farmId)/$(incoming().ownerType)/$(incoming().ownerId))));
+        allow update: if can(farmId, ['staff_edit']) && goodCertificate() && keepsCopy('certificates', id)
+          && !changed().hasAny(['demo', 'ownerType', 'ownerId', 'by', 'byUid', 'atServer']);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Accidents, near misses and unsafe things. Anyone on the farm can report one and see their own reports.
+      match /incidents/{id} {
+        function closeKeys() { return ['closedAt', 'closedBy', 'closedByUid', 'closedNote']; }
+        function goodIncident() {
+          return incoming().kind in ['injury', 'nearmiss', 'hazard', 'damage'] && hasText('what', 3)
+            && incoming().date is string && incoming().date.size() == 10;
+        }
+        allow read: if seesSafety() || (isMember(farmId) && resource.data.byUid == request.auth.uid);
+        allow create: if safeId(id) && isMember(farmId) && goodIncident() && stamped()
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() && !incoming().keys().hasAny(closeKeys())));
+        // Closed once, saying what was done, at the server's time.
+        allow update: if can(farmId, ['safety_edit']) && !('closedAt' in resource.data) && onlyChanges(closeKeys())
+          && hasText('closedNote', 3) && incoming().closedAt == request.time && incoming().closedByUid == request.auth.uid;
+        // Anything else is a correction: it needs a reason and keeps the old version.
+        allow update: if can(farmId, ['safety_edit']) && goodIncident() && keepsCopy('incidents', id)
+          && !changed().hasAny(closeKeys().concat(['demo', 'by', 'byUid', 'atServer']));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Known hazards and how to stay safe. Everyone on the farm can read them.
+      match /hazards/{id} {
+        function goodHazard() { return hasText('name', 1) && incoming().level in ['low', 'medium', 'high']; }
+        allow read: if isMember(farmId);
+        allow create: if safeId(id) && can(farmId, ['safety_edit']) && goodHazard() && (!markedDemo() || isAdmin(farmId));
+        allow update: if can(farmId, ['safety_edit']) && goodHazard() && !('demo' in changed()) && keepsCopy('hazards', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /firstAidChecks/{id} {
+        allow read: if seesSafety();
+        allow create: if safeId(id) && can(farmId, ['safety_edit']) && stamped() && hasText('kit', 1) && incoming().items is list && incoming().items.size() <= 60
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() && !incoming().keys().hasAny(['fixedAt', 'fixedByUid', 'fixedBy', 'fixedNote'])));
+        allow update: if can(farmId, ['safety_edit']) && !('fixedAt' in resource.data)
+          && onlyChanges(['fixedAt', 'fixedBy', 'fixedByUid', 'fixedNote']) && hasText('fixedNote', 3)
+          && incoming().fixedAt == request.time && incoming().fixedByUid == request.auth.uid;
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+
+      // ---------- trace and recall ----------
+      function seesTrace() { return can(farmId, ['trace_view', 'trace_edit', 'trace_approve']); }
+      // The lots that may not be sent out, in one place, so every delivery can be checked against it.
+      // Anyone who can put a lot on hold can add to it, also after a failed test. A lot comes off only together with its release.
+      match /lotStatus/{docId} {
+        function good() { return docId == 'held' && incoming().keys().hasOnly(['ids', 'holdId', 'updatedAt']) && incoming().ids is list; }
+        function gone() { return resource.data.ids.toSet().difference(incoming().ids.toSet()); }
+        function released() {
+          return can(farmId, ['trace_approve']) && gone().size() == 1 && safeId(incoming().holdId)
+            && getAfter(/databases/$(database)/documents/farms/$(farmId)/holds/$(incoming().holdId)).data.lotId in gone()
+            && getAfter(/databases/$(database)/documents/farms/$(farmId)/holds/$(incoming().holdId)).data.outcome == 'released'
+            && getAfter(/databases/$(database)/documents/farms/$(farmId)/holds/$(incoming().holdId)).data.closedAt == request.time;
+        }
+        allow read: if isMember(farmId);
+        allow create: if good() && can(farmId, ['trace_edit', 'trace_approve', 'test_add', 'test_edit']);
+        allow update: if good() && can(farmId, ['trace_edit', 'trace_approve', 'test_add', 'test_edit']) && (gone().size() == 0 || released());
+      }
+      // One record for each lot on hold: why, and later whether it was released or dumped, and by whom.
+      match /holds/{id} {
+        function closeKeys() { return ['outcome', 'closedAt', 'closedBy', 'closedByUid', 'closedNote']; }
+        function heldAfter() { return getAfter(/databases/$(database)/documents/farms/$(farmId)/lotStatus/held).data.ids; }
+        allow read: if can(farmId, ['trace_view', 'trace_edit', 'trace_approve', 'inv_create', 'inv_edit', 'test_view', 'test_add', 'test_edit']);
+        allow create: if safeId(id) && can(farmId, ['trace_edit', 'trace_approve', 'test_add', 'test_edit']) && stamped() && hasText('reason', 3) && safeId(incoming().lotId)
+          && ((isAdmin(farmId) && markedDemo())
+            || (!markedDemo() && !incoming().keys().hasAny(closeKeys()) && incoming().lotId in heldAfter()));
+        allow update: if can(farmId, ['trace_approve']) && !('closedAt' in resource.data) && onlyChanges(closeKeys())
+          && hasText('closedNote', 3) && incoming().closedAt == request.time && incoming().closedByUid == request.auth.uid
+          && ((incoming().outcome == 'released' && !(incoming().lotId in heldAfter())) || (incoming().outcome == 'dumped' && incoming().lotId in heldAfter()));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Produce that did not go to a buyer, and store counts. What is left is worked out from these and never typed over.
+      match /lotMoves/{id} {
+        allow read: if can(farmId, ['trace_view', 'trace_edit', 'trace_approve', 'inv_create', 'inv_edit', 'harvest_view', 'test_view', 'test_add', 'test_edit']);
+        allow create: if safeId(id) && can(farmId, ['trace_edit', 'trace_approve']) && stamped() && safeId(incoming().lotId) && hasText('reason', 3)
+          && incoming().qty is number && (incoming().type == 'count' || (incoming().type in ['waste', 'dumped'] && incoming().qty < 0))
+          && (!markedDemo() || isAdmin(farmId));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Produce bought from another grower. It gets a lot code of its own, so it is never mixed up with this farm's crop.
+      match /boughtIn/{id} {
+        function goodLot() { return hasText('lot', 3) && hasText('crop', 1) && hasText('supplier', 1) && incoming().qty is number && incoming().qty > 0; }
+        allow read: if can(farmId, ['trace_view', 'trace_edit', 'trace_approve', 'inv_create', 'inv_edit', 'harvest_view', 'test_view', 'test_add', 'test_edit']);
+        allow create: if safeId(id) && can(farmId, ['trace_edit']) && stamped() && goodLot() && (!markedDemo() || isAdmin(farmId));
+        allow update: if can(farmId, ['trace_edit']) && goodLot() && !changed().hasAny(['demo', 'lot', 'by', 'byUid', 'atServer']) && keepsCopy('boughtIn', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Recalls, real or practice. Each buyer is ticked off once, at the server's time, so the time taken is true.
+      match /recalls/{id} {
+        function closeKeys() { return ['closedAt', 'closedBy', 'closedByUid', 'closedNote', 'accounted']; }
+        function oneBuyerTold() {
+          return onlyChanges(['contacts', 'lastContact']) && incoming().lastContact is string
+            && incoming().contacts.diff(resource.data.contacts).affectedKeys().hasOnly([incoming().lastContact])
+            && incoming().contacts.diff(resource.data.contacts).addedKeys().hasOnly([incoming().lastContact])
+            && incoming().lastContact in incoming().contacts && !(incoming().lastContact in resource.data.contacts)
+            && incoming().contacts[incoming().lastContact].at == request.time
+            && incoming().contacts[incoming().lastContact].byUid == request.auth.uid;
+        }
+        allow read: if seesTrace();
+        allow create: if safeId(id) && can(farmId, ['trace_edit', 'trace_approve']) && stamped() && hasText('reason', 3) && incoming().practice is bool
+          && incoming().lotIds is list && incoming().lotIds.size() > 0 && incoming().lotIds.size() <= 60 && incoming().buyers is list && incoming().buyers.size() <= 300
+          && ((isAdmin(farmId) && markedDemo())
+            || (!markedDemo() && !incoming().keys().hasAny(closeKeys()) && incoming().contacts is map && incoming().contacts.size() == 0));
+        allow update: if can(farmId, ['trace_edit', 'trace_approve']) && !('closedAt' in resource.data) && oneBuyerTold();
+        allow update: if can(farmId, ['trace_approve']) && !('closedAt' in resource.data) && onlyChanges(closeKeys())
+          && hasText('closedNote', 3) && incoming().closedAt == request.time && incoming().closedByUid == request.auth.uid;
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Complaints from buyers and the public.
+      match /complaints/{id} {
+        function closeKeys() { return ['closedAt', 'closedBy', 'closedByUid', 'closedNote']; }
+        function goodComplaint() { return hasText('from', 1) && hasText('what', 3) && incoming().date is string && incoming().date.size() == 10; }
+        allow read: if seesTrace();
+        allow create: if safeId(id) && can(farmId, ['trace_edit']) && goodComplaint() && stamped()
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() && !incoming().keys().hasAny(closeKeys())));
+        allow update: if can(farmId, ['trace_edit']) && !('closedAt' in resource.data) && onlyChanges(closeKeys())
+          && hasText('closedNote', 3) && incoming().closedAt == request.time && incoming().closedByUid == request.auth.uid;
+        allow update: if can(farmId, ['trace_edit']) && goodComplaint() && keepsCopy('complaints', id)
+          && !changed().hasAny(closeKeys().concat(['demo', 'by', 'byUid', 'atServer']));
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Concerns raised by people who work here. Private: only the person who wrote it and the people chosen to handle them.
+      match /concerns/{id} {
+        function closeKeys() { return ['closedAt', 'closedBy', 'closedByUid', 'closedNote']; }
+        allow read: if can(farmId, ['concern_view']) || (isMember(farmId) && resource.data.byUid == request.auth.uid);
+        allow create: if safeId(id) && isMember(farmId) && hasText('what', 3) && stamped() && incoming().date is string && incoming().date.size() == 10
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() && !incoming().keys().hasAny(closeKeys())));
+        allow update: if can(farmId, ['concern_view']) && !('closedAt' in resource.data) && onlyChanges(closeKeys())
+          && hasText('closedNote', 3) && incoming().closedAt == request.time && incoming().closedByUid == request.auth.uid;
+        // What was said is never changed. Only the plan for sorting it out can be.
+        allow update: if can(farmId, ['concern_view']) && onlyChanges(['action', 'actionOwner', 'actionDue', 'historyId', 'updatedAt']) && keepsCopy('concerns', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+
+      // ---------- water, soil and tests ----------
+      function seesTests() { return can(farmId, ['test_view', 'test_add', 'test_edit']); }
+      function goodDate() { return incoming().date is string && incoming().date.size() == 10; }
+      // The parts of a record that say who made it are never changed.
+      function sameMaker() { return !changed().hasAny(['demo', 'by', 'byUid', 'atServer']); }
+      match /waterSources/{id} {
+        allow read: if seesTests() || seesTrace();
+        allow create: if safeId(id) && can(farmId, ['test_edit']) && hasText('name', 1) && notNegative('permitMax') && notNegative('testEvery') && (!markedDemo() || isAdmin(farmId));
+        allow update: if can(farmId, ['test_edit']) && hasText('name', 1) && notNegative('permitMax') && notNegative('testEvery') && !('demo' in changed()) && keepsCopy('waterSources', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /waterUse/{id} {
+        function good() { return safeId(incoming().sourceId) && goodDate() && incoming().qty is number && incoming().qty >= 0 && notNegative('meter'); }
+        allow read: if seesTests();
+        allow create: if safeId(id) && can(farmId, ['test_add', 'test_edit']) && good() && stamped() && (!markedDemo() || isAdmin(farmId));
+        allow update: if can(farmId, ['test_edit']) && good() && sameMaker() && keepsCopy('waterUse', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Limits always say where they come from and when that was checked.
+      match /testLimits/{id} {
+        function good() {
+          return hasText('name', 1) && hasText('source', 2) && incoming().checked is string && incoming().checked.size() == 10
+            && notNegative('min') && notNegative('max') && (incoming().get('min', null) is number || incoming().get('max', null) is number);
+        }
+        allow read: if seesTests();
+        allow create: if safeId(id) && can(farmId, ['test_edit']) && good() && (!markedDemo() || isAdmin(farmId));
+        allow update: if can(farmId, ['test_edit']) && good() && !('demo' in changed()) && keepsCopy('testLimits', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Lab results. A failed one must say what will be done and by whom, and every lot it names must be on hold.
+      match /labTests/{id} {
+        function closeKeys() { return ['closedAt', 'closedBy', 'closedByUid', 'closedNote']; }
+        function nowHeld(lots) {
+          return lots.size() == 0 || getAfter(/databases/$(database)/documents/farms/$(farmId)/lotStatus/held).data.ids.toSet().hasAll(lots);
+        }
+        function good(before) {
+          return hasText('kind', 2) && goodDate() && incoming().result in ['pass', 'fail', 'wait'] && incoming().items is list && incoming().items.size() <= 400
+            && incoming().lotIds is list && incoming().lotIds.size() <= 40
+            && (incoming().result != 'fail' || (hasText('action', 3) && hasText('actionOwner', 1)))
+            && nowHeld(incoming().lotIds.toSet().difference(before.toSet()));
+        }
+        allow read: if seesTests() || seesTrace();
+        allow create: if safeId(id) && stamped() && ((isAdmin(farmId) && markedDemo())
+          || (can(farmId, ['test_add', 'test_edit']) && !markedDemo() && !incoming().keys().hasAny(closeKeys()) && good([])));
+        allow update: if can(farmId, ['test_edit']) && resource.data.result == 'fail' && !('closedAt' in resource.data) && onlyChanges(closeKeys())
+          && hasText('closedNote', 3) && incoming().closedAt == request.time && incoming().closedByUid == request.auth.uid;
+        // Someone who records tests may add the results to one that is waiting. Any other change needs test_edit.
+        allow update: if can(farmId, resource.data.result == 'wait' ? ['test_add', 'test_edit'] : ['test_edit'])
+          && good(resource.data.lotIds) && sameMaker() && !changed().hasAny(closeKeys()) && keepsCopy('labTests', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /soilRecords/{id} {
+        function good() { return incoming().type in ['fumigate', 'sterilise', 'media', 'recycle', 'rotation', 'care'] && goodDate() && hasText('place', 1) && notNegative('qty'); }
+        allow read: if seesTests();
+        allow create: if safeId(id) && can(farmId, ['test_add', 'test_edit']) && good() && stamped() && (!markedDemo() || isAdmin(farmId));
+        allow update: if can(farmId, ['test_edit']) && good() && sameMaker() && keepsCopy('soilRecords', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // Wash water checks, water changes and anything put on produce after harvest. A reading outside its limits needs an answer.
+      match /washRecords/{id} {
+        function good() {
+          return incoming().type in ['check', 'change', 'treat'] && goodDate() && incoming().ok is bool && (incoming().ok || hasText('action', 3))
+            && incoming().lotIds is list && incoming().lotIds.size() <= 60;
+        }
+        allow read: if seesTests() || seesTrace();
+        allow create: if safeId(id) && can(farmId, ['test_add', 'test_edit']) && good() && stamped() && (!markedDemo() || isAdmin(farmId));
+        allow update: if can(farmId, ['test_edit']) && good() && sameMaker() && keepsCopy('washRecords', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+
+      // ---------- timesheets ----------
+      // One record per person per day. A person with a login sees and confirms only their own. Approving locks it.
+      match /timeSheets/{id} {
+        function approveKeys() { return ['approvedAtServer', 'approvedBy', 'approvedByUid']; }
+        function sayKeys() { return ['workerSays', 'workerNote', 'workerAt', 'workerBy', 'workerUid', 'workerHow']; }
+        function goodSheet() {
+          return incoming().date is string && incoming().date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && safeId(incoming().staffId) && id == incoming().date + '_' + incoming().staffId
+            && hasText('staffName', 1) && incoming().hours is number && incoming().hours >= 0 && incoming().hours <= 24 && incoming().lines is list && incoming().lines.size() <= 25;
+        }
+        // The login on the sheet must be the one on the staff list, so nobody can be given another person's hours to confirm.
+        function rightLogin() { return incoming().loginUid == get(/databases/$(database)/documents/farms/$(farmId)/staff/$(incoming().staffId)).data.get('loginUid', ''); }
+        function locked() { return 'approvedAtServer' in resource.data; }
+        function own() { return resource.data.loginUid == request.auth.uid; }
+        function saying() { return onlyChanges(sayKeys()) && incoming().workerAt == request.time && incoming().workerUid == request.auth.uid; }
+        allow read: if can(farmId, ['time_view', 'time_add', 'time_approve']) || (isMember(farmId) && resource.data.loginUid == request.auth.uid);
+        allow create: if can(farmId, ['time_add', 'time_approve']) && goodSheet() && stamped()
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() && rightLogin() && !incoming().keys().hasAny(approveKeys().concat(sayKeys()))));
+        allow update: if isMember(farmId) && own() && saying() && resource.data.get('workerSays', '') != 'ok' && incoming().workerHow == 'self'
+          && (incoming().workerSays == 'ok' || (incoming().workerSays == 'wrong' && hasText('workerNote', 3)));
+        // Someone without a login is shown the hours; who showed them is recorded.
+        allow update: if can(farmId, ['time_add', 'time_approve']) && resource.data.loginUid == '' && saying() && !('workerSays' in resource.data)
+          && incoming().workerSays == 'ok' && incoming().workerHow == 'shown';
+        // Approve once. Not while the worker disagrees, and not your own hours unless you are an admin.
+        allow update: if can(farmId, ['time_approve']) && !locked() && onlyChanges(approveKeys()) && incoming().approvedAtServer == request.time && incoming().approvedByUid == request.auth.uid
+          && resource.data.get('workerSays', '') != 'wrong' && (!own() || isAdmin(farmId));
+        // Change or correct. The old version is kept, and the worker is asked again.
+        allow update: if can(farmId, locked() ? ['time_approve'] : ['time_add', 'time_approve']) && (!locked() || !own() || isAdmin(farmId)) && goodSheet() && sameMaker()
+          && !changed().hasAny(approveKeys().concat(['date', 'staffId', 'staffName', 'loginUid'])) && !incoming().keys().hasAny(sayKeys()) && keepsCopy('timeSheets', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // What people are paid. Admins only. Rates are added, never changed; a mistake is put away.
+      match /payRates/{id} {
+        allow read: if isAdmin(farmId);
+        allow create: if safeId(id) && isAdmin(farmId) && incoming().type in ['hour', 'piece', 'min'] && incoming().rate is number && incoming().rate > 0 && hasText('from', 10) && stamped();
+        allow update: if isAdmin(farmId) && onlyChanges(['archived', 'archivedAt', 'archivedBy']) && incoming().archived == true;
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+
+      // ---------- audit centre ----------
+      function seesAudit() { return can(farmId, ['audit_view', 'audit_edit', 'audit_approve']); }
+      function runsAudit() { return can(farmId, ['audit_edit', 'audit_approve']); }
+      function shutKeys() { return ['closedAt', 'closedBy', 'closedByUid', 'closedNote']; }
+      function shutNow() { return hasText('closedNote', 3) && incoming().closedAt == request.time && incoming().closedByUid == request.auth.uid; }
+      match /auditLists/{id} {
+        function good() { return hasText('name', 1) && incoming().items is list && incoming().items.size() <= 500; }
+        allow read: if seesAudit();
+        allow create: if safeId(id) && can(farmId, ['audit_approve']) && good() && stamped();
+        allow update: if can(farmId, ['audit_approve']) && good() && !changed().hasAny(['by', 'byUid', 'atServer']);
+      }
+      // A check keeps the questions it was started with. Finishing it is done once and locks every answer.
+      match /audits/{id} {
+        allow read: if seesAudit();
+        allow create: if safeId(id) && runsAudit() && hasText('name', 1) && incoming().items is list && incoming().items.size() > 0 && incoming().items.size() <= 500 && stamped()
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() && !incoming().keys().hasAny(shutKeys())));
+        allow update: if can(farmId, ['audit_approve']) && !('closedAt' in resource.data) && onlyChanges(shutKeys().concat(['counts'])) && shutNow();
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /auditAnswers/{id} {
+        function good() {
+          return safeId(incoming().auditId) && safeId(incoming().itemId) && id == incoming().auditId + '_' + incoming().itemId && incoming().answer in ['yes', 'no', 'na']
+            && (incoming().answer == 'yes' || hasText('comment', 3)) && stamped()
+            && ((isAdmin(farmId) && markedDemo())
+              || (!markedDemo() && !('closedAt' in get(/databases/$(database)/documents/farms/$(farmId)/audits/$(incoming().auditId)).data)));
+        }
+        allow read: if seesAudit();
+        allow create: if id.matches('^[A-Za-z0-9_-]{1,170}$') && runsAudit() && good();
+        allow update: if runsAudit() && !('demo' in resource.data) && good();
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /auditActions/{id} {
+        function good() { return hasText('what', 3) && hasText('owner', 1); }
+        allow read: if seesAudit();
+        allow create: if safeId(id) && runsAudit() && good() && stamped() && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() && !incoming().keys().hasAny(shutKeys())));
+        allow update: if runsAudit() && !('closedAt' in resource.data) && onlyChanges(shutKeys()) && shutNow();
+        allow update: if runsAudit() && !('closedAt' in resource.data) && good() && sameMaker() && !changed().hasAny(shutKeys()) && keepsCopy('auditActions', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /farmPlans/{id} {
+        allow read: if seesAudit();
+        allow create: if safeId(id) && runsAudit() && hasText('title', 1) && (!markedDemo() || isAdmin(farmId));
+        allow update: if runsAudit() && hasText('title', 1) && !('demo' in changed()) && keepsCopy('farmPlans', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      match /monthFigures/{id} {
+        function good() { return incoming().month is string && incoming().month.matches('^[0-9]{4}-[0-9]{2}$') && hasText('type', 1) && incoming().qty is number && incoming().qty >= 0; }
+        allow read: if seesAudit();
+        allow create: if safeId(id) && runsAudit() && good() && stamped() && (!markedDemo() || isAdmin(farmId));
+        allow update: if runsAudit() && good() && sameMaker() && keepsCopy('monthFigures', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+
+      // Labels, safety sheets, invoices, certificates and photos. "area" says which part of the farm records a file belongs to.
+      match /farmFiles/{id} {
+        function mayAddFile() {
+          return (incoming().area == 'chem' && can(farmId, ['chem_add', 'chem_edit']))
+            || (incoming().area == 'people' && can(farmId, ['staff_edit']))
+            || (incoming().area == 'trace' && can(farmId, ['trace_edit']))
+            || (incoming().area == 'tests' && can(farmId, ['test_add', 'test_edit']))
+            || (incoming().area == 'audit' && can(farmId, ['audit_edit', 'audit_approve']))
+            || (incoming().area == 'expense' && can(farmId, ['exp_edit', 'exp_approve']))
+            || (incoming().area == 'payment' && can(farmId, ['inv_pay']))
+            || (incoming().area == 'safety' && (can(farmId, ['safety_edit'])
+              || (isMember(farmId) && get(/databases/$(database)/documents/farms/$(farmId)/incidents/$(incoming().linkId)).data.byUid == request.auth.uid)));
+        }
+        allow read: if (resource.data.area == 'chem' && seesChemicals()) || (resource.data.area == 'people' && seesStaff())
+          || (resource.data.area == 'safety' && seesSafety()) || (resource.data.area == 'trace' && seesTrace())
+          || (resource.data.area == 'tests' && seesTests()) || (resource.data.area == 'audit' && seesAudit())
+          || (resource.data.area == 'expense' && can(farmId, ['exp_view', 'exp_edit', 'exp_approve'])) || (resource.data.area == 'payment' && can(farmId, ['inv_pay', 'inv_edit']));
+        allow create: if safeId(id) && safeId(incoming().linkId) && mayAddFile() && stamped() && !markedDemo()
+          && incoming().get('mimeType', '') in ['application/pdf', 'image/jpeg', 'image/png']
+          && incoming().fileData is string && incoming().fileData.size() <= 1040000;
+        allow delete: if isAdmin(farmId);
+      }
+
       // Spray recipes: only an admin approves or changes one.
       match /sprayRegister/{id} {
         allow read: if can(farmId, ['ops_spray', 'ops_view', 'ops_edit']);

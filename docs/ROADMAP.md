@@ -10,6 +10,18 @@ Order is a suggestion; Chintan decides. "Now" items block selling to a second fa
 5. **Privacy policy and terms.** Needed before other farms join. A lawyer should check them.
 6. **Decide on the "bulk mark delivered" (unsigned) action**: keep, limit to admins, or remove.
 
+## Audit records, agreed 26 Dec 2026 (one pull request per section, in this order)
+1. Chemicals and equipment: built. Products, stock, store checks, disposal, equipment, full spray record with approval, harvest stop.
+2. People and safety: built. Staff with or without a login, contractors, certificates with expiry warnings on the spray form, safety reports, hazards, first aid checks, visitors.
+3. Trace and recall: built. Lot codes, lots on invoices and slips, tracing both ways, balance by crop, holds, real and practice recalls, complaints, private staff concerns, certificate number on invoices for certified crops.
+4. Water, soil and tests: built. Lab results judged against limits the farm enters with a source, failed tests hold lots, water sources, permits and use, soil and growing media, wash checks and treatments. No limits are built in. Report lines are editable until a sample water report arrives.
+5. Audit centre: built. Checklists with the records FarmWise found beside each question, one list of open actions, plans and monthly figures, SOPs and training, and an audit pack in PDF or Excel. The farm pastes in its scheme's own question list. Still to do: a ready list for NZGAP once we have it.
+6. Harvest timesheets: built. A crew day sheet, workers confirm, a manager approves, then reports of kg an hour and labour cost, and a payroll file. No tax or leave.
+7. Money: built. Expenses with receipts, bills to pay, payments from buyers as their own records with a receipt PDF, money by month, and cost by crop or block. Not built: one bill split over several crops, refunds and credit notes.
+8. Xero, then MYOB. Both need a small server that keeps the keys secret. FarmWise stays the farm system, not the ledger.
+
+Waiting on Chintan: the NZGAP checklist and a sample water report. Until then those lists stay editable in the app. Do not say the app is GlobalG.A.P. compliant.
+
 ## UI/UX redesign (priority)
 Chintan wants a premium, polished look and said the design work will happen in Claude Code. Questions to ask him first: a reference app he likes, keep or change the forest/cream/gold palette, redesign everything vs bug pass first. Mobile-first for the spray calculator and packing slips (used in the field). Keep one file unless he agrees otherwise.
 

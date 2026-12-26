@@ -245,7 +245,7 @@ service cloud.firestore {
         allow read: if growing() && can(farmId, ['ops_view', 'ops_edit', 'harvest_view', addKey()]);
         // People who trace a lot or link a test to it need the planting and harvest records, but not the rest.
         allow read: if col in ['harvest', 'transplantLogs', 'germBatches'] && can(farmId, ['trace_view', 'trace_edit', 'trace_approve', 'test_view', 'test_add', 'test_edit']);
-        allow read: if col == 'harvest' && can(farmId, ['inv_create', 'inv_edit']);
+        allow read: if col == 'harvest' && can(farmId, ['inv_create', 'inv_edit', 'time_view', 'time_add', 'time_approve']);
         allow create: if growing() && safeId(id) && (moving(farmId) || (notNegative('qty') && notNegative('kg') && notNegative('crates')
           && (!('phiOverride' in incoming()) || (col == 'harvest' && earlyHarvestAllowed())) && (!('lot' in incoming()) || (hasText('lot', 3) && incoming().lot.size() <= 60))
           && can(farmId, ['ops_edit', addKey()])));
@@ -296,7 +296,8 @@ service cloud.firestore {
                   'complaints': ['trace_edit'], 'concerns': ['concern_view'],
                   'labTests': ['test_add', 'test_edit'], 'waterSources': ['test_edit'], 'waterUse': ['test_edit'], 'testLimits': ['test_edit'],
                   'soilRecords': ['test_edit'], 'washRecords': ['test_edit'],
-                  'auditActions': ['audit_edit', 'audit_approve'], 'farmPlans': ['audit_edit', 'audit_approve'], 'monthFigures': ['audit_edit', 'audit_approve']}[incoming().col];
+                  'auditActions': ['audit_edit', 'audit_approve'], 'farmPlans': ['audit_edit', 'audit_approve'], 'monthFigures': ['audit_edit', 'audit_approve'],
+                  'timeSheets': ['time_add', 'time_approve']}[incoming().col];
         }
         // Old copies are as private as the record itself, so a list must ask for one kind of record at a time.
         function whoCanRead() {
@@ -306,12 +307,13 @@ service cloud.firestore {
             : resource.data.col == 'harvest' ? ['ops_view', 'ops_edit', 'harvest_view', 'trace_view', 'trace_edit']
             : resource.data.col in ['labTests', 'waterSources', 'waterUse', 'testLimits', 'soilRecords', 'washRecords'] ? ['test_view', 'test_add', 'test_edit']
             : resource.data.col in ['auditActions', 'farmPlans', 'monthFigures'] ? ['audit_view', 'audit_edit', 'audit_approve']
+            : resource.data.col == 'timeSheets' ? ['time_view', 'time_add', 'time_approve']
             : resource.data.col == 'invoices' ? ['inv_view'] : resource.data.col == 'concerns' ? ['concern_view'] : ['trace_view', 'trace_edit', 'trace_approve'];
         }
         function asItWas() { return get(/databases/$(database)/documents/farms/$(farmId)/$(incoming().col)/$(incoming().recId)).data; }
         allow read: if isAdmin(farmId) || can(farmId, whoCanRead());
         allow create: if safeId(id) && incoming().col in ['sprayLogs', 'chemicals', 'equipment', 'staff', 'contractors', 'certificates', 'incidents', 'hazards', 'harvest', 'invoices', 'boughtIn', 'complaints', 'concerns',
-            'labTests', 'waterSources', 'waterUse', 'testLimits', 'soilRecords', 'washRecords', 'auditActions', 'farmPlans', 'monthFigures'] && safeId(incoming().recId)
+            'labTests', 'waterSources', 'waterUse', 'testLimits', 'soilRecords', 'washRecords', 'auditActions', 'farmPlans', 'monthFigures', 'timeSheets'] && safeId(incoming().recId)
           && can(farmId, whoCanChange()) && stamped() && incoming().before == asItWas()
           && markedDemo() == (asItWas().get('demo', false) == true)
           && ((asItWas().get('approvedAtServer', null) == null && !(incoming().col in ['incidents', 'invoices', 'complaints', 'concerns', 'labTests', 'waterUse', 'soilRecords', 'washRecords', 'auditActions', 'monthFigures'])) || hasText('reason', 3));
@@ -611,6 +613,44 @@ service cloud.firestore {
         allow read: if seesTests() || seesTrace();
         allow create: if safeId(id) && can(farmId, ['test_add', 'test_edit']) && good() && stamped() && (!markedDemo() || isAdmin(farmId));
         allow update: if can(farmId, ['test_edit']) && good() && sameMaker() && keepsCopy('washRecords', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+
+      // ---------- timesheets ----------
+      // One record per person per day. A person with a login sees and confirms only their own. Approving locks it.
+      match /timeSheets/{id} {
+        function approveKeys() { return ['approvedAtServer', 'approvedBy', 'approvedByUid']; }
+        function sayKeys() { return ['workerSays', 'workerNote', 'workerAt', 'workerBy', 'workerUid', 'workerHow']; }
+        function goodSheet() {
+          return incoming().date is string && incoming().date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && safeId(incoming().staffId) && id == incoming().date + '_' + incoming().staffId
+            && hasText('staffName', 1) && incoming().hours is number && incoming().hours >= 0 && incoming().hours <= 24 && incoming().lines is list && incoming().lines.size() <= 25;
+        }
+        // The login on the sheet must be the one on the staff list, so nobody can be given another person's hours to confirm.
+        function rightLogin() { return incoming().loginUid == get(/databases/$(database)/documents/farms/$(farmId)/staff/$(incoming().staffId)).data.get('loginUid', ''); }
+        function locked() { return 'approvedAtServer' in resource.data; }
+        function own() { return resource.data.loginUid == request.auth.uid; }
+        function saying() { return onlyChanges(sayKeys()) && incoming().workerAt == request.time && incoming().workerUid == request.auth.uid; }
+        allow read: if can(farmId, ['time_view', 'time_add', 'time_approve']) || (isMember(farmId) && resource.data.loginUid == request.auth.uid);
+        allow create: if can(farmId, ['time_add', 'time_approve']) && goodSheet() && stamped()
+          && ((isAdmin(farmId) && markedDemo()) || (!markedDemo() && rightLogin() && !incoming().keys().hasAny(approveKeys().concat(sayKeys()))));
+        allow update: if isMember(farmId) && own() && saying() && resource.data.get('workerSays', '') != 'ok' && incoming().workerHow == 'self'
+          && (incoming().workerSays == 'ok' || (incoming().workerSays == 'wrong' && hasText('workerNote', 3)));
+        // Someone without a login is shown the hours; who showed them is recorded.
+        allow update: if can(farmId, ['time_add', 'time_approve']) && resource.data.loginUid == '' && saying() && !('workerSays' in resource.data)
+          && incoming().workerSays == 'ok' && incoming().workerHow == 'shown';
+        // Approve once. Not while the worker disagrees, and not your own hours unless you are an admin.
+        allow update: if can(farmId, ['time_approve']) && !locked() && onlyChanges(approveKeys()) && incoming().approvedAtServer == request.time && incoming().approvedByUid == request.auth.uid
+          && resource.data.get('workerSays', '') != 'wrong' && (!own() || isAdmin(farmId));
+        // Change or correct. The old version is kept, and the worker is asked again.
+        allow update: if can(farmId, locked() ? ['time_approve'] : ['time_add', 'time_approve']) && (!locked() || !own() || isAdmin(farmId)) && goodSheet() && sameMaker()
+          && !changed().hasAny(approveKeys().concat(['date', 'staffId', 'staffName', 'loginUid'])) && !incoming().keys().hasAny(sayKeys()) && keepsCopy('timeSheets', id);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // What people are paid. Admins only. Rates are added, never changed; a mistake is put away.
+      match /payRates/{id} {
+        allow read: if isAdmin(farmId);
+        allow create: if safeId(id) && isAdmin(farmId) && incoming().type in ['hour', 'piece', 'min'] && incoming().rate is number && incoming().rate > 0 && hasText('from', 10) && stamped();
+        allow update: if isAdmin(farmId) && onlyChanges(['archived', 'archivedAt', 'archivedBy']) && incoming().archived == true;
         allow delete: if isAdmin(farmId) && isDemo();
       }
 

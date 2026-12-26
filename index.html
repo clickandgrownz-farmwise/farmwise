@@ -2039,6 +2039,17 @@ Please find attached your account statement..."></textarea></div>
     </div>
     </div>
 
+    <!-- TIMESHEETS -->
+    <div class="page" id="page-timesheets">
+      <div class="page-header-row page-header">
+        <div><h1>Timesheets</h1><p>Hours for each person, split over crops and jobs.</p></div>
+        <div class="gap-8" id="ts-actions"></div>
+      </div>
+      <div class="sp-tabs" id="ts-tabs"></div>
+      <div id="ts-note" class="sp-muted" style="margin-bottom:12px;"></div>
+      <div id="ts-body"></div>
+    </div>
+
     <!-- WATER, SOIL AND TESTS -->
     <div class="page" id="page-water">
       <div class="page-header-row page-header">
@@ -5255,6 +5266,7 @@ function _origShowPage(name){
   if(name==='ipmlog'){renderIPMLog();}
   if(name==='sprayregister'){renderSprayRegister();}
   if(name==='audit'){auRender();}
+  if(name==='timesheets'){tsShow();}
   if(name==='settings'){updateSettingsGmailUI();if(currentUserRole==='admin')loadUsersList();updateNotifUI();loadNotifSettings();}
   if(name==='my-profile'){loadMyProfile();}
   if(name==='people'){ppRender();}
@@ -6729,6 +6741,9 @@ const ALL_PERMISSIONS = [
   { key: 'test_view',    label: 'View Water, Soil & Lab Tests', group: 'Water, Soil & Tests' },
   { key: 'test_add',     label: 'Record Lab Results, Water Use, Soil Work & Wash Checks', group: 'Water, Soil & Tests' },
   { key: 'test_edit',    label: 'Manage Water Sources & Limits, Correct Records, Close Failed Tests', group: 'Water, Soil & Tests' },
+  { key: 'time_view',    label: 'View Timesheets & Reports (no pay)', group: 'Timesheets' },
+  { key: 'time_add',     label: 'Fill In Hours for the Crew', group: 'Timesheets' },
+  { key: 'time_approve', label: 'Approve & Correct Hours', group: 'Timesheets' },
   { key: 'audit_view',   label: 'View Audit Centre & Download Audit Pack', group: 'Audit Centre' },
   { key: 'audit_edit',   label: 'Answer Checklists, Manage Actions & Plans', group: 'Audit Centre' },
   { key: 'audit_approve', label: 'Finish Checks & Manage Question Lists', group: 'Audit Centre' },
@@ -6738,7 +6753,7 @@ const ALL_PERMISSIONS = [
 
 const ROLE_PRESETS = {
   admin: ALL_PERMISSIONS.map(p => p.key),
-  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit','staff_view','staff_edit','safety_view','safety_edit','trace_view','trace_edit','trace_approve','test_view','test_add','test_edit','audit_view','audit_edit','audit_approve'],
+  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit','staff_view','staff_edit','safety_view','safety_edit','trace_view','trace_edit','trace_approve','test_view','test_add','test_edit','audit_view','audit_edit','audit_approve','time_view','time_add','time_approve'],
   accounts: ['inv_view','inv_pay','inv_send','ps_view','buy_view','sales_view','exp_view','exp_edit','stmt_view','stmt_send','aging_view','docs_view'],
   driver: ['ps_view','ps_deliver','inv_view','ops_view','ops_transplant'],
   custom: []
@@ -7175,6 +7190,7 @@ const MENU_CONFIG = [
   },
   { type: 'standalone', label: 'Users', page: 'users-manage', permission: 'settings_access', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
   { type: 'standalone', label: 'My Profile', page: 'my-profile', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>' },
+  { type: 'standalone', label: 'Timesheets', page: 'timesheets', icon: '<path d="M12 7v5l3 2"/>' },
   { type: 'standalone', label: 'Audit centre', page: 'audit', icon: '<path d="M8 12l3 3 5-6"/>' },
   { type: 'standalone', label: 'Water, soil and tests', page: 'water', icon: '<path d="M9 3h6"/>' },
   { type: 'standalone', label: 'Trace and recall', page: 'trace', icon: '<path d="M9 15l6-6"/>' },
@@ -7189,7 +7205,7 @@ const PAGE_PERMISSIONS = {
   'aging':'aging_view','comms':'comms_view','documents':'docs_view',
   'germination':'ops_view','transplant':'ops_view','spraylog':'ops_spray',
   'nutrientlog':'ops_nutrient','ipmlog':'ops_ipm','sprayregister':'ops_spray','spray':'ops_spray',
-  'chemicals':'chem_view','equipment':'chem_view','trace':'trace_view','water':'test_view','audit':'audit_view','sops':'ops_sops','cropregister':'ops_view','tasks':'admin_tasks','settings':'settings_access','my-profile':'dashboard','users-manage':'settings_access'
+  'chemicals':'chem_view','equipment':'chem_view','trace':'trace_view','water':'test_view','audit':'audit_view','timesheets':'time_view','sops':'ops_sops','cropregister':'ops_view','tasks':'admin_tasks','settings':'settings_access','my-profile':'dashboard','users-manage':'settings_access'
 };
 function canSeePage(page) {
   if (!page || page==='dashboard' || page==='my-profile' || page==='people' || page==='visitor-register') return true;
@@ -7198,6 +7214,7 @@ function canSeePage(page) {
   if (page==='chemicals' || page==='equipment') return currentUserRole==='admin' || hasPermission('chem_view') || hasPermission('chem_add') || hasPermission('chem_edit');
   if (page==='trace') return currentUserRole==='admin' || trSees();
   if (page==='water') return currentUserRole==='admin' || waSees();
+  if (page==='timesheets') return currentUserRole==='admin' || tsSees() || !!tsMe();
   if (page==='audit') return currentUserRole==='admin' || auSees() || hasPermission('ops_sops');
   if (currentUserRole==='admin') return true;
   const perm = PAGE_PERMISSIONS[page];
@@ -14426,7 +14443,7 @@ var FW_NAV = [
   { title:'Sales', items:[ ['invoices','Invoices','inv'], ['packingslips','Packing slips','truck'], ['buyers','Buyers','users'], ['products','Products','box'], ['statements','Statements','list'], ['aging','Aging report','clock'] ] },
   { title:'Money', items:[ ['sales','Sales report','chart'], ['expenses','Expenses','wallet'], ['rebates','Rebates','pct'] ] },
   { title:'Growing', items:[ ['cropregister','Crop list','list'], ['germination','Germination','sprout'], ['transplant','Transplant','move'], ['spray','Spray','drop'], ['chemicals','Chemicals','lock'], ['equipment','Equipment','wrench'], ['nutrientlog','Nutrients','flask'], ['ipmlog','Pest control (IPM)','bug'], ['harvestlog','Harvest','basket'] ] },
-  { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['people','People and safety','badge'], ['water','Water, soil, tests','tube'], ['trace','Trace and recall','link'], ['audit','Audit centre','book'] ] },
+  { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['people','People and safety','badge'], ['timesheets','Timesheets','clock'], ['water','Water, soil, tests','tube'], ['trace','Trace and recall','link'], ['audit','Audit centre','book'] ] },
   { title:'Admin', items:[ ['users-manage','Users','users'], ['settings','Settings','gear'], ['my-profile','My profile','person'] ] }
 ];
 
@@ -14593,7 +14610,7 @@ function renderDashboard() {
     att.push({ ic:'truck', cls:'fw-info', t:c.slips.length + ' packing slip' + (c.slips.length === 1 ? '' : 's') + ' waiting for a signature', s:getBuyerName(s0.buyerId) + (s0.number ? ', ' + s0.number : '') + (c.slips.length > 1 ? ' and ' + (c.slips.length - 1) + ' more' : ''), a:'Open slips', go:"showPage('packingslips')" });
   }
   if (ops) fwHarvestHolds(today).forEach(function(hh){ att.push(hh); });
-  ceAttention(today).concat(ppAttention(today), trAttention(today), waAttention(today), auAttention(today)).forEach(function(x){ att.push(x); });
+  ceAttention(today).concat(ppAttention(today), trAttention(today), waAttention(today), auAttention(today), tsAttention(today)).forEach(function(x){ att.push(x); });
   if (canSeePage('sops') && c.sops.length) {
     att.push({ ic:'book', cls:'fw-none', t:c.sops.length + ' SOP review' + (c.sops.length === 1 ? ' is' : 's are') + ' overdue', s:(c.sops[0].title || c.sops[0].name || 'SOP') + (c.sops.length > 1 ? ' and ' + (c.sops.length - 1) + ' more' : ''), a:'Review', go:"showPage('sops')" });
   }
@@ -14813,7 +14830,7 @@ function fwRenderActivity(fin, ops) {
 // ===== DEMO DATA =====
 // Loads a made-up farm (buyers, crops, invoices, growing records, sprays, SOPs and more) so every page has something to show.
 // Every record is tagged demo:true, and "Remove demo data" deletes only records with that tag. Admins only.
-var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','lotMoves','boughtIn','holds','recalls','complaints','concerns','waterSources','waterUse','testLimits','labTests','soilRecords','washRecords','audits','auditAnswers','auditActions','farmPlans','monthFigures','history'];
+var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','lotMoves','boughtIn','holds','recalls','complaints','concerns','waterSources','waterUse','testLimits','labTests','soilRecords','washRecords','audits','auditAnswers','auditActions','farmPlans','monthFigures','timeSheets','payRates','history'];
 
 function fwDemoDay(offset) { var d = new Date(); d.setDate(d.getDate() + offset); return fwLocalDate(d); }
 // A simple drawn line used as the demo signature (an SVG picture, no real person's signature).
@@ -15044,13 +15061,24 @@ function fwDemoBuild() {
   add('washRecords', stamp({ type:'check', date:D(-2), time:'07:40', place:'Packhouse wash tank', operator:'Sam Lee', sourceId:WS.rain, sourceName:'Packhouse town water', ok:true, action:'', readings:[{ name:'Sanitiser', result:'60', unit:'ppm', min:null, max:null, state:'none' }, { name:'pH', result:'6.8', unit:'', min:null, max:null, state:'none' }], lotIds:[H.b2.id], lotNames:[H.b2.lot], notes:'' })); add('washRecords', stamp({ type:'change', date:D(-2), time:'12:10', place:'Packhouse wash tank', operator:'Sam Lee', sourceId:WS.rain, sourceName:'Packhouse town water', ok:true, action:'', why:'Water was cloudy. Tank scrubbed and refilled.', lotIds:[], lotNames:[], notes:'' }));
 
   // Audit centre: a finished check, one action, plans and figures
-  var AUD = newId('audits'), says = { s1:['yes', 'Jane Smith is in charge', 'Notice in the packhouse'], s6:['yes', '', 'Paper sign-off sheets, office folder 2'], s2:['no', 'Not written down this year', ''], s28:['na', 'We only wash in town water', ''], s37:['no', 'Bills are kept but not added up', 'Office folder'] };
+  var AUD = newId('audits'), says = { s1:['yes', 'Jane Smith is in charge', 'Notice in the packhouse'], s6:['yes', '', 'Paper sign-off sheets, office folder 2'], s2:['no', 'Not written down this year', ''], s29:['na', 'We only wash in town water', ''], s38:['no', 'Bills are kept but not added up', 'Office folder'] };
   add('audits', stamp({ name:'Own check before the audit', type:'self', auditor:'Jane Smith', date:D(-15), from:D(-380), to:D(-15), listId:'', listName:AU_STARTNAME, items:auStarter(), closedAt:ts, closedBy:who, closedByUid:ceUid(), closedNote:'Ready apart from the yearly review and the energy figures.', counts:{ yes:AU_START.length - 3, no:2, na:1, left:0 } }), AUD);
   auStarter().forEach(function (i) { var x = says[i.id] || ['yes', '', '']; add('auditAnswers', stamp({ auditId:AUD, itemId:i.id, answer:x[0], comment:x[1], proof:x[2], hasFile:false }), AUD + '_' + i.id); });
   add('auditActions', stamp({ date:D(-15), from:'audit', auditId:AUD, itemId:'s2', about:'Own check before the audit: yearly review', what:'Hold the yearly review and write down what was decided.', owner:'Jane Smith', due:D(9) }));
-  add('auditActions', stamp({ date:D(-15), from:'audit', auditId:AUD, itemId:'s37', about:'Own check before the audit: energy', what:'Add up the power and diesel bills each month.', owner:'Sam Lee', due:D(-4), closedAt:ts, closedBy:who, closedByUid:ceUid(), closedNote:'Six months added.' }));
+  add('auditActions', stamp({ date:D(-15), from:'audit', auditId:AUD, itemId:'s38', about:'Own check before the audit: energy', what:'Add up the power and diesel bills each month.', owner:'Sam Lee', due:D(-4), closedAt:ts, closedBy:who, closedByUid:ceUid(), closedNote:'Six months added.' }));
   [['improve', 'Less waste at packing', 'About 6 in 100 heads are thrown out.', 'Fewer than 3 in 100 by next season.', 'Check tip burn weekly. Train pickers on grading.', 200], ['nature', 'Native planting by the creek', 'Bare bank, 60 m long.', '200 plants in the ground.', 'Plant in autumn, weed in spring.', 25], ['waste', 'Plastic and cardboard', 'All in one bin.', 'Two thirds recycled.', 'Separate bins at the packhouse. Ask suppliers to take trays back.', 120]].forEach(function (p) { add('farmPlans', { kind:p[0], title:p[1], now:p[2], goal:p[3], steps:p[4], outcome:'', owner:'Jane Smith', reviewDate:D(p[5]), archived:false }); });
   for (var fm = 1; fm <= 6; fm++) { var mon = D(-30 * fm).slice(0, 7); add('monthFigures', stamp({ month:mon, type:'Electricity', qty:1840 - fm * 55, unit:'kWh', notes:'From the power bill' })); add('monthFigures', stamp({ month:mon, type:'Diesel', qty:120 + fm * 4, unit:'L', notes:'' })); }
+
+  // Timesheets: three days for the crew, the last one still to approve, with made-up rates
+  [['min', '', 20, 'Demo figure, not a real minimum wage'], ['hour', '', 25, ''], ['hour', W.jane, 34, '']].forEach(function (x) { add('payRates', stamp({ type:x[0], staffId:x[1], staffName:x[1] ? 'Jane Smith' : '', crop:'', unit:'', rate:x[2], from:D(-300), source:x[3], archived:false })); });
+  add('payRates', stamp({ type:'piece', staffId:W.alex, staffName:'Alex Brown', crop:'', unit:'crates', rate:9.5, from:D(-300), source:'', archived:false }));
+  [[-9, 'butter'], [-2, 'butter'], [-1, 'spinach']].forEach(function (d) {
+    var crop = P[d[1]].name, done = d[0] < -1;
+    [['jane', 'Jane Smith', 0.5, 2, 5], ['sam', 'Sam Lee', 1, 0, 6.5], ['alex', 'Alex Brown', 2.5, 5, 0]].forEach(function (x) {
+      var lines = [['Harvest', crop, x[2], x[0] === 'alex' ? (done ? 6 : 2) : 0], ['Packing', '', x[3], 0], ['Weeding', '', x[4], 0]].filter(function (l) { return l[2]; }).map(function (l) { return { job:l[0], crop:l[1], block:l[0] === 'Harvest' ? 'Bay 1' : '', harvestId:'', hours:l[2], pieces:l[3], unit:l[0] === 'Harvest' ? 'crates' : '' }; });
+      add('timeSheets', stamp(Object.assign({ date:D(d[0]), staffId:W[x[0]], staffName:x[1], contractorName:'', loginUid:'', start:'07:30', finish:'15:30', breakMin:30, hours:7.5, lines:lines, note:'', voided:false }, done ? { approvedAtServer:ts, approvedBy:who, approvedByUid:ceUid(), workerSays:'ok', workerHow:'shown', workerNote:'', workerAt:ts, workerBy:who, workerUid:ceUid() } : {})), D(d[0]) + '_' + W[x[0]]);
+    });
+  });
 
   // Visitors
   var v1 = new Date(); v1.setDate(v1.getDate() - 7); v1.setHours(10, 5, 0, 0);
@@ -15287,6 +15315,27 @@ body:not(.fw-has-hydro) .fw-hydro-only{display:none!important}
 #tr-pick-fix,#tr-pick-inv,#tr-pick-ps{margin-bottom:14px;}
 .tr-pick{display:grid;grid-template-columns:minmax(0,1fr) 100px auto auto;gap:8px;align-items:center;margin-bottom:8px;}
 .tr-pick .tr-stop{grid-column:1/-1;color:var(--fw-bad);font-size:var(--fs-sm);}
+.ts-day{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
+.ts-day input,.ts-day select{width:auto;}
+.ts-table th,.ts-table td{vertical-align:top;}
+.ts-table .ts-in{width:88px;padding:7px 8px;}
+.ts-table .ts-in[type=time]{width:112px;}
+.ts-table td .ts-in + .ts-in{margin-top:6px;display:block;}
+.ts-table .ts-in:disabled{background:transparent;border-color:transparent;color:inherit;}
+.ts-table tfoot td{font-weight:600;border-top:1px solid var(--fw-line);}
+.ts-dirty td{background:var(--fw-info-bg,#eef4f9);}
+.ts-off{color:var(--fw-bad);font-size:var(--fs-sm);}
+@media (max-width:640px){
+.ts-table thead{display:none;}
+.ts-wrap .ts-table,.ts-table tbody,.ts-table tfoot,.ts-table tr{display:block;width:100%!important;min-width:0!important;}
+.ts-table tr{padding:12px 14px;border-bottom:1px solid var(--fw-line);}
+.ts-table td{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:5px 0;border:0;white-space:normal;}
+.ts-table td:empty{display:none;}
+.ts-table td[data-l]:not([data-l=""])::before{content:attr(data-l);color:var(--fw-text-3);flex:1;min-width:90px;}
+.ts-table td .ts-in + .ts-in{margin-top:0;}
+.ts-table .ts-in{min-height:40px;}
+.ts-table .ts-in[type=time]{width:140px;}
+}
 .au-filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
 .au-item{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;background:#fff;border:1px solid var(--fw-line);border-radius:var(--radius);padding:12px 16px;margin-bottom:8px;}
 .au-text{flex:1;min-width:0;overflow-wrap:anywhere;}
@@ -15514,6 +15563,8 @@ function fwOpenRow(kind, id) {
   else if (kind === 'wash') waWashView(id);
   else if (kind === 'audit') auOpen(id);
   else if (kind === 'plan') auPlanView(id);
+  else if (kind === 'timeday') tsGo(id);
+  else if (kind === 'timesheet') tsView(id);
 }
 document.addEventListener('click', function(e){
   var tr = e.target.closest && e.target.closest('tr.fw-click-row');
@@ -16336,7 +16387,7 @@ async function ceFormSave() {
   finally { btn.disabled = false; btn.textContent = f.save || 'Save'; }
 }
 function ceRefresh() {
-  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'trace') trRender(); else if (currentPage === 'water') waRender(); else if (currentPage === 'audit') auRender(); else if (currentPage === 'invoices') renderInvoices(); else if (currentPage === 'packingslips') renderPackingSlips(); else if (currentPage === 'harvestlog') renderHarvestLog(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
+  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'trace') trRender(); else if (currentPage === 'water') waRender(); else if (currentPage === 'audit') auRender(); else if (currentPage === 'timesheets') tsRender(); else if (currentPage === 'invoices') renderInvoices(); else if (currentPage === 'packingslips') renderPackingSlips(); else if (currentPage === 'harvestlog') renderHarvestLog(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
   renderSidebar();
 }
 
@@ -16633,7 +16684,7 @@ var CE_WORDS = { date:'Date', time:'Start time', finishTime:'Finish time', produ
   name:'Name', active:'Active ingredient', approvalNo:'Registration number', form:'Form', crops:'Allowed crops', supplier:'Supplier', minStock:'Low stock level', archived:'Archived', kind:'Type', serial:'Serial number', location:'Kept in', calibrateDays:'Calibrate every (days)', serviceDays:'Service every (days)', startDate:'In use since',
   job:'Job', contractorName:'Works for', starts:'Started on', ends:'Left on', work:'Work', contact:'Contact', phone:'Phone', email:'Email', title:'Name on it', number:'Number', issuer:'Issued by', issued:'Start date', expires:'Expiry date',
   place:'Where', what:'What happened', who:'Who was hurt', injury:'Injury', treatment:'Treatment', immediate:'Done straight away', regulator:'Regulator told', action:'Follow-up', actionOwner:'Person in charge', actionDue:'Due date', harm:'Who could be hurt', level:'Risk', controls:'How we stay safe', owner:'Person in charge', reviewedDate:'Reviewed on', reviewDate:'Review due',
-  lot:'Lot code', qty:'Amount', unit:'Unit', batchRef:'Seed or transplant batch', block:'Block', grade:'Grade', harvestedByName:'Harvested by', supplierLot:'Their lot code', certified:'Certified', certNumber:'Certificate number', from:'From', invoiceNumber:'Delivery number', cause:'Cause', lots:'Lots', result:'Result', items:'Lab lines', linkName:'About', lab:'Laboratory', reportNo:'Report number', sampledBy:'Sample taken by', method:'How', market:'For', min:'Lowest allowed', max:'Highest allowed', source:'Where the limit comes from', checked:'Checked on', uses:'Used for', areas:'Places it waters', storage:'Storage', permit:'Permit needed', permitNo:'Permit number', permitExpires:'Permit ends', permitMax:'Most in a year', permitUnit:'Permit unit', permitRules:'Permit rules', risks:'What could make it unsafe', riskDate:'Risks reviewed on', testEvery:'Days between tests', sampling:'How samples are taken', sourceName:'Water', meter:'Meter reading', type:'What was done', why:'Why', dose:'Dose', waitDays:'Days to wait', machine:'Machine', company:'Company', origin:'Origin', batch:'Batch', until:'Finished on', readings:'Readings', lotNames:'Lots on hold or treated', now:'Where things are now', goal:'Goal', steps:'What will be done', outcome:'How it went', about:'About', due:'Due date', month:'Month' };
+  lot:'Lot code', qty:'Amount', unit:'Unit', batchRef:'Seed or transplant batch', block:'Block', grade:'Grade', harvestedByName:'Harvested by', supplierLot:'Their lot code', certified:'Certified', certNumber:'Certificate number', from:'From', invoiceNumber:'Delivery number', cause:'Cause', lots:'Lots', result:'Result', items:'Lab lines', linkName:'About', lab:'Laboratory', reportNo:'Report number', sampledBy:'Sample taken by', method:'How', market:'For', min:'Lowest allowed', max:'Highest allowed', source:'Where the limit comes from', checked:'Checked on', uses:'Used for', areas:'Places it waters', storage:'Storage', permit:'Permit needed', permitNo:'Permit number', permitExpires:'Permit ends', permitMax:'Most in a year', permitUnit:'Permit unit', permitRules:'Permit rules', risks:'What could make it unsafe', riskDate:'Risks reviewed on', testEvery:'Days between tests', sampling:'How samples are taken', sourceName:'Water', meter:'Meter reading', type:'What was done', why:'Why', dose:'Dose', waitDays:'Days to wait', machine:'Machine', company:'Company', origin:'Origin', batch:'Batch', until:'Finished on', readings:'Readings', lotNames:'Lots on hold or treated', now:'Where things are now', goal:'Goal', steps:'What will be done', outcome:'How it went', about:'About', due:'Due date', month:'Month', start:'Start', finish:'Finish', breakMin:'Unpaid break, minutes', hours:'Hours', lines:'Jobs', voided:'Taken off', workerSays:'Worker says', workerNote:'Worker note' };
 function ceWord(k, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return 'empty';
   if (k === 'used') return v.map(function(u){ return u.name + ' ' + ceAmount(Number(u.qty) || 0, u.unit) + (u.batch ? ' (batch ' + u.batch + ')' : ''); }).join('; ');
@@ -18240,6 +18291,7 @@ var AU_RECORDS = {
   certs:{ t:'Certificates, insurance and training papers', part:'people', now:true, see:ppSeesStaff, page:'people', tab:'staff', head:['Belongs to', 'Paper', 'Number', 'Issued by', 'From', 'Expires'], rows:auAll(function(){ return certificates; }, function(c){ return [(ppById(c.ownerType === 'staff' ? staff : contractors, c.ownerId) || {}).name, ppPaperName(c), c.number, c.issuer, c.issued, c.expires]; }) },
   contractors:{ t:'Contractors', part:'people', now:true, see:ppSeesStaff, page:'people', tab:'contractors', head:['Company', 'Work', 'Contact'], rows:auAll(function(){ return contractors; }, function(c){ return [c.name, c.work, c.contact]; }) },
   signoffs:{ t:'SOPs read and signed', part:'people', see:function(){ return canSeePage('sops') || auOps(); }, page:'audit', atab:'sops', head:['Signed', 'SOP', 'Version', 'Name'], rows:function(from, to){ return sopSignoffs.filter(function(x){ var d = String(x.signedAt || '').slice(0, 10); if (!/^\d{4}-/.test(d) && x.signedAtMs) d = new Date(x.signedAtMs).toISOString().slice(0, 10); return d >= from && d <= to; }).map(function(x){ return [x.signedAt, x.sopTitle, x.sopVersion, x.staffName]; }); } },
+  hours:{ t:'Hours worked', part:'people', see:function(){ return tsSees(); }, page:'timesheets', head:['Date', 'Name', 'Works for', 'Start', 'Finish', 'Unpaid break, minutes', 'Hours', 'Jobs', 'Worker', 'Approved by'], rows:auPut(function(){ return timeSheets.filter(function(s){ return !s.voided; }); }, function(s){ return [s.date, s.staffName, s.contractorName, s.start, s.finish, s.breakMin, s.hours, tsLines(s), { ok:'Agrees', wrong:'Disagrees' }[s.workerSays] || 'Not confirmed', s.approvedBy || 'Not approved']; }) },
   sops:{ t:'Written procedures (SOPs)', part:'people', now:true, see:function(){ return canSeePage('sops') || auOps(); }, page:'audit', atab:'sops', head:['Title', 'Category', 'Version', 'Last reviewed', 'Next review'], rows:auAll(function(){ return sops; }, function(s){ return [s.title, s.category, s.version, s.lastReviewed, s.nextReview]; }) },
   incidents:{ t:'Safety reports', part:'people', see:ppSeesSafety, page:'people', tab:'incidents', head:['Date', 'Type', 'Where', 'What happened', 'Who was hurt', 'Injury', 'Done straight away', 'Follow-up', 'Person in charge', 'Closed'], hide:[4, 5], rows:auPut(function(){ return incidents; }, function(x){ return [x.date, PP_REPORTS[x.kind] || x.kind, x.place, x.what, x.who, x.injury, x.immediate, x.action, x.actionOwner, x.closedAt ? x.closedNote || 'Yes' : 'Still open']; }) },
   hazards:{ t:'Hazards', part:'people', now:true, see:function(){ return true; }, page:'people', tab:'hazards', head:['Hazard', 'Where', 'Risk', 'Who could be hurt', 'How we stay safe', 'Last reviewed', 'Review due'], rows:auAll(function(){ return hazards; }, function(z){ return [z.name, z.place, (PP_RISK[z.level] || {}).t, z.harm, z.controls, z.reviewedDate, z.reviewDate]; }) },
@@ -18281,7 +18333,7 @@ function auShowRecords(key) { var r = AU_RECORDS[key]; if (!r || !r.see()) retur
 // ---------- a list to start from, in our own words. The official list of a scheme is pasted in by the farm.
 var AU_START = [
   ['Farm and plans', 'Someone is in charge of food safety, and everyone knows who.', 'plan_policy'], ['Farm and plans', 'The farm looks back once a year at how things went, and writes it down.', 'plan_review'], ['Farm and plans', 'There is a plan for getting better, with goals and dates.', 'plan_improve'], ['Farm and plans', 'Problems found in checks and audits are put right by a named person.', 'actions'],
-  ['People', 'Everyone who works here is on the staff list.', 'staff'], ['People', 'People are trained for the work they do, and have signed the procedures.', 'signoffs'], ['People', 'Certificates for spraying and first aid are in date.', 'certs'], ['People', 'Contractors are known, insured and trained.', 'contractors'],
+  ['People', 'Everyone who works here is on the staff list.', 'staff'], ['People', 'People are trained for the work they do, and have signed the procedures.', 'signoffs'], ['People', 'Certificates for spraying and first aid are in date.', 'certs'], ['People', 'Contractors are known, insured and trained.', 'contractors'], ['People', 'Hours worked are written down, and workers can check them.', 'hours'],
   ['Health and safety', 'The dangers on the farm are written down and reviewed.', 'hazards'], ['Health and safety', 'Accidents and near misses are reported and followed up.', 'incidents'], ['Health and safety', 'First aid kits are full and checked.', 'firstaid'], ['Health and safety', 'Visitors sign in and know the hygiene rules.', 'visitors'],
   ['Growing', 'Seed and plants can be followed to where they were planted.', 'planting'], ['Growing', 'Nutrients and fertiliser are recorded.', 'nutrients'], ['Growing', 'Crops are checked for pests before anyone decides to spray.', 'ipm'], ['Growing', 'Soil and growing media are tested, and their source is known.', 'soiltests'], ['Growing', 'Soil work, fumigation and growing media are recorded.', 'soil'],
   ['Sprays and chemicals', 'Every spray is recorded in full.', 'sprays'], ['Sprays and chemicals', 'Only approved products are in the store.', 'chemicals'], ['Sprays and chemicals', 'Stock is counted and matches the records.', 'stock'], ['Sprays and chemicals', 'The chemical store is safe, locked and checked.', 'store'], ['Sprays and chemicals', 'Old chemicals and empty containers go to the right place.', 'disposals'], ['Sprays and chemicals', 'Sprayers and measuring tools are calibrated and looked after.', 'equipment'], ['Sprays and chemicals', 'Produce is tested for residues, against the limits where it is sold.', 'residues'],
@@ -18317,7 +18369,9 @@ function auCheckPage() {
   return { note:next + 'FarmWise shows the records it finds. A person decides if a rule is met.', acts:(auApproves() ? ceBtn('Question lists', 'auListsView()') : '') + (auEdits() ? ceBtn('+ Start a check', 'auStartForm()', 1) : ''),
     html:trHead(['Date', 'Check', 'List', 'Records from', 'Met', 'Not met', 'Not for us', 'To answer', 'Status', 'Actions']) + (audits.map(function(x){ var c = auCount(x); return ppRow('audit', x.id, 'Open check') + [fwEsc(formatDate(x.date)), '<strong>' + fwEsc(x.name) + '</strong><div class="sp-muted">' + (x.type === 'external' ? 'Outside auditor' : 'Own check') + '</div>', fwEsc(x.listName), fwEsc(formatDate(x.from) + ' to ' + formatDate(x.to)), Number(c.yes), Number(c.no), Number(c.na), Number(c.left), x.closedAt ? '<span class="badge fw-ok">Finished</span>' : '<span class="badge fw-info">Open</span>'].join('</td><td>') + PP_ACTS + ppAct('Open', 'auOpen', x.id) + PP_END; }).join('') || ceEmpty(10, 'No checks yet. Start one to see which records you have and what is missing.')) + TR_END };
 }
-function auOpen(id) { _auOpen = id; _auTab = 'check'; _auShow = 'all'; if (currentPage !== 'audit') showPage('audit'); else auRender(); window.scrollTo(0, 0); }
+async function auOpen(id) {
+  var was = ppById(audits, id); if (was) await tsNeed(was.from); // older hours are fetched only when asked for
+  _auOpen = id; _auTab = 'check'; _auShow = 'all'; if (currentPage !== 'audit') showPage('audit'); else auRender(); window.scrollTo(0, 0); }
 function auProofLine(i, a) {
   if (!i.proof) return ''; var f = auFound(i.proof, a.from, a.to); if (!f) return '';
   if (f.hidden) return '<span class="sp-muted">' + fwEsc(f.t) + ': you cannot see these records.</span>';
@@ -18342,7 +18396,7 @@ function auStartForm() {
   var today = fwLocalToday(), lists = auditLists.filter(function(l){ return !l.archived; }), cert = settings.auditScheme || '';
   ceForm({ title:'Start a check', save:'Start', done:'Check started', intro:lists.length ? '' : 'You have no official list yet. The starter list covers the main topics in plain words. It is not a scheme\u2019s own list.', fields:[ { k:'name', label:'Name', v:cert ? cert + ' ' + today.slice(0, 4) : 'Own check ' + today.slice(0, 4), req:1 }, { k:'type', label:'Who is checking?', type:'select', opts:[['self', 'We are checking ourselves'], ['external', 'An outside auditor']] }, { k:'listId', label:'Questions', type:'select', opts:lists.map(function(l){ return [l.id, l.name + ' (' + (l.items || []).length + ')']; }).concat([['', AU_STARTNAME + ' (' + AU_START.length + ')']]), v:lists.length ? lists[0].id : '' }, { k:'auditor', label:'Name of the person checking', v:spWho() }, { k:'from', label:'Look at records from', type:'date', v:fwAddDays(today, -365), req:1 }, { k:'to', label:'to', type:'date', v:today, req:1 } ], after:function(){ auRender(); }, onSave:async function(v){
     if (v.from > v.to) throw new Error('The first date is after the last.'); var l = ppById(auditLists, v.listId), items = l ? l.items : auStarter(), ref = db.collection('audits').doc(), b = db.batch();
-    b.set(ref, ceStamp({ name:v.name, type:v.type, auditor:v.auditor, date:fwLocalToday(), from:v.from, to:v.to, listId:v.listId, listName:l ? l.name + (l.version ? ' ' + l.version : '') : AU_STARTNAME, items:items })); var r = await ceCommit(b); _auOpen = ref.id; _auShow = 'all'; return r;
+    b.set(ref, ceStamp({ name:v.name, type:v.type, auditor:v.auditor, date:fwLocalToday(), from:v.from, to:v.to, listId:v.listId, listName:l ? l.name + (l.version ? ' ' + l.version : '') : AU_STARTNAME, items:items })); var r = await ceCommit(b); _auOpen = ref.id; _auShow = 'all'; await tsNeed(v.from); return r;
   } });
 }
 async function auAnswer(auditId, itemId, say) {
@@ -18497,7 +18551,7 @@ function auPdfText(v) { return String(v).replace(/[\u2018\u2019]/g, "'").replace
 async function auPack(kind) {
   var val = function(k){ return document.getElementById(k).value; }, from = val('au-from'), to = val('au-to'), parts = Array.prototype.filter.call(document.querySelectorAll('.au-part'), function(x){ return x.checked; }).map(function(x){ return x.value; });
   if (!from || !to || from > to) { toast('Choose a first and a last date.', true); return; } if (!parts.length) { toast('Choose at least one part.', true); return; }
-  if (!auVisitors || !auVisitors.length) await auLoadVisitors(); var p = auPackData(from, to, parts, val('au-which'), document.getElementById('au-names').checked), file = 'audit-pack-' + from + '-to-' + to, farm = settings.company || 'Farm', made = 'Made ' + fmtInTz(new Date()) + ' by ' + spWho() + ' with ' + BRAND.product;
+  if (!auVisitors || !auVisitors.length) await auLoadVisitors(); await tsNeed(from); var p = auPackData(from, to, parts, val('au-which'), document.getElementById('au-names').checked), file = 'audit-pack-' + from + '-to-' + to, farm = settings.company || 'Farm', made = 'Made ' + fmtInTz(new Date()) + ' by ' + spWho() + ' with ' + BRAND.product;
   if (kind === 'xlsx') {
     var wb = XLSX.utils.book_new(), used = {}; XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[farm], ['Audit pack, ' + formatDate(from) + ' to ' + formatDate(to)], [made], [], ['Records', 'Number']].concat(p.tables.map(function(t){ return [t.t, t.rows.length]; }), p.left.length ? [[], ['Not included, because ' + spWho() + ' cannot see them:'], [p.left.join(', ')]] : [])), 'Contents'); used.contents = 1;
     p.tables.forEach(function(t){ var n = t.t.replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 28).trim(), k = n, i = 2; while (used[k.toLowerCase()]) k = n + ' ' + i++; used[k.toLowerCase()] = 1; XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([t.head].concat(t.rows.length ? t.rows : [['Nothing recorded in these dates.']])), k); });
@@ -18521,6 +18575,261 @@ function auAttention(today) {
   var late = auditActions.filter(function(x){ return !x.closedAt && x.due && x.due < today; }), open = auditActions.filter(function(x){ return !x.closedAt; }), due = farmPlans.filter(function(p){ return !p.archived && p.reviewDate && p.reviewDate <= today; });
   if (open.length) a.push({ ic:'flag', cls:late.length ? 'fw-bad' : 'fw-warn', t:n(open.length, 'audit action is', 'audit actions are') + ' open' + (late.length ? ', ' + late.length + ' overdue' : ''), s:ppShort((late[0] || open[0]).what, 90), a:'Open', go:go('actions') });
   if (due.length) a.push({ ic:'book', cls:'fw-warn', t:n(due.length, 'plan is', 'plans are') + ' due for review', s:due.slice(0, 2).map(function(p){ return p.title; }).join(', '), a:'Open', go:go('plans') });
+  return a;
+}
+</script>
+<script>
+// ===================================================================
+// FarmWise v9: Timesheets. One sheet a day for the whole crew, hours split over crops and jobs.
+// One record per person per day (id: date_staffId). A person with a login confirms their own hours, a manager approves, then it is locked.
+// Pay rates are open to admins only. FarmWise works out hours, pieces and labour cost. It never works out tax or leave.
+// ===================================================================
+var timeSheets = [], payRates = [], _tsGood = [], _tsFrom = '', _tsTab = 'day', _ts = null, _tsRep = { from:'', to:'', by:'crop' };
+var TS_WORK = ['Harvest', 'Packing', 'Planting', 'Sowing', 'Weeding', 'Pruning', 'Spraying', 'Watering', 'Cleaning', 'Deliveries', 'Repairs', 'Training', 'Other'];
+
+function tsAdds() { return hasPermission('time_add') || hasPermission('time_approve'); }
+function tsApproves() { return hasPermission('time_approve'); }
+function tsSees() { return hasPermission('time_view') || tsAdds(); }
+function tsMe() { var u = ceUid(); return u ? staff.find(function(p){ return p.loginUid === u; }) || null : null; }
+async function tsLoad(from) { // the last 60 days at first; reports and the audit pack ask for more
+  _tsFrom = from || _tsFrom || fwAddDays(fwLocalToday(), -60); var read = async function(q) { try { return (await q.get()).docs.map(function(d){ return Object.assign({}, d.data(), { id:d.id }); }); } catch (e) { console.error('timesheets:', e); return []; } };
+  var got = await Promise.all([read(tsSees() ? db.collection('timeSheets').where('date', '>=', _tsFrom) : db.collection('timeSheets').where('loginUid', '==', ceUid())), currentUserRole === 'admin' ? read(db.collection('payRates')) : []]);
+  timeSheets = got[0].sort(function(a, b){ return String(b.date).localeCompare(String(a.date)) || String(a.staffName).localeCompare(String(b.staffName)); }); payRates = got[1].sort(function(a, b){ return String(b.from).localeCompare(String(a.from)); });
+}
+async function tsNeed(from) { if (from && tsSees() && from < _tsFrom) await tsLoad(from); }
+var _fw9LoadOps = loadOpsData;
+loadOpsData = async function() { await Promise.all([_fw9LoadOps(), tsLoad()]); };
+
+// ---------- hours
+function tsHours(t) { // 7.5, 7,5 or 7:30. Empty is nothing; anything else is null
+  t = ceTrim(t); if (!t) return 0; var m = /^(\d{1,2}):([0-5]\d)$/.exec(t); if (m) return Number(m[1]) + Number(m[2]) / 60; return /^\d{1,3}([.,]\d{1,3})?$/.test(t) ? Number(t.replace(',', '.')) : null;
+}
+function tsClock(start, finish, brk) { // paid hours by the clock, or null when the times are not filled in
+  var a = /^(\d{2}):(\d{2})/.exec(start || ''), b = /^(\d{2}):(\d{2})/.exec(finish || ''); if (!a || !b) return null; var m = (b[1] * 60 + Number(b[2])) - (a[1] * 60 + Number(a[2])); if (m <= 0) m += 1440; return trRound((m - (Number(brk) || 0)) / 60); // past midnight counts on
+}
+function tsOff(s) { var c = tsClock(s.start, s.finish, s.breakMin); return c === null || s.voided ? 0 : trRound(c - s.hours); } // what the clock says minus what was put on jobs
+function tsNum(n) { return fwFmtNum(Number(n) || 0, 2); }
+function tsLineName(l) { return l.job === 'Harvest' ? 'Harvest ' + (l.crop || '') : l.job + (l.crop ? ', ' + l.crop : ''); }
+function tsLines(s) { return (s.lines || []).map(function(l){ return tsLineName(l) + (l.block ? ' (' + fwAreaLabel(l.block) + ')' : '') + ' ' + tsNum(l.hours) + ' h' + (l.pieces ? ', ' + trAmount(l.pieces, l.unit) : ''); }).join('; '); }
+function tsState(s) {
+  if (s.voided) return { cls:'', t:'Taken off' }; if (s.workerSays === 'wrong') return { cls:'fw-bad', t:'Worker disagrees' }; if (s.approvedAtServer) return { cls:'fw-ok', t:'Approved' };
+  if (Math.abs(tsOff(s)) > 0.02) return { cls:'fw-warn', t:'Does not add up' }; return s.workerSays === 'ok' ? { cls:'fw-info', t:'Confirmed' } : { cls:'fw-warn', t:'To approve' };
+}
+function tsCrops() { var out = (products || []).filter(function(p){ return p.isCrop !== false; }).map(function(p){ return p.name; }); harvestRecords.forEach(function(h){ if (h.crop && out.indexOf(h.crop) < 0) out.push(h.crop); }); return out.sort(); }
+
+// ---------- the page
+var TS_TABS = [['day', 'Day sheet', tsSees], ['list', 'All days', tsSees], ['mine', 'My hours', function(){ return !!tsMe(); }], ['report', 'Reports', tsSees], ['rates', 'Pay rates', function(){ return currentUserRole === 'admin'; }]];
+function tsLeave() { return !_ts || !_ts.rows.some(function(r){ return r.dirty; }) || confirm('Some hours are not saved. Leave them?'); }
+function tsTab(t) { if (_tsTab === 'day' && t !== 'day') { if (!tsLeave()) return; _ts = null; } _tsTab = t; tsRender(); }
+function tsRender() {
+  var body = document.getElementById('ts-body'); if (!body) return; var tabs = TS_TABS.filter(function(t){ return t[2](); });
+  if (!tabs.length) { body.innerHTML = '<div class="empty-state"><p>Ask an admin to link your login to your name in People and safety. Then you can see your hours here.</p></div>'; return; }
+  if (!tabs.some(function(t){ return t[0] === _tsTab; })) _tsTab = tabs[0][0];
+  document.getElementById('ts-tabs').innerHTML = tabs.map(function(t){ var on = t[0] === _tsTab; return '<button type="button" class="sp-tab' + (on ? ' active' : '') + '" aria-pressed="' + on + '" onclick="tsTab(\'' + fwEsc(t[0]) + '\')">' + fwEsc(t[1]) + '</button>'; }).join('');
+  var out = { day:tsDayPage, list:tsListPage, mine:tsMinePage, report:tsReportPage, rates:tsRatesPage }[_tsTab](), html = out.html, foot = out.acts || ''; // built with fwEsc by the functions below
+  document.getElementById('ts-actions').innerHTML = foot; document.getElementById('ts-note').textContent = out.note; body.innerHTML = html;
+}
+
+// ---------- one day
+function tsColKey(c) { return [c.job, c.crop, c.block, c.harvestId, c.unit].map(ceKey).join('|'); }
+function tsRow(p, s) { return { id:p.id, name:p.name, firm:p.contractorName || '', start:s ? s.start || '' : '', finish:s ? s.finish || '' : '', brk:s && s.breakMin ? String(s.breakMin) : '', cells:{}, note:s ? s.note || '' : '', sheet:s || null, reason:'', dirty:false }; }
+function tsOpenDay(date, keep) {
+  var cols = [], rows = [];
+  timeSheets.filter(function(s){ return s.date === date; }).slice().reverse().forEach(function(s){
+    var r = tsRow({ id:s.staffId, name:s.staffName, contractorName:s.contractorName }, s); (s.lines || []).forEach(function(l){ var c = { job:l.job, crop:l.crop || '', block:l.block || '', harvestId:l.harvestId || '', unit:l.unit || '' }, k = tsColKey(c); if (!cols.some(function(x){ return tsColKey(x) === k; })) cols.push(c); r.cells[k] = { h:String(trRound(l.hours)), p:l.pieces ? String(l.pieces) : '' }; }); rows.push(r);
+  });
+  if (keep) { keep.cols.forEach(function(c){ if (!cols.some(function(x){ return tsColKey(x) === tsColKey(c); })) cols.push(c); }); keep.rows.forEach(function(r){ var i = rows.findIndex(function(x){ return x.id === r.id; }); if (r.dirty) { if (i >= 0) rows[i] = r; else rows.push(r); } else if (i < 0 && !r.sheet) rows.push(r); }); }
+  if (!keep) cols.sort(function(a, b){ return (b.job === 'Harvest') - (a.job === 'Harvest') || tsColKey(a).localeCompare(tsColKey(b)); });
+  rows.sort(function(a, b){ return a.name.localeCompare(b.name); }); _ts = { date:date, cols:cols, rows:rows };
+}
+async function tsGo(date) { if (!date || !tsLeave()) { tsRender(); return; } if (date > fwLocalToday()) { toast('That day has not come yet.', true); tsRender(); return; } await tsNeed(date); _ts = null; tsOpenDay(date); _tsTab = 'day'; if (currentPage !== 'timesheets') showPage('timesheets'); else tsRender(); }
+function tsLocked(r) { return !!(r.sheet && !r.reason && (r.sheet.approvedAtServer || r.sheet.voided)) || !tsAdds(); }
+function tsDayPage() {
+  if (!_ts) tsOpenDay(fwLocalToday()); var d = _ts.date, today = fwLocalToday(), edit = tsAdds(), n = _ts.cols.length, wait = _ts.rows.filter(function(r){ return r.sheet && !r.sheet.approvedAtServer && !r.sheet.voided; }).length;
+  var before = timeSheets.find(function(s){ return s.date < d && !s.voided; });
+  var head = '<div class="ts-day"><button type="button" class="btn btn-ghost" aria-label="Day before" onclick="tsGo(\'' + fwEsc(fwAddDays(d, -1)) + '\')">&lsaquo;</button><input type="date" id="ts-date" aria-label="Day" value="' + fwEsc(d) + '" max="' + fwEsc(today) + '" onchange="tsGo(this.value)"><button type="button" class="btn btn-ghost" aria-label="Day after"' + (d >= today ? ' disabled' : '') + ' onclick="tsGo(\'' + fwEsc(fwAddDays(d, 1)) + '\')">&rsaquo;</button><strong>' + fwEsc(new Date(d + 'T12:00:00').toLocaleDateString('en', { weekday:'long' })) + '</strong></div>';
+  var acts = edit ? ceBtn('+ Add people', 'tsPeopleForm()') + ceBtn('+ Add job', 'tsJobForm()') + ceBtn('Save sheet', 'tsSave()', 1) + (tsApproves() && wait ? ceBtn('Approve day', 'tsApproveDay()') : '') : '';
+  if (!_ts.rows.length) return { note:'Who worked, and on which crop or job. One sheet for the whole crew.', acts:edit && before ? ceBtn('Same people as ' + fwShortDate(before.date), 'tsCopyDay()') + acts : acts, html:head + '<div class="empty-state"><p>' + (staff.length ? 'No hours for this day yet.' : 'Add your staff in People and safety first. They do not need a login.') + '</p></div>' };
+  return { note:'Type hours as 7.5 or 7:30. Start and finish are optional. When you fill them in, the job hours must add up to them.', acts:acts,
+    html:head + '<div class="table-wrap ts-wrap"><table class="ts-table"><thead><tr><th>Person</th><th>Start</th><th>Finish</th><th>Break, min</th>' + _ts.cols.map(function(c, i){ return '<th>' + fwEsc(tsLineName(c)) + '<div class="sp-muted">' + fwEsc([c.block ? fwAreaLabel(c.block) : '', c.unit ? 'counts ' + (FW_HARVEST_UNITS[c.unit] || { label:c.unit }).label : ''].filter(Boolean).join(', ')) + '</div></th>'; }).join('') + '<th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody>'
+      + _ts.rows.map(function(r, i){
+        return '<tr' + (r.dirty ? ' class="ts-dirty"' : '') + ' id="ts-r' + Number(i) + '"><td data-l=""><strong>' + fwEsc(r.name) + '</strong>' + (r.firm ? '<div class="sp-muted">' + fwEsc(r.firm) + '</div>' : '') + (r.note ? '<div class="sp-muted">' + fwEsc(r.note) + '</div>' : '') + '</td><td data-l="Start">' + tsBox(i, 'start', 'Start', r.start) + '</td><td data-l="Finish">' + tsBox(i, 'finish', 'Finish', r.finish) + '</td><td data-l="Break, min">' + tsBox(i, 'brk', 'Break in minutes', r.brk) + '</td>'
+          + _ts.cols.map(function(c, j){ var x = r.cells[tsColKey(c)] || { h:'', p:'' }; return '<td data-l="' + fwEsc(tsLineName(c)) + '">' + tsBox(i, 'h' + j, 'Hours on ' + tsLineName(c), x.h) + (c.unit ? tsBox(i, 'p' + j, 'Number of ' + (FW_HARVEST_UNITS[c.unit] || { label:c.unit }).label, x.p) : '') + '</td>'; }).join('')
+          + '<td data-l="Total" class="ts-total" id="ts-t' + Number(i) + '">' + tsTotalCell(r) + '</td><td data-l="Status">' + (r.dirty ? '<span class="badge fw-info">Not saved</span>' : r.sheet ? ppBadge(tsState(r.sheet)) : '\u2013') + '</td><td data-l=""><div class="gap-8">' + tsRowActs(r, i) + '</div></td></tr>';
+      }).join('') + '</tbody><tfoot><tr><td data-l="">All</td><td></td><td></td><td></td>' + _ts.cols.map(function(c, j){ return '<td data-l="' + fwEsc(tsLineName(c)) + '" id="ts-c' + Number(j) + '">' + fwEsc(tsColSum(c)) + '</td>'; }).join('') + '<td data-l="Total" id="ts-all">' + fwEsc(tsAllSum()) + '</td><td></td><td></td></tr></tfoot></table></div>' + (n ? '' : '<p class="sp-muted" style="margin-top:12px;">Now add the jobs: one for each crop that was picked, and others such as packing.</p>') };
+}
+function tsBox(i, k, label, v) {
+  var r = _ts.rows[i], clock = k === 'start' || k === 'finish';
+  return '<input type="' + (clock ? 'time' : 'text') + '" class="ts-in" value="' + fwEsc(v) + '" aria-label="' + fwEsc(label + ', ' + r.name) + '"' + (clock ? '' : ' inputmode="decimal" maxlength="8" placeholder="' + (k === 'brk' ? '' : k[0] === 'h' ? 'hours' : 'count') + '"') + (tsLocked(r) ? ' disabled' : '') + ' onchange="tsSet(' + Number(i) + ',\'' + fwJs(k) + '\',this.value)">';
+}
+function tsRowActs(r, i) {
+  var s = r.sheet; if (!s) return tsAdds() ? '<button type="button" class="btn btn-ghost btn-sm" onclick="tsDrop(' + Number(i) + ')">Take off</button>' : '';
+  return ppAct('Open', 'tsView', s.id) + (tsAdds() && !r.reason && (s.approvedAtServer || s.voided) ? (tsApproves() ? '<button type="button" class="btn btn-ghost btn-sm" onclick="tsUnlock(' + Number(i) + ')">Correct</button>' : '') : tsAdds() ? '<button type="button" class="btn btn-ghost btn-sm" onclick="tsVoid(\'' + fwJs(s.id) + '\')">Take off</button>' : '');
+}
+function tsSum(r) { var bad = false, n = 0; _ts.cols.forEach(function(c){ var x = r.cells[tsColKey(c)], h = x ? tsHours(x.h) : 0; if (h === null) bad = true; else n += h; }); return bad ? null : trRound(n); }
+function tsTotalCell(r) {
+  var n = tsSum(r), c = tsClock(r.start, r.finish, tsHours(r.brk)), off = c === null || n === null ? 0 : trRound(c - n); if (n === null) return '<span class="badge fw-bad">Check the hours</span>';
+  return '<strong>' + fwEsc(tsNum(n)) + '</strong>' + (Math.abs(off) > 0.02 ? '<div class="ts-off">' + fwEsc(off > 0 ? tsNum(off) + ' h not on a job' : tsNum(-off) + ' h too many') + '</div>' : '');
+}
+function tsColSum(c) { var n = 0, p = 0; _ts.rows.forEach(function(r){ if (r.sheet && r.sheet.voided && !r.dirty) return; var x = r.cells[tsColKey(c)]; if (x) { n += tsHours(x.h) || 0; p += tsPieces(x.p) || 0; } }); return tsNum(n) + ' h' + (c.unit && p ? ', ' + trAmount(p, c.unit) : ''); }
+function tsPieces(t) { t = ceTrim(t); return !t ? 0 : /^\d{1,6}([.,]\d{1,2})?$/.test(t) ? Number(t.replace(',', '.')) : null; } // a count of pieces
+function tsAllSum() { return tsNum(_ts.rows.reduce(function(n, r){ return n + (tsSum(r) || 0); }, 0)) + ' h'; }
+function tsSet(i, k, v) { // only the totals are drawn again, so the next box keeps its focus
+  var r = _ts && _ts.rows[i]; if (!r || tsLocked(r)) return; if (k === 'start' || k === 'finish' || k === 'brk') r[k] = v; else { var c = _ts.cols[Number(k.slice(1))], key = tsColKey(c), x = r.cells[key] = r.cells[key] || { h:'', p:'' }; x[k[0]] = v; }
+  r.dirty = true; var put = function(id, t){ var el = document.getElementById(id); if (el) el.textContent = t; }, cell = document.getElementById('ts-t' + i); if (cell) cell.innerHTML = tsTotalCell(r); _ts.cols.forEach(function(c, j){ put('ts-c' + j, tsColSum(c)); }); put('ts-all', tsAllSum()); var tr = document.getElementById('ts-r' + i); if (tr) tr.className = 'ts-dirty';
+}
+function tsDrop(i) { _ts.rows.splice(i, 1); tsRender(); }
+function tsPeopleForm() {
+  var on = _ts.rows.map(function(r){ return r.id; }), list = staff.filter(function(p){ return !p.archived && on.indexOf(p.id) < 0 && !(p.ends && p.ends < _ts.date) && !(p.starts && p.starts > _ts.date); }); if (!list.length) { toast(staff.length ? 'Everyone on the staff list is already here.' : 'Add your staff in People and safety first.', true); return; }
+  ceForm({ title:'Who worked?', save:'Add', done:'People added. Fill in the hours, then save.', fields:list.map(function(p, i){ return { k:'p' + i, label:p.name + (p.contractorName ? ' (' + p.contractorName + ')' : p.job ? ', ' + p.job : ''), type:'check' }; }).concat([{ k:'start', label:'Start for all', type:'time' }, { k:'finish', label:'Finish for all', type:'time' }, { k:'brk', label:'Unpaid break for all, minutes', type:'number' }]), onSave:async function(v){
+    var pick = list.filter(function(p, i){ return v['p' + i]; }); if (!pick.length) throw new Error('Tick at least one person.'); pick.forEach(function(p){ var r = tsRow(p); r.start = v.start; r.finish = v.finish; r.brk = v.brk ? String(v.brk) : ''; _ts.rows.push(r); }); _ts.rows.sort(function(a, b){ return a.name.localeCompare(b.name); }); return 'saved';
+  } });
+}
+function tsJobForm() {
+  var picked = harvestRecords.filter(function(h){ return h.date === _ts.date; }), units = [['', 'No, hours only']].concat(Object.keys(FW_HARVEST_UNITS).map(function(u){ return [u, FW_HARVEST_UNITS[u].label]; }));
+  var build = function(v){ var h = v.harvestId && ppById(harvestRecords, v.harvestId), job = v.job === undefined ? 'Harvest' : v.job; return [{ k:'job', label:'Job', type:'select', opts:TS_WORK.map(function(j){ return [j, j]; }), v:job, redraw:1 }].concat(job === 'Harvest' && picked.length ? [{ k:'harvestId', label:'Harvest record', type:'select', redraw:1, opts:[['', 'Not recorded yet']].concat(picked.map(function(x){ return [x.id, x.crop + ', ' + trAmount(fwHarvestQty(x).qty, fwHarvestQty(x).unit) + (x.block ? ', ' + fwAreaLabel(x.block) : '')]; })), v:v.harvestId || '' }] : [], h && job === 'Harvest' ? [] : [{ k:'crop', label:'Crop', v:v.crop, list:tsCrops(), req:job === 'Harvest' }, { k:'block', label:'Where', type:'select', opts:[['', 'Not chosen']].concat(fwFarmAreas().map(function(a){ return [a.name, a.name]; })), v:v.block || '' }], [{ k:'unit', label:'Count what each person picks or packs?', type:'select', opts:units, v:v.unit || '', hint:'For piece rates, or to see who picks how much.' }]); };
+  ceForm({ title:'Add job', save:'Add job', done:'Job added', build:build, fields:build({}), onSave:async function(v){
+    var h = v.job === 'Harvest' && v.harvestId ? ppById(harvestRecords, v.harvestId) : null, crop = h ? h.crop : v.crop, known = tsCrops().find(function(x){ return ceKey(x) === ceKey(crop); }), c = { job:v.job, crop:known || crop || '', block:h ? h.block || '' : v.block || '', harvestId:h ? h.id : '', unit:v.unit || '' };
+    if (_ts.cols.some(function(x){ return tsColKey(x) === tsColKey(c); })) throw new Error('That job is already on the sheet.'); if (_ts.cols.length >= 25) throw new Error('A day can have at most 25 jobs.'); _ts.cols.push(c); return 'saved';
+  } });
+}
+function tsCopyDay() { // people and jobs only; hours are never copied
+  var last = timeSheets.find(function(s){ return s.date < _ts.date && !s.voided; }); if (!last) return; timeSheets.filter(function(s){ return s.date === last.date && !s.voided; }).forEach(function(s){ var p = ppById(staff, s.staffId); if (p && !p.archived) _ts.rows.push(tsRow(p)); s.lines.forEach(function(l){ var c = { job:l.job, crop:l.crop || '', block:l.block || '', harvestId:'', unit:l.unit || '' }; if (!_ts.cols.some(function(x){ return tsColKey(x) === tsColKey(c); })) _ts.cols.push(c); }); });
+  _ts.rows.sort(function(a, b){ return a.name.localeCompare(b.name); }); tsRender();
+}
+function tsRecord(r) {
+  var brk = tsPieces(r.brk), lines = []; if (brk === null || brk > 600) throw new Error(r.name + ': write the break in minutes.');
+  _ts.cols.forEach(function(c){ var x = r.cells[tsColKey(c)]; if (!x) return; var h = tsHours(x.h), p = tsPieces(x.p); if (h === null) throw new Error(r.name + ': write the hours as 7.5 or 7:30.'); if (p === null) throw new Error(r.name + ': check the number of ' + (FW_HARVEST_UNITS[c.unit] || { label:c.unit }).label + '.'); if (p && !h) throw new Error(r.name + ': add the hours for ' + tsLineName(c) + ' too.'); if (h) lines.push({ job:c.job, crop:c.crop, block:c.block, harvestId:c.harvestId, hours:trRound(h), pieces:p || 0, unit:c.unit }); });
+  var n = trRound(lines.reduce(function(t, l){ return t + l.hours; }, 0)), clock = tsClock(r.start, r.finish, brk); if (!n) throw new Error(r.name + ': add the hours for at least one job, or take the person off.'); if (n > 24) throw new Error(r.name + ': that is more than 24 hours.'); if (!!r.start !== !!r.finish) throw new Error(r.name + ': fill in both start and finish, or neither.'); if (clock !== null && clock <= 0) throw new Error(r.name + ': the break is longer than the day.');
+  return { start:r.start, finish:r.finish, breakMin:brk || 0, hours:n, lines:lines, note:r.note, voided:false };
+}
+async function tsWrite(r, date, d) { // each person is saved on their own, so one problem never loses the others
+  var id = date + '_' + r.id, p = ppById(staff, r.id) || {}, gone = firebase.firestore.FieldValue.delete();
+  if (r.sheet) { var k = await ceKeptBatch('timeSheets', id, 'changed', r.reason || ''); k.batch.update(k.ref, Object.assign({}, d, { historyId:k.historyId, updatedAt:ceNow(), workerSays:gone, workerNote:gone, workerAt:gone, workerBy:gone, workerUid:gone, workerHow:gone })); return ceCommit(k.batch); }
+  var b = db.batch(); b.set(db.collection('timeSheets').doc(id), ceStamp(Object.assign({ date:date, staffId:r.id, staffName:r.name, contractorName:r.firm || '', loginUid:p.loginUid || '' }, d))); return ceCommit(b);
+}
+async function tsSave() {
+  var btn = document.querySelector('#ts-actions .btn-primary'), list = _ts.rows.filter(function(r){ return r.dirty; }), was = _ts; if (!list.length) { toast('Nothing new to save.', true); return; } if (btn && btn.disabled) return;
+  var ready; try { ready = list.map(function(r){ return [r, tsRecord(r)]; }); } catch (e) { toast(e.message, true); return; } if (btn) btn.disabled = true;
+  var bad = [], later = false; await Promise.all(ready.map(async function(x){ try { if (await tsWrite(x[0], was.date, x[1]) === 'later') later = true; x[0].dirty = false; } catch (e) { bad.push(x[0].name + (fwDenied(e) ? (x[0].sheet ? ': you may not change this' : ': someone else has already filled this in') : ': ' + e.message)); } }));
+  await tsLoad(); if (_ts === was) { tsOpenDay(was.date, { cols:was.cols, rows:was.rows.filter(function(r){ return r.dirty || !r.sheet && !timeSheets.some(function(s){ return s.id === was.date + '_' + r.id; }); }) }); tsRender(); } renderSidebar();
+  if (bad.length) toast('Not saved for ' + bad.join('; ') + '.', true); else ceSaid(later ? 'later' : 'saved', 'Hours saved');
+}
+function tsUnlock(i) {
+  var r = _ts.rows[i]; if (!r || !tsApproves()) return; if (tsOwn(r.sheet)) { toast('Someone else has to correct your own approved hours.', true); return; }
+  ceForm({ title:'Correct the hours of ' + r.name, save:'Continue', done:'Now change the hours, then save.', intro:'These hours were ' + (r.sheet.voided ? 'taken off' : 'approved') + '. The first version is kept, and the person is asked to confirm again.', fields:[{ k:'reason', label:'Why is it being changed?', wide:1, req:1 }], onSave:async function(v){ if (v.reason.length < 3) throw new Error('Give a reason.'); r.reason = v.reason; r.dirty = true; return 'saved'; } });
+}
+function tsVoid(id) {
+  var s = ppById(timeSheets, id); if (!s) return;
+  ceForm({ title:'Take ' + s.staffName + ' off this day', save:'Take off', done:'Taken off. The first version is kept.', fields:[{ k:'reason', label:'Why?', wide:1, req:1, ph:'e.g. Was not here, filled in by mistake' }], onSave:async function(v){ if (v.reason.length < 3) throw new Error('Give a reason.'); var r = await tsWrite({ id:s.staffId, name:s.staffName, sheet:s, reason:v.reason }, s.date, { start:'', finish:'', breakMin:0, hours:0, lines:[], voided:true }); if (_ts) _ts.rows = _ts.rows.filter(function(x){ return x.id !== s.staffId; }); return r; }, after:tsFresh });
+}
+function tsShow() { if (_ts && !_ts.rows.some(function(r){ return r.dirty; })) tsOpenDay(_ts.date, _ts); tsRender(); }
+async function tsFresh() { if (_ts && _tsTab === 'day') { tsOpenDay(_ts.date, _ts); } tsRender(); }
+
+// ---------- one person's day: view, confirm, approve
+function tsOwn(s) { return !!s && s.loginUid === ceUid() && currentUserRole !== 'admin'; } // admins of a small farm may approve their own
+function tsView(id) {
+  var s = ppById(timeSheets, id); if (!s) return; var jid = fwJs(id), shut = "closeModal('ce-view-modal');", mine = s.loginUid && s.loginUid === ceUid(), off = tsOff(s);
+  ceView(s.staffName + ', ' + formatDate(s.date), '<div style="margin-bottom:12px;">' + ppBadge(tsState(s)) + '</div>' + (Math.abs(off) > 0.02 ? '<div class="ce-lock fw-warn"><div>Start, finish and break give ' + fwEsc(tsNum(tsClock(s.start, s.finish, s.breakMin))) + ' hours, but the jobs add up to ' + fwEsc(tsNum(s.hours)) + '.</div></div>' : '') + ceFacts([['Works for', s.contractorName], ['Start', s.start], ['Finish', s.finish], ['Unpaid break', s.breakMin ? s.breakMin + ' minutes' : ''], ['Total', tsNum(s.hours) + ' hours'], ['Jobs', tsLines(s)], ['Note', s.note], ['Worker', s.workerSays === 'ok' ? 'Agrees' + (s.workerHow === 'shown' ? ', shown by ' + s.workerBy : '') + ', ' + ceWhen(s.workerAt) : s.workerSays === 'wrong' ? 'Disagrees: ' + s.workerNote : 'Has not confirmed yet'], ['Approved', s.approvedAtServer ? s.approvedBy + ', ' + ceWhen(s.approvedAtServer) : ''], ['Filled in by', s.by + ', ' + ceWhen(s.atServer)]]) + (tsSees() ? PP_HIST : ''),
+    s.voided ? '' : (mine && s.workerSays !== 'ok' ? ceBtn('Something is wrong', shut + "tsWrong('" + jid + "')") + ceBtn('My hours are right', shut + "tsSay('" + jid + "','ok','','self')", 1) : '') + (!mine && !s.loginUid && tsAdds() && !s.workerSays ? ceBtn('Shown to ' + s.staffName + ', who agrees', shut + "tsSay('" + jid + "','ok','','shown')") : '') + (tsApproves() && !s.approvedAtServer ? ceBtn('Approve', shut + "tsApproveOne('" + jid + "')", 1) : ''));
+  if (tsSees()) ceShowHistory('timeSheets', s);
+}
+async function tsSay(id, says, note, how) {
+  try { var r = await tsPut(id, { workerSays:says, workerNote:note || '', workerAt:ceNow(), workerBy:spWho(), workerUid:ceUid(), workerHow:how }); await tsLoad(); tsFresh(); renderSidebar(); ceSaid(r, says === 'ok' ? 'Confirmed' : 'Sent. Your manager will look at it.'); } catch (e) { toast('Not saved: ' + (fwDenied(e) ? 'these hours were changed or confirmed already. Open them again.' : e.message), true); }
+}
+function tsPut(id, d) { var b = db.batch(); b.update(db.collection('timeSheets').doc(id), d); return ceCommit(b); }
+function tsWrong(id) { ceForm({ title:'What is wrong with these hours?', save:'Send', done:'Sent. Your manager will look at it.', fields:[{ k:'note', label:'What should it be?', type:'textarea', wide:1, req:1 }], onSave:async function(v){ if (v.note.length < 3) throw new Error('Write a few words.'); return tsPut(id, { workerSays:'wrong', workerNote:v.note, workerAt:ceNow(), workerBy:spWho(), workerUid:ceUid(), workerHow:'self' }); }, after:tsFresh }); }
+function tsStop(s) { return s.workerSays === 'wrong' ? 'the worker does not agree' : Math.abs(tsOff(s)) > 0.02 ? 'the hours do not add up' : tsOwn(s) ? 'you cannot approve your own hours' : ''; }
+async function tsApprove(list) {
+  if (navigator.onLine === false) { toast('Approving needs a connection.', true); return; } var bad = 0; await Promise.all(list.map(function(s){ return db.collection('timeSheets').doc(s.id).update({ approvedAtServer:ceNow(), approvedBy:spWho(), approvedByUid:ceUid() }).catch(function(e){ console.error('approve:', e); bad++; }); }));
+  await tsLoad(); tsFresh(); renderSidebar(); toast(bad ? bad + ' could not be approved. Open them and look again.' : list.length === 1 ? 'Approved' : list.length + ' approved', !!bad);
+}
+function tsApproveOne(id) { var s = ppById(timeSheets, id), why = s && tsStop(s); if (!s) return; if (why) { toast('Not approved: ' + why + '.', true); return; } return tsApprove([s]); }
+function tsApproveDay() { if (_ts.rows.some(function(r){ return r.dirty; })) { toast('Save the sheet first.', true); return; } tsApproveMany(timeSheets.filter(function(s){ return s.date === _ts.date; })); }
+function tsApproveMany(all) {
+  var list = all.filter(function(s){ return !s.approvedAtServer && !s.voided; }), good = list.filter(function(s){ return !tsStop(s); }), not = list.filter(tsStop); if (!good.length) { toast(not.length ? 'Nothing can be approved yet: ' + not[0].staffName + ', ' + tsStop(not[0]) + '.' : 'Nothing to approve.', true); return; }
+  ceView('Approve hours', '<p style="margin-top:0;">' + fwEsc(good.length === 1 ? '1 person' : good.length + ' entries') + ', ' + fwEsc(tsNum(good.reduce(function(n, s){ return n + s.hours; }, 0))) + ' hours. After this they are locked, and a change needs a reason.</p>' + (not.length ? '<p><strong>Left out for now:</strong></p><ul>' + not.map(function(s){ return '<li>' + fwEsc(s.staffName + ', ' + formatDate(s.date) + ': ' + tsStop(s)) + '</li>'; }).join('') + '</ul>' : ''), ceBtn('Approve ' + good.length, "closeModal('ce-view-modal');tsApprove(_tsGood)", 1)); _tsGood = good;
+}
+
+// ---------- all days, and my own
+function tsListPage() {
+  var by = {}, days = []; timeSheets.forEach(function(s){ if (s.voided) return; if (!by[s.date]) { by[s.date] = []; days.push(s.date); } by[s.date].push(s); }); var open = timeSheets.filter(function(s){ return !s.approvedAtServer && !s.voided; });
+  return { note:'Days since ' + formatDate(_tsFrom) + '. Older days open from the Day sheet or a report.', acts:tsApproves() && open.length ? ceBtn('Approve all that are ready', 'tsApproveMany(timeSheets)') : '',
+    html:trHead(['Day', 'People', 'Hours', 'Jobs', 'To approve', 'Needs a look', 'Actions']) + (days.map(function(d){ var l = by[d], jobs = []; l.forEach(function(s){ (s.lines || []).forEach(function(x){ if (jobs.indexOf(tsLineName(x)) < 0) jobs.push(tsLineName(x)); }); }); var wait = l.filter(function(s){ return !s.approvedAtServer; }).length, look = l.filter(function(s){ return s.workerSays === 'wrong' || !s.approvedAtServer && Math.abs(tsOff(s)) > 0.02; }).length;
+      return ppRow('timeday', d, 'Open day') + [fwEsc(formatDate(d)), Number(l.length), fwEsc(tsNum(l.reduce(function(n, s){ return n + s.hours; }, 0))), fwEsc(ppShort(jobs.join(', '), 90)), wait ? '<span class="badge fw-warn">' + Number(wait) + '</span>' : '<span class="badge fw-ok">Approved</span>', look ? '<span class="badge fw-bad">' + Number(look) + '</span>' : '\u2013'].join('</td><td>') + PP_ACTS + ppAct('Open', 'tsGo', d) + PP_END; }).join('') || ceEmpty(7, 'No hours recorded yet.')) + TR_END };
+}
+function tsMinePage() {
+  var me = tsMe(), list = timeSheets.filter(function(s){ return me && s.staffId === me.id && s.loginUid === ceUid(); });
+  return { note:'Your own hours. Check them, and say so if something is wrong.', acts:'', html:trHead(['Day', 'Start', 'Finish', 'Break', 'Hours', 'Jobs', 'Status', 'Actions']) + (list.map(function(s){ return ppRow('timesheet', s.id, 'Open') + [fwEsc(formatDate(s.date)), fwEsc(s.start || '\u2013'), fwEsc(s.finish || '\u2013'), fwEsc(s.breakMin ? s.breakMin + ' min' : '\u2013'), fwEsc(tsNum(s.hours)), fwEsc(tsLines(s)), ppBadge(tsState(s))].join('</td><td>') + PP_ACTS + ppAct('Open', 'tsView', s.id) + (s.voided || s.workerSays === 'ok' ? '' : '<button type="button" class="btn btn-ghost btn-sm" onclick="tsSay(\'' + fwJs(s.id) + '\',\'ok\',\'\',\'self\')">My hours are right</button>') + PP_END; }).join('') || ceEmpty(8, 'No hours for you yet.')) + TR_END };
+}
+
+// ---------- pay rates: admins only, added to and never changed
+var TS_RATES = { hour:'Per hour', piece:'Per piece', min:'Lowest pay allowed per hour' };
+function tsRate(type, staffId, crop, unit, date) { // the closest one: person and crop, person, crop, everyone. Then the newest that had started
+  var best = null, score = -1; payRates.forEach(function(r){ if (r.archived || r.type !== type || r.from > date || r.staffId && r.staffId !== staffId || r.crop && ceKey(r.crop) !== ceKey(crop) || type === 'piece' && r.unit !== unit) return; var n = (r.staffId ? 2 : 0) + (r.crop ? 1 : 0); if (n > score || n === score && r.from > best.from) { best = r; score = n; } }); return best;
+}
+function tsPay(s) { // {pay, missing, pieceH, pieceP, low}: low is how far hourly work is under the lowest pay allowed
+  var out = { pay:0, missing:0, pieceH:0, pieceP:0, low:0 }, min = tsRate('min', s.staffId, '', '', s.date);
+  (s.lines || []).forEach(function(l){ var p = l.pieces ? tsRate('piece', s.staffId, l.crop, l.unit, s.date) : null; if (p) { var x = l.pieces * p.rate; out.pay += x; out.pieceP += x; out.pieceH += l.hours; return; } var h = tsRate('hour', s.staffId, l.crop, '', s.date); if (!h) { out.missing += l.hours; return; } out.pay += l.hours * h.rate; if (min && h.rate < min.rate) out.low += l.hours * (min.rate - h.rate); }); return out;
+}
+function tsLinePay(s, l) { return tsPay({ staffId:s.staffId, date:s.date, lines:[l] }); }
+function tsRatesPage() {
+  return { note:'Only admins can open this page. A new rate counts from its start date, so older hours keep the old rate.', acts:ceBtn('+ Add rate', 'tsRateForm()', 1),
+    html:trHead(['For', 'Type', 'Crop', 'Rate', 'From', 'Added by', 'Actions']) + (payRates.filter(function(r){ return !r.archived; }).map(function(r){ return '<tr><td>' + [fwEsc(r.staffId ? (ppById(staff, r.staffId) || {}).name || r.staffName : 'Everyone'), fwEsc(TS_RATES[r.type] || r.type) + (r.source ? '<div class="sp-muted">' + fwEsc(r.source) + '</div>' : ''), fwEsc(r.crop || 'Any'), fwEsc(fwMoney(r.rate) + (r.type === 'piece' ? ' each, ' + (FW_HARVEST_UNITS[r.unit] || { label:r.unit }).label : ' an hour')), fwEsc(formatDate(r.from)), fwEsc(r.by)].join('</td><td>') + PP_ACTS + ppAct('Remove', 'tsRateDrop', r.id) + PP_END; }).join('') || ceEmpty(7, 'No rates yet. Without them, reports show hours and kg but no cost.')) + TR_END };
+}
+function tsRateForm() {
+  var build = function(v){ var t = v.type || 'hour'; return [ { k:'type', label:'Type', type:'select', opts:waOpts(TS_RATES), v:t, redraw:1 } ].concat(t === 'min' ? [] : [ { k:'staffId', label:'For', type:'select', opts:[['', 'Everyone']].concat(staff.filter(function(p){ return !p.archived; }).map(function(p){ return [p.id, p.name]; })), v:v.staffId || '' }, { k:'crop', label:'Only for this crop', v:v.crop, list:tsCrops(), hint:'Leave empty for all work.' } ], t === 'piece' ? [{ k:'unit', label:'Paid for each', type:'select', opts:Object.keys(FW_HARVEST_UNITS).map(function(u){ return [u, FW_HARVEST_UNITS[u].word || FW_HARVEST_UNITS[u].label]; }), v:v.unit || 'crates' }] : [], [ { k:'rate', label:t === 'piece' ? 'Pay for one' : 'Pay for one hour, before tax', type:'number', v:v.rate, req:1 }, { k:'from', label:'Counts from', type:'date', v:v.from || fwLocalToday(), req:1 } ], t === 'min' ? [{ k:'source', label:'Where does this come from?', wide:1, v:v.source, req:1, ph:'e.g. The official minimum wage page, and the date you looked', hint:'Used to warn when piece work pays less than this over a fortnight.' }] : []); };
+  ceForm({ title:'Add rate', done:'Rate saved', build:build, fields:build({}), onSave:async function(v){ if (!(v.rate > 0)) throw new Error('The rate must be more than 0.'); var b = db.batch(), p = v.staffId ? ppById(staff, v.staffId) : null; b.set(db.collection('payRates').doc(), ceStamp({ type:v.type, staffId:v.staffId || '', staffName:p ? p.name : '', crop:v.crop || '', unit:v.type === 'piece' ? v.unit : '', rate:v.rate, from:v.from, source:v.source || '', archived:false })); return ceCommit(b); } });
+}
+async function tsRateDrop(id) { if (!confirm('Remove this rate? Use this only for a mistake: reports for past days change too. For a new rate, add one with a new start date.')) return; try { var b = db.batch(); b.update(db.collection('payRates').doc(id), { archived:true, archivedAt:ceNow(), archivedBy:spWho() }); var r = await ceCommit(b); await tsLoad(); tsRender(); ceSaid(r, 'Rate removed'); } catch (e) { toast('Not removed: ' + e.message, true); } }
+
+// ---------- reports: hours, kg an hour and labour cost, and a file for payroll
+var TS_BY = [['crop', 'Crop and job'], ['block', 'Block'], ['week', 'Week'], ['person', 'Person']];
+function tsMonday(d) { return fwAddDays(d, -((new Date(d + 'T12:00:00').getDay() + 6) % 7)); }
+function tsReport(from, to, by) {
+  var g = {}, rows = [], get = function(k, name, crop){ if (!g[k]) { g[k] = { k:k, name:name, crop:crop, hours:0, kg:0, noKg:0, units:{}, pay:0, missing:0, days:{}, pieces:{}, top:0 }; rows.push(g[k]); } return g[k]; }, inside = function(x){ return x.date >= from && x.date <= to; }, list = timeSheets.filter(function(s){ return inside(s) && !s.voided; }), pieces = {};
+  list.forEach(function(s){
+    if (by === 'person') { var me = get(s.staffId, s.staffName), pay = tsPay(s), part = s.staffId + '|' + Math.floor(fwDaysBetween(from, s.date) / 14), min = tsRate('min', s.staffId, '', '', s.date); me.firm = s.contractorName; me.days[s.date] = 1; me.hours += s.hours; me.pay += pay.pay; me.missing += pay.missing; me.top += pay.low; if (pay.pieceH && min) { var q = pieces[part] = pieces[part] || { r:me, need:0, got:0 }; q.need += pay.pieceH * min.rate; q.got += pay.pieceP; } (s.lines || []).forEach(function(l){ if (l.pieces) me.pieces[l.unit] = (me.pieces[l.unit] || 0) + l.pieces; }); return; }
+    (s.lines || []).forEach(function(l){ var pick = l.job === 'Harvest', r; if (by !== 'crop' && !pick) return; r = by === 'crop' ? get(pick ? 'c' + ceKey(l.crop) : 'j' + l.job, pick ? l.crop : l.job, pick) : by === 'block' ? get(ceKey(l.block), l.block ? fwAreaLabel(l.block) : 'No block chosen', true) : get(tsMonday(s.date), tsMonday(s.date), true); var p = tsLinePay(s, l); r.hours += l.hours; r.pay += p.pay; r.missing += p.missing; });
+  });
+  Object.keys(pieces).forEach(function(k){ var q = pieces[k]; if (q.need > q.got) q.r.top += q.need - q.got; });
+  if (by !== 'person') harvestRecords.filter(inside).forEach(function(h){ var r = by === 'crop' ? get('c' + ceKey(h.crop), h.crop, true) : by === 'block' ? get(ceKey(h.block), h.block ? fwAreaLabel(h.block) : 'No block chosen', true) : get(tsMonday(h.date), tsMonday(h.date), true), kg = fwHarvestKg(h), q = fwHarvestQty(h); if (kg > 0) r.kg += kg; else { r.noKg++; r.units[q.unit] = (r.units[q.unit] || 0) + q.qty; } });
+  rows.sort(by === 'week' ? function(a, b){ return a.k.localeCompare(b.k); } : function(a, b){ return !!b.crop - !!a.crop || String(a.name).localeCompare(String(b.name)); }); return { rows:rows, open:list.filter(function(s){ return !s.approvedAtServer; }).length, list:list };
+}
+// What was harvested, in kg, or in one other unit when nothing has a weight. Mixed amounts cannot be compared, so they give null.
+function tsPicked(x) { var u = Object.keys(x.units); return x.kg && !x.noKg ? { qty:x.kg, one:'kg', many:'kg' } : !x.kg && u.length === 1 && x.units[u[0]] > 0 ? { qty:x.units[u[0]], one:(FW_HARVEST_UNITS[u[0]] || {}).word || u[0], many:(FW_HARVEST_UNITS[u[0]] || { label:u[0] }).label } : null; }
+function tsCost(x, n) { return !n && !x.pay ? '\u2013' : fwMoney(x.pay) + (x.missing > 0.001 ? '*' : ''); }
+function tsReportRow(x, who, by, pay) {
+  if (who) return ['<strong>' + fwEsc(x.name) + '</strong>' + (x.firm ? '<div class="sp-muted">' + fwEsc(x.firm) + '</div>' : ''), Number(Object.keys(x.days).length), fwEsc(tsNum(x.hours)), fwEsc(Object.keys(x.pieces).map(function(u){ return trAmount(x.pieces[u], u); }).join(', ') || '\u2013')].concat(pay ? [fwEsc(tsCost(x, x.hours)), x.top > 0.005 ? '<span class="badge fw-bad">' + fwEsc(fwMoney(x.top)) + ' short</span>' : '\u2013'] : []);
+  var p = tsPicked(x), sure = x.crop && x.hours && p, other = Object.keys(x.units).map(function(u){ return trAmount(x.units[u], u); }).join(', ');
+  return ['<strong>' + fwEsc(by === 'week' ? formatDate(x.name) : x.name) + '</strong>', x.hours ? fwEsc(tsNum(x.hours)) : x.crop ? '<span class="badge fw-warn">None recorded</span>' : '\u2013', fwEsc([x.kg ? fwKgText(x.kg) : '', other].filter(Boolean).join(' and ') || '\u2013'), fwEsc(sure ? fwFmtNum(p.qty / x.hours, 1) + ' ' + p.many : '\u2013')].concat(pay ? [fwEsc(tsCost(x, 0)), fwEsc(sure && x.pay && x.missing < 0.001 ? fwMoney(x.pay / p.qty) + ' a ' + p.one : '\u2013')] : []);
+}
+function tsReportPage() {
+  var today = fwLocalToday(), q = _tsRep; if (!q.from) { q.from = fwAddDays(tsMonday(today), -14); q.to = today; }
+  var r = tsReport(q.from, q.to, q.by), pay = currentUserRole === 'admin', who = q.by === 'person', sum = function(k){ return r.rows.reduce(function(n, x){ return n + x[k]; }, 0); }, gaps = r.rows.filter(function(x){ return x.crop && (x.kg || x.noKg) && !x.hours; });
+  var head = who ? ['Person', 'Days', 'Hours', 'Picked or packed'].concat(pay ? ['Pay before tax', 'Lowest pay check'] : []) : [q.by === 'week' ? 'Week from' : q.by === 'block' ? 'Block' : 'Crop or job', 'Hours', 'Harvested', 'Picked an hour'].concat(pay ? ['Labour cost', 'Labour for one'] : []);
+  var notes = [r.open ? r.open + (r.open === 1 ? ' entry is' : ' entries are') + ' not approved yet.' : '', pay && sum('missing') > 0.001 ? '* ' + tsNum(sum('missing')) + ' hours have no pay rate, so the cost is too low.' : '', r.rows.some(function(x){ return x.crop && !tsPicked(x) && (x.kg || x.noKg); }) ? 'Some harvests have a weight and others do not, or units differ, so they cannot be compared. Set the weight of one crate or bunch on the harvest or the product.' : '', gaps.length ? 'No picking hours for ' + gaps.map(function(x){ return q.by === 'week' ? 'the week of ' + formatDate(x.name) : x.name; }).join(', ') + '.' : '', who && pay && !payRates.some(function(p){ return p.type === 'min' && !p.archived; }) ? 'Add the lowest pay allowed under Pay rates to check piece work against it.' : '', !who && q.by !== 'crop' ? 'Picking hours only.' : ''].filter(Boolean);
+  return { note:'What was harvested, divided by picking hours. ' + (pay ? 'Pay is hours or pieces times the rate, before tax, leave and overtime.' : 'Pay and cost show to admins only.'), acts:ceBtn('CSV', 'tsReportCsv()') + ceBtn('Hours for payroll', 'tsPayroll()'),
+    html:'<div class="ts-day"><input type="date" aria-label="From" value="' + fwEsc(q.from) + '" onchange="tsRepSet(\'from\',this.value)"><span>to</span><input type="date" aria-label="To" value="' + fwEsc(q.to) + '" onchange="tsRepSet(\'to\',this.value)"><select aria-label="Group by" onchange="tsRepSet(\'by\',this.value)">' + TS_BY.map(function(b){ return '<option value="' + fwEsc(b[0]) + '"' + (b[0] === q.by ? ' selected' : '') + '>By ' + fwEsc(b[1].toLowerCase()) + '</option>'; }).join('') + '</select></div>'
+      + trHead(head) + (r.rows.map(function(x){ return '<tr><td>' + tsReportRow(x, who, q.by, pay).join('</td><td>') + '</td></tr>'; }).join('') || ceEmpty(head.length, 'No hours or harvests in these dates.')) + TR_END + (notes.length ? '<p class="sp-muted" style="margin-top:12px;">' + fwEsc(notes.join(' ')) + '</p>' : '') };
+}
+async function tsRepSet(k, v) { if (!v) return; var was = _tsRep[k]; _tsRep[k] = v; if (_tsRep.from > _tsRep.to) { _tsRep[k] = was; toast('The first date is after the last.', true); } else await tsNeed(_tsRep.from); tsRender(); }
+function tsReportCsv() {
+  var q = _tsRep, pay = currentUserRole === 'admin', who = q.by === 'person', two = function(n){ return Math.round(n * 100) / 100; };
+  trSave('labour-by-' + q.by, [who ? ['Person', 'Works for', 'Days', 'Hours', 'Picked or packed'].concat(pay ? ['Pay before tax', 'Hours without a rate', 'Short of lowest pay'] : []) : ['Name', 'Hours', 'Kg', 'Other amounts', 'Picked an hour', 'Unit'].concat(pay ? ['Labour cost', 'Hours without a rate', 'Labour for one'] : [])].concat(tsReport(q.from, q.to, q.by).rows.map(function(x){
+    var p = tsPicked(x); return who ? [x.name, x.firm, Object.keys(x.days).length, two(x.hours), Object.keys(x.pieces).map(function(u){ return trAmount(x.pieces[u], u); }).join(', ')].concat(pay ? [two(x.pay), two(x.missing), two(x.top)] : []) : [x.name, two(x.hours), two(x.kg), Object.keys(x.units).map(function(u){ return trAmount(x.units[u], u); }).join(', '), p && x.hours ? two(p.qty / x.hours) : '', p && x.hours ? p.many : ''].concat(pay ? [two(x.pay), two(x.missing), p && x.pay && x.hours && x.missing < 0.001 ? two(x.pay / p.qty) : ''] : []); })));
+}
+function tsPayroll() { // approved hours only, one line for each job, so payroll never pays hours nobody checked
+  var q = _tsRep, pay = currentUserRole === 'admin', all = timeSheets.filter(function(s){ return s.date >= q.from && s.date <= q.to && !s.voided; }), good = all.filter(function(s){ return s.approvedAtServer; }), two = function(n){ return Math.round(n * 100) / 100; }; if (!good.length) { toast('There are no approved hours in these dates.', true); return; }
+  var rows = []; good.slice().reverse().forEach(function(s){ (s.lines || []).forEach(function(l){ var p = pay ? tsLinePay(s, l) : null; rows.push([s.staffName, s.contractorName, s.date, s.start, s.finish, s.breakMin || '', l.job, l.crop, l.block, l.hours, l.pieces || '', l.pieces ? (FW_HARVEST_UNITS[l.unit] || { label:l.unit }).label : '', s.approvedBy].concat(pay ? [p.missing ? 'No rate' : two(p.pay)] : [])); }); }); rows.sort(function(a, b){ return a[0].localeCompare(b[0]) || a[2].localeCompare(b[2]); });
+  trSave('payroll-hours-' + q.from + '-to-' + q.to, [['Person', 'Works for', 'Date', 'Start', 'Finish', 'Unpaid break, minutes', 'Job', 'Crop', 'Block', 'Hours', 'Pieces', 'Unit', 'Approved by'].concat(pay ? ['Pay before tax'] : [])].concat(rows)); if (all.length > good.length) toast((all.length - good.length) + ' not approved yet, so left out of the file.', true);
+}
+
+// ---------- Home
+function tsAttention(today) {
+  var a = [], n = function(k, one, many){ return k + ' ' + (k === 1 ? one : many); }, go = function(t){ return "_tsTab='" + t + "';showPage('timesheets')"; }, live = timeSheets.filter(function(s){ return !s.voided; });
+  if (tsApproves()) { var wrong = live.filter(function(s){ return s.workerSays === 'wrong'; }), wait = live.filter(function(s){ return !s.approvedAtServer && s.date < today; }); if (wrong.length) a.push({ ic:'clock', cls:'fw-bad', t:n(wrong.length, 'worker disagrees', 'workers disagree') + ' with their hours', s:wrong[0].staffName + ': ' + ppShort(wrong[0].workerNote, 80), a:'Open', go:go('list') }); if (wait.length) a.push({ ic:'clock', cls:'fw-warn', t:n(wait.length, 'timesheet is', 'timesheets are') + ' waiting for approval', s:'The oldest is from ' + fwShortDate(wait[wait.length - 1].date), a:'Open', go:go('list') }); }
+  var mine = live.filter(function(s){ return s.loginUid && s.loginUid === ceUid() && !s.workerSays; }); if (mine.length) a.push({ ic:'clock', cls:'fw-info', t:'Check your hours for ' + n(mine.length, 'day', 'days'), s:'Say if they are right', a:'Open', go:go('mine') });
   return a;
 }
 </script>

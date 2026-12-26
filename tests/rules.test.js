@@ -2,15 +2,15 @@
 const { test, before, after, beforeEach } = require('node:test');
 const fs = require('fs'), path = require('path');
 const { initializeTestEnvironment, assertFails: no, assertSucceeds: yes } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, writeBatch, serverTimestamp, arrayUnion, setLogLevel } = require('firebase/firestore');
+const { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, addDoc, collection, query, where, orderBy, limit, writeBatch, serverTimestamp, arrayUnion, setLogLevel } = require('firebase/firestore');
 setLogLevel('silent');
 let env;
 const now = serverTimestamp;
 const PRESET = {
-  manager: ['inv_view', 'inv_create', 'inv_edit', 'inv_pay', 'inv_send', 'ps_view', 'ps_deliver', 'ps_send', 'buy_view', 'buy_edit', 'prod_view', 'sales_view', 'exp_view', 'stmt_view', 'stmt_send', 'aging_view', 'comms_view', 'comms_send', 'docs_view', 'docs_upload', 'ops_view', 'ops_germ', 'ops_transplant', 'ops_spray', 'ops_nutrient', 'ops_ipm', 'ops_sops', 'ops_edit', 'chem_view', 'chem_add', 'chem_edit', 'spray_approve', 'staff_view', 'staff_edit', 'safety_view', 'safety_edit', 'trace_view', 'trace_edit', 'trace_approve', 'test_view', 'test_add', 'test_edit', 'audit_view', 'audit_edit', 'audit_approve'],
+  manager: ['inv_view', 'inv_create', 'inv_edit', 'inv_pay', 'inv_send', 'ps_view', 'ps_deliver', 'ps_send', 'buy_view', 'buy_edit', 'prod_view', 'sales_view', 'exp_view', 'stmt_view', 'stmt_send', 'aging_view', 'comms_view', 'comms_send', 'docs_view', 'docs_upload', 'ops_view', 'ops_germ', 'ops_transplant', 'ops_spray', 'ops_nutrient', 'ops_ipm', 'ops_sops', 'ops_edit', 'chem_view', 'chem_add', 'chem_edit', 'spray_approve', 'staff_view', 'staff_edit', 'safety_view', 'safety_edit', 'trace_view', 'trace_edit', 'trace_approve', 'test_view', 'test_add', 'test_edit', 'audit_view', 'audit_edit', 'audit_approve', 'time_view', 'time_add', 'time_approve'],
   accounts: ['inv_view', 'inv_pay', 'inv_send', 'ps_view', 'buy_view', 'sales_view', 'exp_view', 'exp_edit', 'stmt_view', 'stmt_send', 'aging_view', 'docs_view'],
   driver: ['ps_view', 'ps_deliver', 'inv_view', 'ops_view', 'ops_transplant'],
-  sprayer: ['ops_spray'], keeper: ['chem_view', 'chem_add'], looker: ['chem_view'], picker: ['harvest_view'], clerk: ['staff_view'], safety: ['safety_view'], opsview: ['ops_view'], tracer: ['trace_view'], packer: ['trace_edit'], seller: ['inv_view', 'inv_create', 'inv_edit'], listener: ['concern_view'], sampler: ['test_add'], tester: ['test_view'], auditor: ['audit_view'], checker: ['audit_edit']
+  sprayer: ['ops_spray'], keeper: ['chem_view', 'chem_add'], looker: ['chem_view'], picker: ['harvest_view'], clerk: ['staff_view'], safety: ['safety_view'], opsview: ['ops_view'], tracer: ['trace_view'], packer: ['trace_edit'], seller: ['inv_view', 'inv_create', 'inv_edit'], listener: ['concern_view'], sampler: ['test_add'], tester: ['test_view'], auditor: ['audit_view'], checker: ['audit_edit'], timer: ['time_add'], hourlook: ['time_view']
 };
 const inv = x => Object.assign({ number: 'INV-1', buyerId: 'b1', date: '2026-01-01', lines: [{ qty: 1, price: 100 }], subtotal: 100, gstAmt: 15, total: 115, status: 'unpaid' }, x);
 const as = uid => env.authenticatedContext(uid).firestore();
@@ -24,7 +24,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'platformAdmins', 'boss'), { note: 'x' });
     await setDoc(doc(db, 'farms', 'farmA'), { name: 'A', createdBy: 'adminA' }); await setDoc(doc(db, 'farms', 'farmB'), { name: 'B', createdBy: 'adminB' });
     await Promise.all([m('farmA', 'adminA', 'admin'), m('farmA', 'mgr', 'manager'), m('farmA', 'acc', 'accounts'), m('farmA', 'drv', 'driver'), m('farmA', 'none', 'custom'), m('farmA', 'gone', 'admin', false), m('farmB', 'adminB', 'admin'),
-      ...['sprayer', 'keeper', 'looker', 'picker', 'clerk', 'safety', 'opsview', 'tracer', 'packer', 'seller', 'listener', 'sampler', 'tester', 'auditor', 'checker'].map(u => setDoc(A(db, 'members', u), { email: u, name: u, role: 'custom', permissions: PRESET[u], active: true }))]);
+      ...['sprayer', 'keeper', 'looker', 'picker', 'clerk', 'safety', 'opsview', 'tracer', 'packer', 'seller', 'listener', 'sampler', 'tester', 'auditor', 'checker', 'timer', 'hourlook'].map(u => setDoc(A(db, 'members', u), { email: u, name: u, role: 'custom', permissions: PRESET[u], active: true }))]);
     await setDoc(A(db, 'chemicals', 'c1'), { name: 'Copper', phi: 7 }); await setDoc(A(db, 'equipment', 'q1'), { name: 'Sprayer' });
     await setDoc(A(db, 'sprayLogs', 'sp1'), { date: '2026-01-01', product: 'Copper', phi: 7 }); await setDoc(A(db, 'sprayLogs', 'spOk'), { date: '2026-01-01', product: 'Copper', phi: 7, approvedAtServer: new Date(0), approvedByUid: 'adminA', approvedBy: 'A' });
     await setDoc(A(db, 'staff', 'p1'), { name: 'Sam Lee' }); await setDoc(A(db, 'staffPrivate', 'p1'), { phone: '1' }); await setDoc(A(db, 'contractors', 'o1'), { name: 'Example Spraying Ltd' }); await setDoc(A(db, 'certificates', 'z1'), { kind: 'spray', ownerType: 'staff', ownerId: 'p1', expires: '2027-01-01' });
@@ -44,7 +44,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'users', 'stranger'), { role: 'admin', email: 'bad@example.com' }); // the old way in
   });
 });
-const COLS = ['members', 'settings', 'invoices', 'buyers', 'products', 'rebates', 'expenses', 'documents', 'commLogs', 'crops', 'germBatches', 'transplantLogs', 'sprayLogs', 'nutrientLogs', 'ipmLogs', 'harvest', 'sprayRegister', 'sops', 'sopSignoffs', 'tasks', 'visitors', 'history', 'chemicals', 'stockMoves', 'storeChecks', 'chemDisposals', 'equipment', 'equipmentLogs', 'farmFiles', 'staff', 'staffPrivate', 'contractors', 'certificates', 'incidents', 'hazards', 'firstAidChecks', 'lotStatus', 'holds', 'lotMoves', 'boughtIn', 'recalls', 'complaints', 'concerns', 'waterSources', 'waterUse', 'testLimits', 'labTests', 'soilRecords', 'washRecords', 'auditLists', 'audits', 'auditAnswers', 'auditActions', 'farmPlans', 'monthFigures'];
+const COLS = ['members', 'settings', 'invoices', 'buyers', 'products', 'rebates', 'expenses', 'documents', 'commLogs', 'crops', 'germBatches', 'transplantLogs', 'sprayLogs', 'nutrientLogs', 'ipmLogs', 'harvest', 'sprayRegister', 'sops', 'sopSignoffs', 'tasks', 'visitors', 'history', 'chemicals', 'stockMoves', 'storeChecks', 'chemDisposals', 'equipment', 'equipmentLogs', 'farmFiles', 'staff', 'staffPrivate', 'contractors', 'certificates', 'incidents', 'hazards', 'firstAidChecks', 'lotStatus', 'holds', 'lotMoves', 'boughtIn', 'recalls', 'complaints', 'concerns', 'waterSources', 'waterUse', 'testLimits', 'labTests', 'soilRecords', 'washRecords', 'auditLists', 'audits', 'auditAnswers', 'auditActions', 'farmPlans', 'monthFigures', 'timeSheets', 'payRates'];
 test('not signed in: nothing', async () => {
   const db = env.unauthenticatedContext().firestore();
   for (const c of COLS) { await no(getDocs(AC(db, c))); await no(setDoc(A(db, c, 'x'), { a: 1 })); }
@@ -286,6 +286,22 @@ test('audit: answers can change until the check is finished, then nothing moves;
   await yes(change('checker', 'monthFigures', 'mf1', { qty: 6 })); await no(change('auditor', 'monthFigures', 'mf1', { qty: 7 }));
   for (const c of ['auditLists', 'audits', 'auditAnswers', 'auditActions', 'farmPlans', 'monthFigures']) { await yes(getDocs(AC(as('auditor'), c))); await no(getDocs(AC(as('picker'), c))); }
   await no(getDocs(AC(as('auditor'), 'concerns'))); await no(getDocs(AC(as('auditor'), 'staffPrivate')));
+});
+test('timesheets: own hours are confirmed by the worker, approved once by someone else, then only corrected with a reason; pay is for admins', async () => {
+  for (const [id, uid] of [['w1', 'picker'], ['w2', ''], ['w3', 'mgr']]) await yes(tdb('adminA', 'staff', { name: 'Worker ' + id, loginUid: uid }, id));
+  const s = { date: '2026-01-05', staffId: 'w1', staffName: 'Worker w1', loginUid: 'picker', hours: 8, lines: [{ job: 'Packing', hours: 8 }] }, id = '2026-01-05_w1', sheet = (u, x, i) => tdb(u, 'timeSheets', { ...s, ...x }, i || id);
+  await no(sheet('hourlook')); await no(sheet('picker')); await no(sheet('timer', { hours: 25 })); await no(sheet('timer', { hours: -1 })); await no(sheet('timer', { loginUid: '' })); await no(sheet('timer', {}, '2026-01-06_w1')); await no(sheet('timer', { approvedAtServer: now(), approvedByUid: 'timer' })); await no(sheet('timer', { workerSays: 'ok' })); await yes(sheet('timer')); await no(sheet('mgr'));
+  const AS = (u, i) => A(as(u), 'timeSheets', i || id); await yes(getDoc(AS('picker'))); await no(getDoc(AS('spray'))); await no(getDocs(AC(as('picker'), 'timeSheets'))); await yes(getDocs(AC(as('hourlook'), 'timeSheets')));
+  const say = (u, x, i) => updateDoc(AS(u, i), { workerSays: 'ok', workerNote: '', workerAt: now(), workerBy: u, workerUid: u, workerHow: 'self', ...x }), ok = (u, i) => updateDoc(AS(u, i), { approvedAtServer: now(), approvedBy: u, approvedByUid: u });
+  await no(say('timer')); await no(say('timer', { workerHow: 'shown' })); await no(say('picker', { workerSays: 'wrong' })); await no(say('picker', { hours: 9 })); await no(say('picker', { workerAt: new Date(0) })); await yes(say('picker', { workerSays: 'wrong', workerNote: 'It was nine' })); await no(ok('mgr'));
+  const gone = { workerSays: deleteField(), workerNote: deleteField(), workerAt: deleteField(), workerBy: deleteField(), workerUid: deleteField(), workerHow: deleteField() };
+  await no(change('timer', 'timeSheets', id, { hours: 9 })); await no(updateDoc(AS('timer'), { hours: 9, ...gone })); await yes(change('timer', 'timeSheets', id, { hours: 9, ...gone }, { reason: '' })); await yes(say('picker')); await no(say('picker', { workerSays: 'wrong', workerNote: 'No wait' }));
+  await no(ok('timer')); await no(ok('picker')); await no(updateDoc(AS('mgr'), { approvedAtServer: new Date(0), approvedBy: 'x', approvedByUid: 'mgr' })); await yes(ok('mgr')); await no(ok('mgr'));
+  await no(change('timer', 'timeSheets', id, { hours: 7, ...gone })); await no(change('mgr', 'timeSheets', id, { hours: 7, ...gone }, { reason: '' })); await no(change('mgr', 'timeSheets', id, { hours: 7, approvedBy: 'Other', ...gone })); await yes(change('mgr', 'timeSheets', id, { hours: 7, ...gone })); await no(change('mgr', 'timeSheets', id, { loginUid: 'mgr' })); await no(deleteDoc(AS('adminA')));
+  const two = '2026-01-05_w2', three = '2026-01-05_w3'; await yes(sheet('timer', { staffId: 'w2', staffName: 'Worker w2', loginUid: '' }, two)); await no(say('timer', {}, two)); await no(say('hourlook', { workerHow: 'shown' }, two)); await yes(say('timer', { workerHow: 'shown' }, two));
+  await yes(sheet('timer', { staffId: 'w3', staffName: 'Worker w3', loginUid: 'mgr' }, three)); await no(ok('mgr', three)); await yes(ok('adminA', three)); await no(change('mgr', 'timeSheets', three, { hours: 12 }));
+  const rate = { type: 'hour', rate: 25, from: '2026-01-01', staffId: 'w1' }; await yes(tdb('adminA', 'payRates', rate, 'pr1')); await no(tdb('mgr', 'payRates', rate)); await no(getDocs(AC(as('mgr'), 'payRates'))); await no(getDoc(A(as('picker'), 'payRates', 'pr1'))); await no(tdb('adminA', 'payRates', { ...rate, rate: 0 })); await no(updateDoc(A(as('adminA'), 'payRates', 'pr1'), { rate: 99 })); await yes(updateDoc(A(as('adminA'), 'payRates', 'pr1'), { archived: true }));
+  await no(getDoc(A(as('adminB'), 'timeSheets', id))); await no(getDocs(AC(as('adminB'), 'payRates')));
 });
 test('large batches by an admin work (demo data, imports)', async () => {
   const db = as('adminA'), b = writeBatch(db);

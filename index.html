@@ -17598,7 +17598,7 @@ function trPickAdd(k) { _trPick[k].push({ id:'', qty:'' }); trPickDraw(k); }
 function trPickDrop(k, i) { _trPick[k].splice(i, 1); trPickDraw(k); }
 function trPickSet(k, i, key, v) { _trPick[k][i][key] = key === 'qty' ? (v === '' ? '' : Number(v)) : v; trPickDraw(k); }
 // How much of a line a lot could cover, in the lot's own unit. 0 when the two cannot be compared.
-function trLineIn(x, p, unit) { var u = FW_HARVEST_UNITS[unit] || {}; return unit === 'crates' ? Number(x.crates) || 0 : u.kg ? (p && /^kg|kilo/i.test(p.unit || '') ? (Number(x.qty) || 0) / u.kg : 0) : unit === 'units' || unit === 'bunches' ? Number(x.qty) || 0 : 0; }
+function trLineIn(x, p, unit) { var u = FW_HARVEST_UNITS[unit] || {}; return unit === 'crates' ? Number(x.crates) || 0 : u.kg ? (p && /^(?:kg|kilo)/i.test(p.unit || '') ? (Number(x.qty) || 0) / u.kg : 0) : unit === 'units' || unit === 'bunches' ? Number(x.qty) || 0 : 0; }
 function trPickFill(k) {
   var inv = trPickInv(k), lines = k === 'inv' ? lineItems : k === 'ps' ? psLineItems : (inv && inv.lines) || [], used = {}, rows = [], short = []; _trPick[k] = []; var lots = trPickLots(k);
   lines.forEach(function(x){

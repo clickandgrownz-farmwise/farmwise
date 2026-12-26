@@ -2028,6 +2028,17 @@ Please find attached your account statement..."></textarea></div>
       <div id="tr-body"></div>
     </div>
 
+    <!-- WATER, SOIL AND TESTS -->
+    <div class="page" id="page-water">
+      <div class="page-header-row page-header">
+        <div><h1>Water, soil and tests</h1><p>Lab results, water, soil and washing, checked against your own limits.</p></div>
+        <div class="gap-8" id="wa-actions"></div>
+      </div>
+      <div class="sp-tabs" id="wa-tabs"></div>
+      <div id="wa-note" class="sp-muted" style="margin-bottom:12px;"></div>
+      <div id="wa-body"></div>
+    </div>
+
     <!-- PEOPLE AND SAFETY: staff, contractors, safety reports, hazards, first aid, visitors -->
     <div class="page" id="page-people">
       <div class="page-header-row page-header">
@@ -5236,6 +5247,7 @@ function _origShowPage(name){
   if(name==='my-profile'){loadMyProfile();}
   if(name==='people'){ppRender();}
   if(name==='trace'){trRender();}
+  if(name==='water'){waRender();}
   if(name==='harvestlog'){loadHarvestLog();}
   if(name==='users-manage'){
     if(currentUserRole==='admin'||hasPermission('settings_access')){
@@ -6702,13 +6714,16 @@ const ALL_PERMISSIONS = [
   { key: 'trace_view',   label: 'View Trace, Lots, Recalls & Complaints', group: 'Trace & Recall' },
   { key: 'trace_edit',   label: 'Record Waste, Holds, Recalls & Complaints', group: 'Trace & Recall' },
   { key: 'trace_approve', label: 'Release or Dump Held Lots & Finish Recalls', group: 'Trace & Recall' },
+  { key: 'test_view',    label: 'View Water, Soil & Lab Tests', group: 'Water, Soil & Tests' },
+  { key: 'test_add',     label: 'Record Lab Results, Water Use, Soil Work & Wash Checks', group: 'Water, Soil & Tests' },
+  { key: 'test_edit',    label: 'Manage Water Sources & Limits, Correct Records, Close Failed Tests', group: 'Water, Soil & Tests' },
   { key: 'visitor_records', label: 'View & Export Visitor Records', group: 'Admin' },
   { key: 'harvest_view', label: 'View & Add Harvest Log', group: 'Crop Management' },
 ];
 
 const ROLE_PRESETS = {
   admin: ALL_PERMISSIONS.map(p => p.key),
-  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit','staff_view','staff_edit','safety_view','safety_edit','trace_view','trace_edit','trace_approve'],
+  manager: ['inv_view','inv_create','inv_edit','inv_pay','inv_send','ps_view','ps_deliver','ps_send','buy_view','buy_edit','prod_view','sales_view','exp_view','stmt_view','stmt_send','aging_view','comms_view','comms_send','docs_view','docs_upload','ops_view','ops_germ','ops_transplant','ops_spray','ops_nutrient','ops_ipm','ops_sops','ops_edit','spray_approve','chem_view','chem_add','chem_edit','staff_view','staff_edit','safety_view','safety_edit','trace_view','trace_edit','trace_approve','test_view','test_add','test_edit'],
   accounts: ['inv_view','inv_pay','inv_send','ps_view','buy_view','sales_view','exp_view','exp_edit','stmt_view','stmt_send','aging_view','docs_view'],
   driver: ['ps_view','ps_deliver','inv_view','ops_view','ops_transplant'],
   custom: []
@@ -7145,6 +7160,7 @@ const MENU_CONFIG = [
   },
   { type: 'standalone', label: 'Users', page: 'users-manage', permission: 'settings_access', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
   { type: 'standalone', label: 'My Profile', page: 'my-profile', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>' },
+  { type: 'standalone', label: 'Water, soil and tests', page: 'water', icon: '<path d="M9 3h6"/>' },
   { type: 'standalone', label: 'Trace and recall', page: 'trace', icon: '<path d="M9 15l6-6"/>' },
   { type: 'standalone', label: 'People and safety', page: 'people', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><line x1="19" y1="8" x2="23" y2="8"/>' },
 ];
@@ -7157,7 +7173,7 @@ const PAGE_PERMISSIONS = {
   'aging':'aging_view','comms':'comms_view','documents':'docs_view',
   'germination':'ops_view','transplant':'ops_view','spraylog':'ops_spray',
   'nutrientlog':'ops_nutrient','ipmlog':'ops_ipm','sprayregister':'ops_spray','spray':'ops_spray',
-  'chemicals':'chem_view','equipment':'chem_view','trace':'trace_view','sops':'ops_sops','cropregister':'ops_view','tasks':'admin_tasks','settings':'settings_access','my-profile':'dashboard','users-manage':'settings_access'
+  'chemicals':'chem_view','equipment':'chem_view','trace':'trace_view','water':'test_view','sops':'ops_sops','cropregister':'ops_view','tasks':'admin_tasks','settings':'settings_access','my-profile':'dashboard','users-manage':'settings_access'
 };
 function canSeePage(page) {
   if (!page || page==='dashboard' || page==='my-profile' || page==='people' || page==='visitor-register') return true;
@@ -7165,6 +7181,7 @@ function canSeePage(page) {
   if (page==='users-manage') return currentUserRole==='admin' || hasPermission('settings_access');
   if (page==='chemicals' || page==='equipment') return currentUserRole==='admin' || hasPermission('chem_view') || hasPermission('chem_add') || hasPermission('chem_edit');
   if (page==='trace') return currentUserRole==='admin' || trSees();
+  if (page==='water') return currentUserRole==='admin' || waSees();
   if (currentUserRole==='admin') return true;
   const perm = PAGE_PERMISSIONS[page];
   if (!perm) return true;
@@ -14378,7 +14395,7 @@ var FW_ICONS = {
   folder:'M3 6h6l2 2h10v11H3z', task:'M4 4h16v16H4zM8 12l3 3 5-6', badge:'M5 3h14v18H5zM12 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6M8 17a4 4 0 0 1 8 0',
   gear:'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4', person:'M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8M4 21c0-4 3.6-7 8-7s8 3 8 7',
   link:'M9 15l6-6M10.5 6.5l1.8-1.8a4.2 4.2 0 0 1 6 6l-1.8 1.8M13.500 17.500l-1.800 1.800a4.200 4.200 0 0 1-6-6l1.800-1.800', lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', wrench:'M14.5 6.5a4 4 0 0 1 5-3.8l-2.6 2.6 1.8 1.8 2.6-2.6a4 4 0 0 1-5.4 4.9L7 18.3a2 2 0 1 1-2.8-2.8L13 6.6',
-  flag:'M5 21V4h11l-1.5 4L16 12H5'
+  flag:'M5 21V4h11l-1.5 4L16 12H5', tube:'M8 3h8M9 3v14a3 3 0 0 0 6 0V3M9 12h6'
 };
 function fwIcon(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (FW_ICONS[k] || '') + '"></path></svg>'; }
 function fwH(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -14392,7 +14409,7 @@ var FW_NAV = [
   { title:'Sales', items:[ ['invoices','Invoices','inv'], ['packingslips','Packing slips','truck'], ['buyers','Buyers','users'], ['products','Products','box'], ['statements','Statements','list'], ['aging','Aging report','clock'] ] },
   { title:'Money', items:[ ['sales','Sales report','chart'], ['expenses','Expenses','wallet'], ['rebates','Rebates','pct'] ] },
   { title:'Growing', items:[ ['cropregister','Crop list','list'], ['germination','Germination','sprout'], ['transplant','Transplant','move'], ['spray','Spray','drop'], ['chemicals','Chemicals','lock'], ['equipment','Equipment','wrench'], ['nutrientlog','Nutrients','flask'], ['ipmlog','Pest control (IPM)','bug'], ['harvestlog','Harvest','basket'], ['sops','SOPs','book'] ] },
-  { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['people','People and safety','badge'], ['trace','Trace and recall','link'] ] },
+  { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['people','People and safety','badge'], ['water','Water, soil, tests','tube'], ['trace','Trace and recall','link'] ] },
   { title:'Admin', items:[ ['users-manage','Users','users'], ['settings','Settings','gear'], ['my-profile','My profile','person'] ] }
 ];
 
@@ -14559,7 +14576,7 @@ function renderDashboard() {
     att.push({ ic:'truck', cls:'fw-info', t:c.slips.length + ' packing slip' + (c.slips.length === 1 ? '' : 's') + ' waiting for a signature', s:getBuyerName(s0.buyerId) + (s0.number ? ', ' + s0.number : '') + (c.slips.length > 1 ? ' and ' + (c.slips.length - 1) + ' more' : ''), a:'Open slips', go:"showPage('packingslips')" });
   }
   if (ops) fwHarvestHolds(today).forEach(function(hh){ att.push(hh); });
-  ceAttention(today).concat(ppAttention(today), trAttention(today)).forEach(function(x){ att.push(x); });
+  ceAttention(today).concat(ppAttention(today), trAttention(today), waAttention(today)).forEach(function(x){ att.push(x); });
   if (canSeePage('sops') && c.sops.length) {
     att.push({ ic:'book', cls:'fw-none', t:c.sops.length + ' SOP review' + (c.sops.length === 1 ? ' is' : 's are') + ' overdue', s:(c.sops[0].title || c.sops[0].name || 'SOP') + (c.sops.length > 1 ? ' and ' + (c.sops.length - 1) + ' more' : ''), a:'Review', go:"showPage('sops')" });
   }
@@ -14779,7 +14796,7 @@ function fwRenderActivity(fin, ops) {
 // ===== DEMO DATA =====
 // Loads a made-up farm (buyers, crops, invoices, growing records, sprays, SOPs and more) so every page has something to show.
 // Every record is tagged demo:true, and "Remove demo data" deletes only records with that tag. Admins only.
-var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','lotMoves','boughtIn','holds','recalls','complaints','concerns','history'];
+var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','lotMoves','boughtIn','holds','recalls','complaints','concerns','waterSources','waterUse','testLimits','labTests','soilRecords','washRecords','history'];
 
 function fwDemoDay(offset) { var d = new Date(); d.setDate(d.getDate() + offset); return fwLocalDate(d); }
 // A simple drawn line used as the demo signature (an SVG picture, no real person's signature).
@@ -14993,6 +15010,21 @@ function fwDemoBuild() {
   add('recalls', stamp({ practice:true, date:D(-8), reason:'Yearly practice', lots:[{ id:H.b1.id, lot:H.b1.lot, crop:P.butter.name }], lotIds:[H.b1.id], buyers:[{ id:B.glg, name:'Greenleaf Grocers', contact:'Jane Smith, 555 0101', sent:[{ lot:H.b1.lot, number:i4.data.number, date:D(-9), amount:'12 crates' }] }], contacts:(function(){ var c = {}; c[B.glg] = { at:ts, by:who, byUid:ceUid(), how:'Phone', note:'All 12 crates found in the chiller' }; return c; })(), lastContact:B.glg,
     closedAt:ts, closedBy:who, closedByUid:ceUid(), closedNote:'All produce found. Add a second phone number for each buyer.', accounted:[{ lot:H.b1.lot, crop:P.butter.name, unit:'crates', made:12, sent:12, waste:0, left:0 }] }));
   add('complaints', stamp({ from:'Greenleaf Grocers', date:D(-7), invoiceNumber:i4.data.number, invoiceId:i4.id, crop:P.butter.name, what:'Two heads had brown edges.', cause:'Tip burn missed at packing.', action:'Check inner leaves when packing.', actionOwner:'Sam Lee', actionDue:D(5) }));
+
+  // Water, soil and tests. The limits are made up and say so.
+  var WS = { bore:newId('waterSources'), rain:newId('waterSources') }, made = 'Demo limit, not a real rule';
+  add('waterSources', { name:'Main bore', kind:'bore', place:'Behind the pump shed', uses:'Irrigation, spraying', areas:'', storage:'Covered tank, cleaned each winter', permit:'yes', permitNo:'DEMO-W-204', permitExpires:D(410), permitMax:9000, permitUnit:'m3', permitRules:'Read the meter each month', risks:'Stock in the next paddock. Old bore cap.', controls:'Fence 10 m from the bore. Cap replaced and sealed.', riskDate:D(-140), testEvery:180, sampling:'Jane Smith, from the tap at the pump after running it for 2 minutes', archived:false }, WS.bore);
+  add('waterSources', { name:'Packhouse town water', kind:'town', place:'Packhouse', uses:'Washing, hand washing', areas:'', storage:'', permit:'no', permitNo:'', permitExpires:'', permitMax:null, permitUnit:'m3', permitRules:'', risks:'None found. Treated by the town.', controls:'Backflow valve checked yearly.', riskDate:D(-140), testEvery:365, sampling:'', archived:false }, WS.rain);
+  [[-150, 520, 41200], [-120, 480, 41680], [-90, 610, 42290], [-60, 700, 42990], [-30, 820, 43810], [-1, 790, 44600]].forEach(function (u) { add('waterUse', stamp({ sourceId:WS.bore, sourceName:'Main bore', date:D(u[0]), qty:u[1], unit:'m3', meter:u[2], notes:'' })); });
+  add('testLimits', stamp({ kind:'water', name:'E. coli', min:null, max:100, unit:'cfu/100 mL', crop:'', market:'', source:made, checked:D(-140), archived:false })); add('testLimits', stamp({ kind:'residue', name:'Example active A', min:null, max:0.5, unit:'mg/kg', crop:P.butter.name, market:'', source:made, checked:D(-60), archived:false }));
+  var ec = function (n, st) { return { name:'E. coli', result:n, unit:'cfu/100 mL', min:null, max:100, source:made, state:st }; }, lab = function (x, id) { add('labTests', stamp(Object.assign({ lab:'Example Labs', accredited:'yes', crop:'', market:'', sampledBy:'Jane Smith', method:'', notes:'', action:'', actionOwner:'', actionDue:'', lotIds:[], lotNames:[] }, x)), id); }, bad = newId('labTests');
+  lab({ kind:'water', linkType:'source', linkId:WS.bore, linkName:'Main bore', date:D(-138), reportNo:'EL-1180', result:'fail', items:[ec('240', 'out')], action:'Replace the bore cap, flush and test again.', actionOwner:'Sam Lee', actionDue:D(-124), closedAt:ts, closedBy:who, closedByUid:ceUid(), closedNote:'Cap replaced. The repeat test was clear.' }, bad);
+  lab({ kind:'water', linkType:'source', linkId:WS.bore, linkName:'Main bore', date:D(-126), reportNo:'EL-1204', result:'pass', repeatOf:bad, items:[ec('<1', 'ok')] });
+  lab({ kind:'water', linkType:'source', linkId:WS.rain, linkName:'Packhouse town water', date:D(-126), reportNo:'EL-1205', result:'pass', items:[ec('<1', 'ok')] });
+  lab({ kind:'residue', linkType:'lot', linkId:H.b2.id, linkName:H.b2.lot, crop:P.butter.name, date:D(-2), reportNo:'EL-1311', result:'pass', items:[{ name:'Example active A', result:'0.04', unit:'mg/kg', min:null, max:0.5, source:made, state:'ok' }] });
+  lab({ kind:'media', linkType:'farm', linkId:'', linkName:'Whole farm', date:D(-6), result:'wait', items:[] });
+  add('soilRecords', stamp({ type:'media', date:D(-75), place:'Germination room', product:'Coir plugs', supplier:'Example Growing Supplies', batch:'CP-55', qty:40, unit:'trays', origin:'Coconut husk, not from a protected area', notes:'' })); add('soilRecords', stamp({ type:'recycle', date:D(-20), place:'Bay 1', product:'Used plugs', qty:0.6, unit:'m3', company:'Composted on the farm', notes:'' }));
+  add('washRecords', stamp({ type:'check', date:D(-2), time:'07:40', place:'Packhouse wash tank', operator:'Sam Lee', sourceId:WS.rain, sourceName:'Packhouse town water', ok:true, action:'', readings:[{ name:'Sanitiser', result:'60', unit:'ppm', min:null, max:null, state:'none' }, { name:'pH', result:'6.8', unit:'', min:null, max:null, state:'none' }], lotIds:[H.b2.id], lotNames:[H.b2.lot], notes:'' })); add('washRecords', stamp({ type:'change', date:D(-2), time:'12:10', place:'Packhouse wash tank', operator:'Sam Lee', sourceId:WS.rain, sourceName:'Packhouse town water', ok:true, action:'', why:'Water was cloudy. Tank scrubbed and refilled.', lotIds:[], lotNames:[], notes:'' }));
 
   // Visitors
   var v1 = new Date(); v1.setDate(v1.getDate() - 7); v1.setHours(10, 5, 0, 0);
@@ -15229,8 +15261,12 @@ body:not(.fw-has-hydro) .fw-hydro-only{display:none!important}
 #tr-pick-fix,#tr-pick-inv,#tr-pick-ps{margin-bottom:14px;}
 .tr-pick{display:grid;grid-template-columns:minmax(0,1fr) 100px auto auto;gap:8px;align-items:center;margin-bottom:8px;}
 .tr-pick .tr-stop{grid-column:1/-1;color:var(--fw-bad);font-size:var(--fs-sm);}
+.wa-line{display:grid;grid-template-columns:minmax(0,1fr) 110px 110px auto;gap:8px;align-items:center;margin-bottom:10px;}
+.wa-says{grid-column:1/-1;font-size:var(--fs-sm);}
+.wa-own{display:grid;grid-template-columns:130px 130px minmax(0,1fr);gap:8px;margin-bottom:6px;}
+#wa-lots .ce-check{margin-bottom:6px;}
 .tr-lotline{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px;}
-@media (max-width:640px){.tr-step{grid-template-columns:1fr;gap:2px;}.tr-pick{grid-template-columns:1fr 90px;}.tr-pick select{grid-column:1/-1;}}
+@media (max-width:640px){.tr-step{grid-template-columns:1fr;gap:2px;}.tr-pick{grid-template-columns:1fr 90px;}.tr-pick select{grid-column:1/-1;}.wa-line{grid-template-columns:1fr 1fr;}.wa-line input:first-child{grid-column:1/-1;}.wa-own{grid-template-columns:1fr 1fr;}.wa-own input:last-child{grid-column:1/-1;}}
 @media (max-width:640px){
   .ce-form{grid-template-columns:1fr;}
   .ce-used-row{grid-template-columns:1fr 1fr;}
@@ -15430,6 +15466,10 @@ function fwOpenRow(kind, id) {
   else if (kind === 'recall') trRecallView(id);
   else if (kind === 'complaint') trComplaintView(id);
   else if (kind === 'concern') trConcernView(id);
+  else if (kind === 'labtest') waTestView(id);
+  else if (kind === 'source') waSourceView(id);
+  else if (kind === 'soil') waSoilView(id);
+  else if (kind === 'wash') waWashView(id);
 }
 document.addEventListener('click', function(e){
   var tr = e.target.closest && e.target.closest('tr.fw-click-row');
@@ -16212,6 +16252,8 @@ function ceFormDraw() {
       return '<div class="ce-ask"><span id="cek-t' + i + '">' + fwEsc(t) + '</span><div class="ce-ask-opts" role="radiogroup" aria-labelledby="cek-t' + i + '"><label><input type="radio" name="cek-' + i + '" value="ok">OK</label><label><input type="radio" name="cek-' + i + '" value="bad" onchange="document.getElementById(\'cek-n' + i + '\').hidden=false">Problem</label></div>'
         + '<input type="text" id="cek-n' + i + '" maxlength="300" aria-label="What is wrong" placeholder="What is wrong, and what will be done" hidden></div>';
     }).join('') + '</div>';
+    if (x.type === 'lines') return '<div class="ce-wide" id="wa-lines"></div>';
+    if (x.type === 'lots') return '<div class="ce-wide" id="wa-lots" hidden></div>';
     if (x.type === 'pick') return '<div class="ce-wide" id="tr-pick-fix"></div>';
     if (x.type === 'check') return '<div class="form-group ce-wide"><label class="ce-check"><input type="checkbox" id="' + fwEsc(id) + '"' + (val ? ' checked' : '') + '>' + fwEsc(x.label) + '</label></div>';
     if (x.type === 'select') box = '<select id="' + fwEsc(id) + '"' + (x.redraw ? ' onchange="ceFormRedraw()"' : '') + (x.off ? ' disabled' : '') + '>' + x.opts.map(function(o){ return '<option value="' + fwEsc(o[0]) + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + fwEsc(o[1]) + '</option>'; }).join('') + '</select>';
@@ -16220,6 +16262,7 @@ function ceFormDraw() {
     else box = '<input type="' + fwEsc(x.type || 'text') + '" id="' + fwEsc(id) + '" value="' + fwEsc(val) + '" placeholder="' + fwEsc(x.ph || '') + '"' + (x.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ' maxlength="500"') + (x.list ? ' list="' + fwEsc(id) + '-l" autocomplete="off"' : '') + '>' + (x.list ? '<datalist id="' + fwEsc(id) + '-l">' + x.list.map(function(o){ return '<option value="' + fwEsc(o) + '"></option>'; }).join('') + '</datalist>' : '');
     return '<div class="form-group' + (x.wide ? ' ce-wide' : '') + '"><label for="' + fwEsc(id) + '">' + fwEsc(x.label) + (x.req ? ' <span style="color:var(--fw-bad)" aria-hidden="true">*</span>' : '') + '</label>' + box + (x.hint ? '<div class="fw-hint">' + fwEsc(x.hint) + '</div>' : '') + '</div>';
   }).join('') + '</div>';
+  if (f.drawn) f.drawn();
 }
 function ceFormValues() {
   var v = {};
@@ -16249,7 +16292,7 @@ async function ceFormSave() {
   finally { btn.disabled = false; btn.textContent = f.save || 'Save'; }
 }
 function ceRefresh() {
-  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'trace') trRender(); else if (currentPage === 'invoices') renderInvoices(); else if (currentPage === 'packingslips') renderPackingSlips(); else if (currentPage === 'harvestlog') renderHarvestLog(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
+  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'trace') trRender(); else if (currentPage === 'water') waRender(); else if (currentPage === 'invoices') renderInvoices(); else if (currentPage === 'packingslips') renderPackingSlips(); else if (currentPage === 'harvestlog') renderHarvestLog(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
   renderSidebar();
 }
 
@@ -16365,7 +16408,7 @@ async function ceWithFiles(r, files) {
   for (var i = 0; i < files.length; i++) { var fb = db.batch(); fb.set(db.collection('farmFiles').doc(), files[i]); if (await ceCommit(fb) === 'later') r = 'later'; }
   return r;
 }
-function ceListOf(col) { return { chemicals:chemicals, equipment:equipment, staff:staff, contractors:contractors, hazards:hazards, boughtIn:boughtIn }[col] || []; }
+function ceListOf(col) { return { chemicals:chemicals, equipment:equipment, staff:staff, contractors:contractors, hazards:hazards, boughtIn:boughtIn, waterSources:waterSources, testLimits:testLimits }[col] || []; }
 async function ceArchive(col, id) {
   var x = ceListOf(col).find(function(c){ return c.id === id; }); if (!x) return;
   if (!x.archived && col === 'chemicals' && ceStock(id).total > 0 && !confirm(x.name + ' still has stock. Archive it anyway?')) return;
@@ -16546,14 +16589,17 @@ var CE_WORDS = { date:'Date', time:'Start time', finishTime:'Finish time', produ
   name:'Name', active:'Active ingredient', approvalNo:'Registration number', form:'Form', crops:'Allowed crops', supplier:'Supplier', minStock:'Low stock level', archived:'Archived', kind:'Type', serial:'Serial number', location:'Kept in', calibrateDays:'Calibrate every (days)', serviceDays:'Service every (days)', startDate:'In use since',
   job:'Job', contractorName:'Works for', starts:'Started on', ends:'Left on', work:'Work', contact:'Contact', phone:'Phone', email:'Email', title:'Name on it', number:'Number', issuer:'Issued by', issued:'Start date', expires:'Expiry date',
   place:'Where', what:'What happened', who:'Who was hurt', injury:'Injury', treatment:'Treatment', immediate:'Done straight away', regulator:'Regulator told', action:'Follow-up', actionOwner:'Person in charge', actionDue:'Due date', harm:'Who could be hurt', level:'Risk', controls:'How we stay safe', owner:'Person in charge', reviewedDate:'Reviewed on', reviewDate:'Review due',
-  lot:'Lot code', qty:'Amount', unit:'Unit', batchRef:'Seed or transplant batch', block:'Block', grade:'Grade', harvestedByName:'Harvested by', supplierLot:'Their lot code', certified:'Certified', certNumber:'Certificate number', from:'From', invoiceNumber:'Delivery number', cause:'Cause', lots:'Lots' };
+  lot:'Lot code', qty:'Amount', unit:'Unit', batchRef:'Seed or transplant batch', block:'Block', grade:'Grade', harvestedByName:'Harvested by', supplierLot:'Their lot code', certified:'Certified', certNumber:'Certificate number', from:'From', invoiceNumber:'Delivery number', cause:'Cause', lots:'Lots', result:'Result', items:'Lab lines', linkName:'About', lab:'Laboratory', reportNo:'Report number', sampledBy:'Sample taken by', method:'How', market:'For', min:'Lowest allowed', max:'Highest allowed', source:'Where the limit comes from', checked:'Checked on', uses:'Used for', areas:'Places it waters', storage:'Storage', permit:'Permit needed', permitNo:'Permit number', permitExpires:'Permit ends', permitMax:'Most in a year', permitUnit:'Permit unit', permitRules:'Permit rules', risks:'What could make it unsafe', riskDate:'Risks reviewed on', testEvery:'Days between tests', sampling:'How samples are taken', sourceName:'Water', meter:'Meter reading', type:'What was done', why:'Why', dose:'Dose', waitDays:'Days to wait', machine:'Machine', company:'Company', origin:'Origin', batch:'Batch', until:'Finished on', readings:'Readings', lotNames:'Lots on hold or treated' };
 function ceWord(k, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return 'empty';
   if (k === 'used') return v.map(function(u){ return u.name + ' ' + ceAmount(Number(u.qty) || 0, u.unit) + (u.batch ? ' (batch ' + u.batch + ')' : ''); }).join('; ');
   if (k === 'bays') return v.map(fwAreaLabel).join(', ');
+  if (k === 'items' || k === 'readings') return v.map(function(x){ return x.name + ' ' + x.result + (x.unit ? ' ' + x.unit : ''); }).join('; ');
+  if (k === 'result') return { pass:'Pass', fail:'Fail', wait:'Waiting', ok:'OK' }[v] || String(v);
+  if (k === 'type') return WA_SOIL[v] || WA_WASH[v] || String(v);
   if (k === 'lots') return v.map(function(l){ return l.lot + ' ' + trAmount(Number(l.qty) || 0, l.unit); }).join('; ');
-  if (/date$|^(starts|ends|issued|expires|actionDue)$/i.test(k)) return formatDate(String(v));
-  if (k === 'kind') return PP_STAFF[v] || PP_REPORTS[v] || String(v);
+  if (/date$|^(starts|ends|issued|expires|actionDue|permitExpires|checked|until)$/i.test(k)) return formatDate(String(v));
+  if (k === 'kind') return PP_STAFF[v] || PP_REPORTS[v] || WA_KINDS[v] || WA_SOURCES[v] || String(v);
   if (k === 'regulator') return PP_TOLD[v] || String(v);
   return v === true ? 'yes' : v === false ? 'no' : String(v);
 }
@@ -17181,8 +17227,8 @@ function trPicks() { return hasPermission('trace_edit') || hasPermission('inv_cr
 function trHears() { return hasPermission('concern_view'); }
 async function trLoad() {
   var read = async function(ok, query) { if (!ok) return []; try { return (await query()).docs.map(function(d){ return Object.assign({}, d.data(), { id:d.id }); }); } catch (e) { console.error('trace:', e); return []; } };
-  var all = function(n){ return function(){ return db.collection(n).get(); }; }, see = trSees(), lots = see || trPicks();
-  var got = await Promise.all([ read(see, all('transplantLogs')), read(lots, all('lotMoves')), read(lots, all('boughtIn')), read(lots, all('holds')), read(see, all('recalls')), read(see, all('complaints')),
+  var all = function(n){ return function(){ return db.collection(n).get(); }; }, see = trSees(), lots = see || trPicks() || waSees();
+  var got = await Promise.all([ read(see || waSees(), all('transplantLogs')), read(lots, all('lotMoves')), read(lots, all('boughtIn')), read(lots, all('holds')), read(see, all('recalls')), read(see, all('complaints')),
     read(true, function(){ return trHears() ? db.collection('concerns').get() : db.collection('concerns').where('byUid', '==', ceUid()).get(); }), read(true, all('lotStatus')) ]);
   var newest = function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')) || ceMs(b.atServer) - ceMs(a.atServer); };
   transplants = got[0]; lotMoves = got[1].sort(newest); boughtIn = got[2].sort(newest); holds = got[3].sort(newest); recalls = got[4].sort(newest); complaints = got[5].sort(newest); concerns = got[6].sort(newest);
@@ -17312,6 +17358,8 @@ function trCard(l) {
     steps += trStep('Sprays', (sprays.length ? sprays.map(function(x){ return trLine(x.s.product || 'Spray', [formatDate(x.s.date), x.s.operator, (x.s.used || []).filter(function(u){ return u.batch; }).map(function(u){ return u.name + ' batch ' + u.batch; }).join('; ')].filter(Boolean).join(', '), x.sure ? (x.s.safeHarvestDate && x.s.safeHarvestDate > l.date ? { cls:'fw-bad', t:'Inside withholding period' } : null) : { cls:'fw-warn', t:'Area not certain' }); }).join('') : trLine('None recorded between ' + formatDate(trSince(l)) + ' and harvest', '')) + (planted.length ? '' : trLine('', 'No planting date, so these are from the 180 days before harvest.')));
     steps += trStep('Harvested', trLine(trAmount(l.made, l.unit), [formatDate(l.date), r.block ? fwAreaLabel(r.block) : '', r.harvestedByName, r.grade ? 'grade ' + r.grade : ''].filter(Boolean).join(', '), r.phiOverride ? { cls:'fw-bad', t:'Allowed early by ' + r.phiOverride.by } : null));
   }
+  if (waLotWash(l).length) steps += trStep('After harvest', waWashSteps(l));
+  if (waLotTests(l).length) steps += trStep('Lab tests', waTestSteps(l));
   if (l.moves.length) steps += trStep('Waste and counts', l.moves.map(function(m){ return trLine((m.qty > 0 ? '+' : '') + trAmount(m.qty, l.unit), [TR_MOVES[m.type], formatDate(m.date), m.reason, m.by].filter(Boolean).join(', ')); }).join(''));
   if (canSeePage('invoices') || canSeePage('packingslips')) steps += trStep('Sent to', (l.sent.map(function(s){ return trLine(getBuyerName(s.inv.buyerId) + ', ' + trAmount(s.qty, l.unit), [s.inv.number, formatDate(s.inv.date), s.inv.deliveryStatus === 'delivered' ? 'received by ' + (s.inv.receiverName || 'buyer') : 'not signed for yet'].join(', ')); }).join('') + (l.linked ? trLine(getBuyerName(l.linked.buyerId), l.linked.number + ', ' + formatDate(l.linked.date), { cls:'fw-warn', t:'Amount not recorded' }) : '')) || trLine('No deliveries recorded', ''));
   if (l.tracked) steps += trStep('Still in store', trLine(trAmount(l.left, l.unit), l.hold ? (l.dumped ? 'Dumped: ' + l.hold.closedNote : 'On hold: ' + l.hold.reason) : ''));
@@ -17329,6 +17377,8 @@ function trCsv() {
       trSprays(l).forEach(function(x){ put('Spray', x.s.date, x.s.operator, '', (x.s.product || '') + (x.sure ? '' : ' (area not certain)') + (x.s.used || []).map(function(u){ return '; ' + u.name + (u.batch ? ' batch ' + u.batch : ''); }).join('')); });
       put('Harvested', l.date, r.harvestedByName || '', l.made, r.block || '');
     }
+    waLotWash(l).forEach(function(x){ put(WA_WASH[x.type], x.date, x.operator, '', waWashText(x) + (x.ok ? '' : '; out of range: ' + x.action)); });
+    waLotTests(l).forEach(function(x){ put('Lab test', x.t.date, x.t.lab, '', [WA_KINDS[x.t.kind], x.note, waTestSum(x.t), waTestState(x.t, fwLocalToday()).t].filter(Boolean).join(', ')); });
     l.moves.forEach(function(m){ put(TR_MOVES[m.type], m.date, m.by, m.qty, m.reason); });
     l.sent.forEach(function(s){ put('Sent', s.inv.date, getBuyerName(s.inv.buyerId), s.qty, s.inv.number); });
     if (l.linked) put('Sent', l.linked.date, getBuyerName(l.linked.buyerId), '', l.linked.number + ', amount not recorded');
@@ -17682,6 +17732,423 @@ function trAttention(today) {
   if (held.length) a.push({ ic:'lock', cls:'fw-warn', t:n(held.length, 'lot is', 'lots are') + ' on hold', s:held.slice(0, 2).map(function(h){ return h.lot + ', ' + ppShort(h.reason, 50); }).join('; '), a:'Open', go:go('holds') });
   if (open.length) a.push({ ic:'msg', cls:late.length ? 'fw-bad' : 'fw-warn', t:n(open.length, 'complaint is', 'complaints are') + ' open' + (late.length ? ', ' + late.length + ' overdue' : ''), s:ppShort((late[0] || open[0]).from + ': ' + (late[0] || open[0]).what, 90), a:'Open', go:go('complaints') });
   if (due && fwDaysBetween(today, due) <= 30) a.push({ ic:'flag', cls:'fw-warn', t:'Practice recall is ' + (due <= today ? 'due' : 'due ' + fwShortDate(due)), s:'It takes about half an hour.', a:'Open', go:go('holds') });
+  return a;
+}
+</script>
+<script>
+// ===================================================================
+// FarmWise v7: Water, soil and tests. Lab results judged against limits the farm entered itself, water sources and use,
+// soil and growing media, wash water and treatments after harvest.
+// No limit is built in: every country, buyer and scheme has its own. A limit always says where it came from and when that was checked.
+// A failed test needs a plan and a person, and puts the lots it names on hold in the same save.
+// ===================================================================
+var waterSources = [], waterUse = [], testLimits = [], labTests = [], soilRecords = [], washRecords = [];
+var _waTab = 'tests', _waLines = [], _waLots = {}, _waLeft = false;
+
+function waSees() { return ['test_view', 'test_add', 'test_edit'].some(hasPermission); }
+function waAdds() { return hasPermission('test_add') || hasPermission('test_edit'); }
+function waEdits() { return hasPermission('test_edit'); }
+async function waLoad() {
+  var see = waSees(), read = async function(ok, n) { if (!ok) return []; try { return (await db.collection(n).get()).docs.map(function(d){ return Object.assign({}, d.data(), { id:d.id }); }); } catch (e) { console.error('tests:', e); return []; } };
+  var got = await Promise.all([read(see || trSees(), 'waterSources'), read(see, 'waterUse'), read(see, 'testLimits'), read(see || trSees(), 'labTests'), read(see, 'soilRecords'), read(see || trSees(), 'washRecords')]);
+  var newest = function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')) || ceMs(b.atServer) - ceMs(a.atServer); }, byName = function(a, b){ return String(a.name).localeCompare(String(b.name)); };
+  waterSources = got[0].sort(byName); waterUse = got[1].sort(newest); testLimits = got[2].sort(byName); labTests = got[3].sort(newest); soilRecords = got[4].sort(newest); washRecords = got[5].sort(newest);
+}
+var _fw7LoadOps = loadOpsData;
+loadOpsData = async function() { await Promise.all([_fw7LoadOps(), waLoad()]); };
+
+var WA_KINDS = { water:'Water', soil:'Soil', media:'Growing media', residue:'Residue', plant:'Leaf or sap', product:'Produce, for germs', other:'Other' };
+var WA_SOURCES = { bore:'Bore or well', river:'River or stream', lake:'Lake, dam or pond', town:'Town supply', rain:'Rain water', scheme:'Irrigation scheme', recycled:'Recirculated on the farm', treated:'Treated waste water', other:'Other' };
+var WA_SOIL = { fumigate:'Soil fumigated', sterilise:'Growing media sterilised', media:'Growing media delivered', recycle:'Growing media recycled', rotation:'Crop grown', care:'Soil care' };
+var WA_WASH = { check:'Wash water checked', change:'Wash water changed', treat:'Treatment after harvest' };
+var WA_UNITS = { m3:{ t:'m\u00b3', m3:1 }, L:{ t:'litres', m3:0.001 }, ML:{ t:'megalitres', m3:1000 }, gal:{ t:'US gallons', m3:0.003785411784 }, acft:{ t:'acre-feet', m3:1233.48183754752 } };
+// Lines a report often has. Names and units only: the farm can change the list, and the limits are always its own.
+var WA_LINES = { water:[['E. coli', 'cfu/100 mL'], ['Total coliforms', 'cfu/100 mL'], ['pH', ''], ['Electrical conductivity', 'dS/m'], ['Nitrate', 'mg/L']], soil:[['pH', ''], ['Organic matter', '%'], ['Phosphorus', 'mg/kg'], ['Potassium', 'mg/kg'], ['Cadmium', 'mg/kg']], media:[['pH', ''], ['Electrical conductivity', 'dS/m']], product:[['E. coli', 'cfu/g'], ['Salmonella', 'in 25 g']] };
+var WA_CHECKS = [{ name:'Sanitiser', unit:'ppm' }, { name:'pH', unit:'' }, { name:'Temperature', unit:'\u00b0C' }];
+function waUnits() { return Object.keys(WA_UNITS).map(function(k){ return [k, WA_UNITS[k].t]; }); }
+function waOpts(map) { return Object.keys(map).map(function(k){ return [k, map[k]]; }); }
+function waM3(qty, unit) { return (Number(qty) || 0) * (WA_UNITS[unit] || WA_UNITS.m3).m3; }
+function waQty(qty, unit) { return fwFmtNum(qty, 2) + ' ' + (WA_UNITS[unit] || { t:unit || '' }).t; }
+function waLinesFor(kind) { var own = settings.testLines && settings.testLines[kind]; return Array.isArray(own) ? own.map(function(x){ return [x.name, x.unit || '']; }) : WA_LINES[kind] || []; }
+function waCheckLines() { return Array.isArray(settings.washLines) && settings.washLines.length ? settings.washLines : WA_CHECKS; }
+
+// ---------- judging a result
+// Reads what a lab prints: 12, 0.05, 0,05, <0.01, >200, not detected. Gives null when it is not a number.
+function waNumber(text) {
+  var t = ceTrim(text).replace(/\s/g, ''), sign = /^[<\u2264]/.test(t) ? '<' : /^[>\u2265]/.test(t) ? '>' : ''; if (!t) return null;
+  if (/^(nd|n\.d\.?|notdetected|undetected|absent|nil|none|negative|<lod|<loq|bdl)$/i.test(t)) return { v:0, sign:'' };
+  t = t.replace(/^[<>\u2264\u2265]=?/, ''); if (/^\d{1,3},\d{3}$/.test(t)) throw new Error('Is ' + ceTrim(text) + ' in thousands or a decimal? Write it without the comma, for example 1000 or 1.000.');
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, ''); else if (/^\d+,\d+$/.test(t)) t = t.replace(',', '.');
+  return /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(t) ? { v:Number(t), sign:sign } : null;
+}
+function waHas(n) { return n !== null && n !== undefined && n !== '' && !isNaN(Number(n)); }
+// One line of a report against its limit: ok, out, or why it cannot be compared.
+function waJudge(line) {
+  var n; try { n = waNumber(line.result); } catch (e) { return { s:'ask', t:e.message }; }
+  if (!waHas(line.min) && !waHas(line.max)) return { s:'none', t:'No limit entered' };
+  if (!ceTrim(line.result)) return { s:'none', t:'No result yet' };
+  if (!n) return { s:'ask', t:'Not a number, so it cannot be compared' };
+  var lo = waHas(line.min) ? Number(line.min) : null, hi = waHas(line.max) ? Number(line.max) : null;
+  if (hi !== null && (n.sign === '>' ? n.v >= hi : n.sign === '<' ? false : n.v > hi)) return { s:'out', t:'Over the limit' };
+  if (lo !== null && (n.sign === '<' ? n.v <= lo : n.sign === '>' ? false : n.v < lo)) return { s:'out', t:'Under the limit' };
+  if ((n.sign === '<' && hi !== null && n.v > hi) || (n.sign === '>' && lo !== null && n.v < lo) || (n.sign === '>' && hi !== null) || (n.sign === '<' && lo !== null)) return { s:'ask', t:'The lab figure is not exact enough to compare' };
+  return { s:'ok', t:'Inside the limit' };
+}
+function waLimitText(x) { var lo = waHas(x.min), hi = waHas(x.max), u = x.unit ? ' ' + x.unit : ''; return lo && hi ? x.min + ' to ' + x.max + u : hi ? 'up to ' + x.max + u : lo ? 'at least ' + x.min + u : ''; }
+// The limit for one line. One for this crop beats a general one, then one for this market, then the strictest.
+function waLimitFor(kind, name, crop, market) {
+  var list = testLimits.filter(function(l){ return !l.archived && l.kind === kind && ceKey(l.name) === ceKey(name) && (!l.crop || ceKey(l.crop) === ceKey(crop)) && (!l.market || !market || ceKey(l.market) === ceKey(market)); });
+  var top = function(l){ return waHas(l.max) ? Number(l.max) : Infinity; };
+  return list.sort(function(a, b){ return !!b.crop - !!a.crop || (market ? !!b.market - !!a.market : 0) || top(a) - top(b) || (Number(b.min) || 0) - (Number(a.min) || 0); })[0] || null;
+}
+function waOverall(lines) {
+  var j = lines.filter(function(l){ return ceTrim(l.result); }).map(waJudge), n = function(s){ return j.filter(function(x){ return x.s === s; }).length; };
+  return { all:j.length, out:n('out'), open:n('none') + n('ask'), ok:n('ok') };
+}
+
+// ---------- what a test is about: a water source, a place on the farm, a lot, or something else
+function waPlaces() { return fwFarmAreas().map(function(a){ return a.name; }); }
+function waSource(id) { return ppById(waterSources, id); }
+function waAbout(t) { return t.linkType === 'source' ? (waSource(t.linkId) || {}).name || t.linkName || '' : t.linkName || ''; }
+function waAboutOpts(kind, keep) {
+  var src = waterSources.filter(function(s){ return !s.archived; }).map(function(s){ return ['source:' + s.id, 'Water: ' + s.name]; }), place = waPlaces().map(function(n){ return ['place:' + n, n]; });
+  var lots = trLots().filter(function(l){ return !l.dumped; }).slice(0, 60).map(function(l){ return ['lot:' + l.id, 'Lot ' + l.lot + ', ' + l.crop + ', ' + fwShortDate(l.date)]; }), farm = [['farm:', 'Whole farm']];
+  var out = [['', 'Choose']].concat(kind === 'water' ? src.concat(farm) : kind === 'soil' || kind === 'media' || kind === 'plant' ? place.concat(farm) : kind === 'residue' || kind === 'product' ? lots.concat(place, farm) : src.concat(place, lots, farm));
+  if (keep && keep.linkType && !out.some(function(o){ return o[0] === keep.linkType + ':' + (keep.linkId || ''); })) out.push([keep.linkType + ':' + (keep.linkId || ''), keep.linkName || 'As recorded']);
+  return out;
+}
+function waLotIn(l, place) { // was this lot grown there?
+  var k = ceKey(fwAreaLabel(place)), at = []; if (l.src !== 'harvest') return false;
+  if (l.rec.block) at = String(l.rec.block).split(/[,;]/); else trPlanted(l).forEach(function(t){ at = at.concat(Array.isArray(t.bays) && t.bays.length ? t.bays : [t.bay]); });
+  return at.some(function(x){ x = ceTrim(x); return x && (x === 'all' || ceKey(fwAreaLabel(x)) === k); });
+}
+function waSourceCovers(s, l) { return !ceTrim(s.areas) || String(s.areas).split(/[,;\n]/).some(function(a){ return ceTrim(a) && waLotIn(l, ceTrim(a)); }); }
+// Lots a failed test may be about. Lots grown in that place, or the tested lot itself, start ticked. For water the person decides.
+function waTouched(about, crop) {
+  var type = about.split(':')[0], id = about.slice(type.length + 1), out = [];
+  trLots().forEach(function(l){
+    if (!l.tracked || l.dumped) return; var hit = type === 'lot' ? l.id === id : type === 'place' ? waLotIn(l, id) : type === 'source' ? waSourceCovers(waSource(id) || {}, l) : true;
+    if (!hit || (type !== 'lot' && crop && ceKey(crop) !== ceKey(l.crop))) return; out.push({ l:l, tick:type === 'lot' || type === 'place' });
+  });
+  return out;
+}
+
+// ---------- the page
+var WA_TABS = [['tests', 'Lab results'], ['water', 'Water'], ['soil', 'Soil and media'], ['wash', 'Washing and treatments'], ['limits', 'Limits']];
+function waTab(t) { _waTab = t; waRender(); }
+function waRender() {
+  var body = document.getElementById('wa-body'); if (!body || !waSees()) return;
+  document.getElementById('wa-tabs').innerHTML = WA_TABS.map(function(t){ var on = t[0] === _waTab; return '<button type="button" class="sp-tab' + (on ? ' active' : '') + '" aria-pressed="' + on + '" onclick="waTab(\'' + fwEsc(t[0]) + '\')">' + fwEsc(t[1]) + '</button>'; }).join('');
+  var out = { tests:waTestsPage, water:waWaterPage, soil:waSoilPage, wash:waWashPage, limits:waLimitsPage }[_waTab]();
+  var html = out.html, foot = out.acts || ''; // built with fwEsc by the functions above
+  document.getElementById('wa-actions').innerHTML = foot; document.getElementById('wa-note').textContent = out.note; body.innerHTML = html;
+}
+function waEditBtn(fn, id) { return waEdits() ? ppAct('Correct', fn, id) : ''; }
+
+// ---------- lab results
+function waTestState(t, today) {
+  if (t.result === 'wait') return { cls:'', t:'Waiting for the lab' }; if (t.result === 'pass') return { cls:'fw-ok', t:'Passed' };
+  if (t.closedAt) return { cls:'fw-ok', t:'Failed, sorted out' }; return t.actionDue && t.actionDue < today ? { cls:'fw-bad', t:'Failed, overdue' } : { cls:'fw-bad', t:'Failed' };
+}
+function waTestSum(t) {
+  var bad = (t.items || []).filter(function(x){ return x.state === 'out'; }); if (bad.length) return bad.map(function(x){ return x.name + ' ' + x.result + (x.unit ? ' ' + x.unit : ''); }).join(', ');
+  return t.items && t.items.length ? t.items.length + (t.items.length === 1 ? ' line' : ' lines') : '';
+}
+function waTestsPage() {
+  var today = fwLocalToday();
+  return { note:'A failed test needs a plan and a person, and can put lots on hold. Results are compared only with limits you entered.', acts:(labTests.length ? ceBtn('CSV', 'waTestsCsv()') : '') + (currentUserRole === 'admin' ? ceBtn('Report lines', 'waLinesForm()') : '') + (waAdds() ? ceBtn('+ Add lab result', 'waTestForm()', 1) : ''),
+    html:trHead(['Sampled', 'Test', 'About', 'Results', 'Follow-up', 'Status', 'Actions']) + (labTests.map(function(t){ return ppRow('labtest', t.id, 'Open test') + [fwEsc(formatDate(t.date)), '<strong>' + fwEsc(WA_KINDS[t.kind] || t.kind) + '</strong>' + (t.lab ? '<div class="sp-muted">' + fwEsc(t.lab) + '</div>' : ''), fwEsc(waAbout(t) || '\u2013') + (t.crop ? '<div class="sp-muted">' + fwEsc(t.crop) + '</div>' : ''), fwEsc(ppShort(waTestSum(t), 90) || '\u2013'),
+      t.action ? fwEsc(ppShort(t.action, 70)) + '<div class="sp-muted">' + fwEsc([t.actionOwner, t.actionDue ? 'by ' + formatDate(t.actionDue) : ''].filter(Boolean).join(', ')) + '</div>' : '\u2013', ppBadge(waTestState(t, today))].join('</td><td>') + PP_ACTS
+      + ppAct('Open', 'waTestView', t.id) + (t.result === 'wait' && waAdds() ? ppAct('Add results', 'waTestForm', t.id) : '') + (t.result === 'fail' && !t.closedAt && waEdits() ? ppAct('Close', 'waTestClose', t.id) : '') + PP_END; }).join('') || ceEmpty(7, 'No lab results yet. Add a water, soil or residue report, with the PDF from the lab.')) + TR_END };
+}
+// id: correct or finish a test. from: repeat an earlier one.
+function waTestForm(id, from) {
+  var old = id ? ppById(labTests, id) : null, src = old || (from ? ppById(labTests, from) : null) || {}; if (id && !old) return;
+  var done = old && old.result === 'wait', start = Object.assign({}, src, from ? { date:fwLocalToday(), result:'', reportNo:'', action:'', actionOwner:'', actionDue:'', notes:'' } : {});
+  _waLines = (src.items || []).map(function(x){ return { name:x.name, result:from ? '' : x.result, unit:x.unit, min:x.min, max:x.max, source:x.source, fixed:!from && waHas(x.min) || !from && waHas(x.max) }; }); _waLots = {}; ((old && old.lotIds) || []).forEach(function(l){ _waLots[l] = true; });
+  var v0 = { kind:start.kind || 'water', about:start.linkType ? start.linkType + ':' + (start.linkId || '') : '', date:start.date || fwLocalToday(), lab:start.lab || (labTests[0] || {}).lab, accredited:start.accredited || '', reportNo:start.reportNo, crop:start.crop, market:start.market, sampledBy:start.sampledBy || spWho(), method:start.method, result:start.result === 'wait' ? '' : start.result, action:start.action, actionOwner:start.actionOwner, actionDue:start.actionDue, notes:start.notes };
+  if (!_waLines.length) _waLines = waLinesFor(v0.kind).map(function(x){ return { name:x[0], result:'', unit:x[1] }; });
+  var crops = (products || []).filter(function(p){ return p.isCrop; }).map(function(p){ return p.name; }), was = v0.kind, build = function(v) {
+    if (v.kind !== was) { was = v.kind; if (!_waLines.some(function(l){ return ceTrim(l.result); })) _waLines = waLinesFor(v.kind).map(function(x){ return { name:x[0], result:'', unit:x[1] }; }); v.about = ''; }
+    var res = v.kind === 'residue' || v.kind === 'product';
+    return [ { k:'kind', label:'What was tested?', type:'select', opts:waOpts(WA_KINDS), v:v.kind, redraw:1 }, { k:'about', label:v.kind === 'water' ? 'Which water?' : res ? 'Which lot or place?' : 'Where?', type:'select', opts:waAboutOpts(v.kind, src), v:v.about, req:1 }, { k:'date', label:'Sample taken on', type:'date', v:v.date, req:1 } ]
+      .concat(res || v.kind === 'plant' ? [{ k:'crop', label:'Crop', v:v.crop, list:crops }] : [], res ? [{ k:'market', label:'Country or buyer it is for', v:v.market, list:waMarkets(), hint:'Limits can differ. Leave empty to use the strictest you entered.' }] : [])
+      .concat([ { k:'lab', label:'Laboratory', v:v.lab, list:waLabs() }, { k:'accredited', label:'Is the lab accredited (ISO 17025)?', type:'select', opts:[['', 'Not known'], ['yes', 'Yes'], ['no', 'No']], v:v.accredited }, { k:'reportNo', label:'Report number', v:v.reportNo }, { k:'sampledBy', label:'Sample taken by', v:v.sampledBy, list:ppNames() }, { k:'method', label:'How and where was it taken?', wide:1, v:v.method, ph:'e.g. From the tap at the pump, after running it for 2 minutes' },
+        { k:'lines', type:'lines' }, { k:'result', label:'Overall result', type:'select', opts:[['', 'Work it out from the limits'], ['pass', 'Pass'], ['fail', 'Fail'], ['wait', 'Waiting for the lab']], v:v.result },
+        { k:'action', label:'What will be done about it?', type:'textarea', wide:1, v:v.action }, { k:'actionOwner', label:'Person in charge', v:v.actionOwner, list:ppNames() }, { k:'actionDue', label:'Due date', type:'date', v:v.actionDue }, { k:'lots', type:'lots' }, { k:'notes', label:'Notes', type:'textarea', wide:1, v:v.notes } ])
+      .concat(old && !done ? [{ k:'reason', label:'What are you changing, and why?', wide:1, req:1 }] : [], [{ k:'file', label:'Lab report (PDF or photo)', type:'file', wide:1 }]);
+  };
+  ceForm({ title:done ? 'Add results' : old ? 'Correct lab result' : from ? 'Repeat test' : 'Add lab result', done:'Lab result saved', fields:build(v0), build:build, drawn:waLinesDraw, onSave:function(v){ return waTestSave(v, old, done, from); } });
+}
+function waLabs() { var o = []; labTests.forEach(function(t){ if (t.lab && o.indexOf(t.lab) < 0) o.push(t.lab); }); return o; }
+function waMarkets() { var o = []; testLimits.concat(labTests).forEach(function(t){ if (t.market && o.indexOf(t.market) < 0) o.push(t.market); }); return o; }
+function waField(k) { return document.getElementById('cef-' + k); }
+function waFieldText(k) { return ceTrim((waField(k) || {}).value); }
+// Fills in the limit for each line, unless the line keeps the one it was judged with.
+function waLinesLimit() {
+  var kind = waFieldText('kind'), crop = waFieldText('crop'), market = waFieldText('market');
+  _waLines.forEach(function(l){
+    if (l.fixed || l.own) return; var f = waLimitFor(kind, l.name, crop, market); l.min = l.max = null; l.source = ''; l.wrongUnit = '';
+    if (!f) return; if (ceKey(f.unit) !== ceKey(l.unit)) { l.wrongUnit = f.unit || 'no unit'; return; } l.min = f.min; l.max = f.max; l.source = f.source;
+  });
+}
+function waLinesDraw() {
+  var el = document.getElementById('wa-lines'); if (!el) return; waLinesLimit(); var names = {}; testLimits.forEach(function(l){ if (l.kind === waFieldText('kind')) names[l.name] = 1; }); waLinesFor(waFieldText('kind')).forEach(function(x){ names[x[0]] = 1; });
+  el.innerHTML = '<h3 class="ce-h" style="margin-top:4px;">Results on the report</h3><datalist id="wa-names">' + Object.keys(names).map(function(n){ return '<option value="' + fwEsc(n) + '"></option>'; }).join('') + '</datalist>'
+    + _waLines.map(function(l, i){ return '<div class="wa-line"><input type="text" list="wa-names" autocomplete="off" maxlength="120" aria-label="What was measured" placeholder="What was measured" value="' + fwEsc(l.name) + '" onchange="waLineSet(' + i + ',\'name\',this.value)"><input type="text" maxlength="40" aria-label="Result" placeholder="Result" value="' + fwEsc(l.result) + '" onchange="waLineSet(' + i + ',\'result\',this.value)"><input type="text" maxlength="30" aria-label="Unit" placeholder="Unit" value="' + fwEsc(l.unit) + '" onchange="waLineSet(' + i + ',\'unit\',this.value)"><button type="button" class="btn btn-ghost btn-sm" onclick="waLineDrop(' + i + ')">Remove</button><div class="wa-says" id="wa-says-' + i + '"></div></div>'; }).join('')
+    + '<div class="gap-8" style="margin-bottom:12px;"><button type="button" class="btn btn-ghost btn-sm" onclick="waLineAdd()">+ Add line</button></div><div id="wa-sum" aria-live="polite"></div>';
+  ['crop', 'market', 'result', 'about'].forEach(function(k){ var f = waField(k); if (f) f.addEventListener('change', waLinesSay); }); waLinesSay();
+}
+function waLinesSay() {
+  if (!document.getElementById('wa-sum')) return; waLinesLimit();
+  _waLines.forEach(function(l, i){
+    var j = waJudge(l), box = document.getElementById('wa-says-' + i); if (!box) return;
+    var tone = j.s === 'ok' ? 'fw-ok' : j.s === 'out' ? 'fw-bad' : 'fw-warn';
+    if (l.own) { // drawn once, so the cursor stays where it is while someone types
+      if (!box.querySelector('.wa-own')) box.innerHTML = '<div class="wa-own"><input type="number" step="any" min="0" aria-label="Lowest allowed" placeholder="Lowest allowed" value="' + fwEsc(l.min) + '" onchange="waLineSet(' + i + ',\'min\',this.value)"><input type="number" step="any" min="0" aria-label="Highest allowed" placeholder="Highest allowed" value="' + fwEsc(l.max) + '" onchange="waLineSet(' + i + ',\'max\',this.value)"><input type="text" maxlength="300" aria-label="Where the limit comes from" placeholder="Where does this limit come from?" value="' + fwEsc(l.source) + '" onchange="waLineSet(' + i + ',\'source\',this.value)"></div><span class="badge"></span>';
+      var mark = box.querySelector('.badge'); mark.hidden = j.s === 'none'; mark.className = 'badge ' + tone; mark.textContent = j.t; return;
+    }
+    var lim = waLimitText(l), text = lim ? 'Allowed: ' + lim + (l.source ? ' (' + l.source + ')' : '') : l.wrongUnit ? 'Your limit is in ' + l.wrongUnit + ', so it cannot be compared.' : ceTrim(l.name) ? 'No limit entered.' : '';
+    var html = '<span class="sp-muted">' + fwEsc(text) + '</span> ' + (lim && ceTrim(l.result) ? '<span class="badge ' + fwEsc(tone) + '">' + fwEsc(j.t) + '</span>' : '') + (!lim && ceTrim(l.name) ? '<button type="button" class="fw-link" onclick="waLineOwn(' + i + ')">Add limit</button>' : '');
+    if (box.getAttribute('data-was') !== html) { box.setAttribute('data-was', html); box.innerHTML = html; } // a redraw under the finger would swallow the tap
+  });
+  var o = waOverall(_waLines), pick = waFieldText('result'), fail = pick === 'fail' || (o.out > 0 && pick !== 'wait'), sum = document.getElementById('wa-sum'), some = _waLines.some(function(l){ return ceTrim(l.result); });
+  sum.innerHTML = !some ? '' : o.out ? '<div class="ce-lock fw-bad"><div><strong>' + (o.out === 1 ? 'One line is' : Number(o.out) + ' lines are') + ' outside the limit, so this test has failed.</strong><div>Write what will be done, and choose the lots to hold.</div></div></div>' : o.open ? '<div class="ce-lock fw-warn"><div><strong>' + (o.open === 1 ? 'One line' : Number(o.open) + ' lines') + ' could not be compared with a limit.</strong><div>Add the limit, or read the report and choose the overall result yourself.</div></div></div>' : '<div class="ce-lock fw-ok"><div><strong>Everything is inside the limits.</strong></div></div>';
+  ['action', 'actionOwner', 'actionDue'].forEach(function(k){ var f = waField(k); if (f) f.closest('.form-group').hidden = !fail; }); waLotsDraw(fail);
+}
+function waLineSet(i, k, val) { var l = _waLines[i]; if (!l) return; l[k] = k === 'min' || k === 'max' ? (val === '' ? null : fwNum(val)) : ceTrim(val); if (k === 'name' || k === 'unit') { l.fixed = false; } waLinesSay(); }
+function waLineAdd() { _waLines.push({ name:'', result:'', unit:_waLines.length ? _waLines[_waLines.length - 1].unit : '' }); waLinesDraw(); }
+function waLineDrop(i) { _waLines.splice(i, 1); waLinesDraw(); }
+function waLineOwn(i) { var l = _waLines[i]; l.own = true; l.min = l.max = null; l.source = ''; waLinesSay(); }
+function waLotsDraw(fail) {
+  var el = document.getElementById('wa-lots'); if (!el) return; el.hidden = !fail; if (!fail) { el.innerHTML = ''; return; }
+  var all = waTouched(waFieldText('about'), waFieldText('crop')), here = all.filter(function(x){ return x.l.left > 0 && !x.l.held; }).slice(0, 40), held = all.filter(function(x){ return x.l.held; }), gone = all.filter(function(x){ return x.l.sentQty > 0 && fwDaysBetween(x.l.date, fwLocalToday()) <= 60; });
+  here.forEach(function(x){ if (_waLots[x.l.id] === undefined) _waLots[x.l.id] = x.tick; });
+  el.innerHTML = '<h3 class="ce-h" style="margin-top:4px;">Lots to put on hold</h3>' + (here.length ? here.map(function(x){ return '<label class="ce-check"><input type="checkbox" value="' + fwEsc(x.l.id) + '"' + (_waLots[x.l.id] ? ' checked' : '') + ' onchange="_waLots[this.value]=this.checked">' + fwEsc(x.l.lot + ', ' + x.l.crop + ', ' + trAmount(x.l.left, x.l.unit) + ' in store') + '</label>'; }).join('') : '<p class="sp-muted">No lots from here are in store.</p>')
+    + (held.length ? '<p class="sp-muted">Already on hold: ' + fwEsc(held.map(function(x){ return x.l.lot; }).join(', ')) + '.</p>' : '') + (gone.length ? '<div class="ce-lock fw-warn"><div><strong>Some has already been sent.</strong><div>' + fwEsc(gone.slice(0, 12).map(function(x){ return x.l.lot; }).join(', ')) + (gone.length > 12 ? ' and ' + (gone.length - 12) + ' more' : '') + '. Trace these lots and decide whether a recall is needed.</div></div></div>' : '');
+}
+async function waTestSave(v, old, done, from) {
+  ceNotFuture(v.date); if (v.kind === 'residue' && !v.crop) { var tl = v.about.indexOf('lot:') === 0 ? trLot(v.about.slice(4)) : null; if (tl) v.crop = tl.crop; else throw new Error('Fill in: Crop.'); }
+  waLinesLimit(); var lines = _waLines.filter(function(l){ return ceTrim(l.name) && (ceTrim(l.result) || l.fixed); }), blank = _waLines.find(function(l){ return ceTrim(l.result) && !ceTrim(l.name); }); if (blank) throw new Error('Say what was measured for the result ' + blank.result + '.');
+  var fresh = [], items = lines.map(function(l){
+    waNumber(l.result); if (l.own && (waHas(l.min) || waHas(l.max))) { if (ceTrim(l.source).length < 2) throw new Error('Say where the limit for ' + l.name + ' comes from.'); waLimitCheck(l); fresh.push(l); }
+    return { name:l.name, result:l.result, unit:l.unit || '', min:waHas(l.min) ? Number(l.min) : null, max:waHas(l.max) ? Number(l.max) : null, source:l.source || '', state:waJudge(l).s };
+  });
+  var o = waOverall(lines), result = v.result;
+  if (result === 'pass' && o.out) throw new Error('A line is outside its limit, so this cannot be a pass.');
+  if (!result) { if (o.out) result = 'fail'; else if (!o.all) throw new Error('Add the results, or choose Waiting for the lab.'); else if (o.open) throw new Error('Not every line has a limit to compare with. Read the report and choose Pass or Fail yourself.'); else result = 'pass'; }
+  if (result === 'wait' && old && !done) throw new Error('This test already has a result.');
+  if (result !== 'wait' && !lines.length && !v.file && !(old && !done)) throw new Error('Add the results or the lab report.');
+  if (result === 'fail' && (v.action.length < 3 || !v.actionOwner)) throw new Error('A failed test needs a plan: write what will be done, and who is in charge.');
+  if (old && !done && v.reason.length < 3) throw new Error('Give a reason.');
+  var type = v.about.split(':')[0], linkId = v.about.slice(type.length + 1), src = type === 'source' ? waSource(linkId) : null, lot = type === 'lot' ? trLot(linkId) : null;
+  var before = (old && old.lotIds) || [], hold = result === 'fail' ? trLots().filter(function(l){ return _waLots[l.id] && !l.held && !l.dumped && l.left > 0 && before.indexOf(l.id) < 0 && waTouched(v.about, v.crop).some(function(x){ return x.l.id === l.id; }); }) : [];
+  if (before.length + hold.length > 40) throw new Error('Hold at most 40 lots with one test.');
+  var data = { kind:v.kind, linkType:type, linkId:linkId, linkName:src ? src.name : lot ? lot.lot : type === 'farm' ? 'Whole farm' : (old && old.linkId === linkId && old.linkName) || linkId, date:v.date, lab:v.lab, accredited:v.accredited, reportNo:v.reportNo, crop:v.crop || '', market:v.market || '', sampledBy:v.sampledBy, method:v.method, items:items, result:result, notes:v.notes,
+    action:result === 'fail' ? v.action : '', actionOwner:result === 'fail' ? v.actionOwner : '', actionDue:result === 'fail' ? v.actionDue : '', lotIds:before.concat(hold.map(function(l){ return l.id; })), lotNames:((old && old.lotNames) || []).concat(hold.map(function(l){ return l.lot; })) };
+  if (from) data.repeatOf = from;
+  var b, id; if (old) { id = old.id; var k = await ceKeptBatch('labTests', id, 'changed', done ? 'Results added' : v.reason); b = k.batch; b.update(k.ref, Object.assign(data, { historyId:k.historyId, updatedAt:ceNow() })); }
+  else { id = db.collection('labTests').doc().id; b = db.batch(); b.set(db.collection('labTests').doc(id), ceStamp(data)); }
+  trPutOnHold(b, hold, 'Failed ' + (WA_KINDS[v.kind] || 'lab').toLowerCase() + ' test, ' + formatDate(v.date) + (v.reportNo ? ', report ' + v.reportNo : ''));
+  if (waEdits()) fresh.forEach(function(l){ b.set(db.collection('testLimits').doc(), ceStamp({ kind:v.kind, name:l.name, unit:l.unit || '', min:waHas(l.min) ? Number(l.min) : null, max:waHas(l.max) ? Number(l.max) : null, crop:v.crop || '', market:v.market || '', source:l.source, checked:fwLocalToday(), archived:false })); });
+  var files = v.file ? [await ceFile(v.file, id, 'Lab report', 'tests')] : []; return ceWithFiles(await ceCommit(b), files);
+}
+function waTestView(id) {
+  var t = ppById(labTests, id); if (!t) return; var jid = fwJs(id), shut = "closeModal('ce-view-modal');", s = waTestState(t, fwLocalToday()), again = labTests.filter(function(x){ return x.repeatOf === id; });
+  ceView((WA_KINDS[t.kind] || 'Lab') + ' test, ' + formatDate(t.date), '<div class="ce-lock ' + fwEsc(s.cls) + '"><div><strong>' + fwEsc(s.t) + '</strong>' + (t.closedAt ? '<div>' + fwEsc(t.closedNote) + ' (' + fwEsc(t.closedBy) + ', ' + fwEsc(ceWhen(t.closedAt)) + ')</div>' : '') + '</div></div>'
+    + ceFacts([['About', waAbout(t)], ['Crop', t.crop], ['For', t.market], ['Laboratory', t.lab], ['Accredited (ISO 17025)', { yes:'Yes', no:'No' }[t.accredited] || 'Not known'], ['Report number', t.reportNo], ['Sample taken by', t.sampledBy], ['How and where', t.method], ['What will be done', t.action], ['Person in charge', t.actionOwner], ['Due', t.actionDue ? formatDate(t.actionDue) : ''], ['Lots put on hold', (t.lotNames || []).join(', ')], ['Repeated', again.map(function(x){ return formatDate(x.date) + ', ' + waTestState(x, '').t.toLowerCase(); }).join('; ')], ['Notes', t.notes], ['Recorded by', t.by], ['Recorded at', ceWhen(t.atServer)]])
+    + ((t.items || []).length ? '<h3 class="ce-h">Results</h3><div class="fw-scroll"><table class="fw-table"><thead><tr><th>Measured</th><th>Result</th><th>Allowed</th><th>Where the limit comes from</th></tr></thead><tbody>' + t.items.map(function(x){ return '<tr><td>' + fwEsc(x.name) + '</td><td>' + fwEsc(x.result + (x.unit ? ' ' + x.unit : '')) + (x.state === 'out' ? ' <span class="badge fw-bad">Outside</span>' : x.state === 'ok' ? ' <span class="badge fw-ok">OK</span>' : '') + '</td><td>' + fwEsc(waLimitText(x) || 'No limit entered') + '</td><td>' + fwEsc(x.source || '\u2013') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '')
+    + (waSees() ? PP_FILES + PP_HIST : ''),
+    (t.result === 'wait' && waAdds() ? ceBtn('Add results', shut + "waTestForm('" + jid + "')", 1) : waEdits() ? ceBtn('Correct', shut + "waTestForm('" + jid + "')") : '') + (t.result === 'fail' && waAdds() ? ceBtn('Repeat test', shut + "waTestForm('','" + jid + "')") : '') + (t.result === 'fail' && !t.closedAt && waEdits() ? ceBtn('Close', shut + "waTestClose('" + jid + "')", 1) : ''));
+  if (waSees()) { ceShowFiles([id], 'tests'); ceShowHistory('labTests', t); }
+}
+function waTestClose(id) {
+  var t = ppById(labTests, id); if (!t || t.closedAt || t.result !== 'fail') return; var again = labTests.find(function(x){ return x.repeatOf === id && x.result === 'pass'; }), held = trLots().filter(function(l){ return l.held && (t.lotIds || []).indexOf(l.id) >= 0; });
+  ceForm({ title:'Close failed test', save:'Close', done:'Closed', intro:'Planned: ' + ppShort(t.action, 200) + (again ? '. Repeat test on ' + formatDate(again.date) + ' passed.' : '. No repeat test has passed yet.') + (held.length ? ' Still on hold: ' + held.map(function(l){ return l.lot; }).join(', ') + '. Release or dump them under Trace and recall.' : ''), fields:[{ k:'note', label:'What was done, and how do you know it worked?', type:'textarea', rows:3, wide:1, req:1 }], onSave:function(v){
+    if (v.note.length < 3) throw new Error('Say what was done.'); if (navigator.onLine === false) throw new Error('Closing a failed test needs a connection.'); var b = db.batch(); b.update(db.collection('labTests').doc(id), { closedAt:ceNow(), closedBy:spWho(), closedByUid:ceUid(), closedNote:v.note }); return ceCommit(b);
+  } });
+}
+function waLinesForm() {
+  var text = function(k){ return waLinesFor(k).map(function(x){ return x[0] + (x[1] ? ' | ' + x[1] : ''); }).join('\n'); }, kinds = ['water', 'soil', 'media', 'residue', 'plant', 'product'];
+  ceForm({ title:'Lines on your lab reports', done:'Report lines saved', intro:'Match these to the reports your own lab sends. One line each, with the unit after a bar: E. coli | cfu/100 mL', fields:kinds.map(function(k){ return { k:k, label:WA_KINDS[k], type:'textarea', rows:5, v:text(k) }; }), onSave:function(v){
+    var d = {}; kinds.forEach(function(k){ d[k] = v[k].split('\n').map(function(l){ var p = l.split('|'); return { name:ceTrim(p[0]).slice(0, 120), unit:ceTrim(p[1]).slice(0, 30) }; }).filter(function(x){ return x.name; }).slice(0, 200); });
+    settings.testLines = d; var b = db.batch(); b.set(db.collection('settings').doc('company'), { testLines:d }, { merge:true }); return ceCommit(b);
+  } });
+}
+function waTestsCsv() {
+  var rows = [['Sampled', 'Test', 'About', 'Crop', 'For', 'Laboratory', 'Accredited', 'Report number', 'Measured', 'Result', 'Unit', 'Lowest allowed', 'Highest allowed', 'Limit from', 'Line', 'Overall', 'What will be done', 'Person in charge', 'Due', 'What was done', 'Closed by', 'Lots on hold', 'Recorded by', 'Recorded at']];
+  labTests.forEach(function(t){ (t.items && t.items.length ? t.items : [{}]).forEach(function(x){ rows.push([t.date, WA_KINDS[t.kind] || t.kind, waAbout(t), t.crop, t.market, t.lab, t.accredited, t.reportNo, x.name, x.result, x.unit, x.min, x.max, x.source, { ok:'Inside', out:'Outside' }[x.state] || (x.name ? 'Not compared' : ''), { pass:'Pass', fail:'Fail', wait:'Waiting' }[t.result], t.action, t.actionOwner, t.actionDue, t.closedNote, t.closedBy, (t.lotNames || []).join('; '), t.by, ceWhen(t.atServer)]); }); });
+  trSave('lab-results', rows);
+}
+
+// ---------- limits
+function waLimitCheck(l) { if (!waHas(l.min) && !waHas(l.max)) throw new Error('Add the lowest or the highest allowed.'); if (waHas(l.min) && waHas(l.max) && Number(l.min) > Number(l.max)) throw new Error('The lowest allowed is above the highest.'); if (Number(l.min) < 0 || Number(l.max) < 0) throw new Error('Limits must be 0 or more.'); }
+function waLimitsPage() {
+  var list = testLimits.filter(function(l){ return _waLeft || !l.archived; }), old = fwAddDays(fwLocalToday(), -365);
+  return { note:'FarmWise never guesses a limit. Take each one from your scheme, your buyer or the law where the crop is sold, and check them once a year.', acts:(testLimits.some(function(l){ return l.archived; }) ? ceBtn(_waLeft ? 'Hide archived' : 'Show archived', '_waLeft=!_waLeft;waRender()') : '') + (waEdits() ? ceBtn('+ Add limit', 'waLimitForm()', 1) : ''),
+    html:trHead(['Test', 'Measured', 'Allowed', 'Crop', 'For', 'Where it comes from', 'Checked', 'Actions']) + (list.map(function(l){ return '<tr><td>' + [fwEsc(WA_KINDS[l.kind] || l.kind), '<strong>' + fwEsc(l.name) + '</strong>' + (l.archived ? ' <span class="badge">Archived</span>' : ''), fwEsc(waLimitText(l)), fwEsc(l.crop || 'Any crop'), fwEsc(l.market || 'Everyone'), fwEsc(l.source), fwEsc(formatDate(l.checked)) + (l.checked < old && !l.archived ? '<br><span class="badge fw-warn">Check again</span>' : '')].join('</td><td>') + PP_ACTS + (waEdits() ? ppAct('Edit or check', 'waLimitForm', l.id) + ppArchiveBtn('testLimits', l) : '') + PP_END; }).join('') || ceEmpty(8, 'No limits yet. Add the first one from your scheme or buyer, for example the most E. coli allowed in irrigation water.')) + TR_END };
+}
+function waLimitForm(id) {
+  var l = id ? ppById(testLimits, id) : {}; if (!l) return;
+  ceForm({ title:id ? 'Edit limit: ' + l.name : 'Add limit', done:'Limit saved', intro:id ? 'Tests already saved keep the limit they were judged with.' : '', fields:[ { k:'kind', label:'Test', type:'select', opts:waOpts(WA_KINDS), v:l.kind || 'water' }, { k:'name', label:'What is measured?', v:l.name, req:1, ph:'e.g. E. coli, or the active ingredient' }, { k:'min', label:'Lowest allowed', type:'number', v:l.min }, { k:'max', label:'Highest allowed', type:'number', v:l.max }, { k:'unit', label:'Unit', v:l.unit, ph:'As the lab prints it' }, { k:'crop', label:'Only for this crop', v:l.crop, list:(products || []).map(function(p){ return p.name; }) }, { k:'market', label:'Only for this country or buyer', v:l.market, list:waMarkets() }, { k:'checked', label:'You checked it on', type:'date', v:id ? l.checked : fwLocalToday(), req:1 }, { k:'source', label:'Where does it come from?', wide:1, req:1, v:l.source, ph:'e.g. Name of the rule, page and year' } ], onSave:async function(v){
+    ceNotFuture(v.checked); waLimitCheck(v); if (v.source.length < 2) throw new Error('Say where the limit comes from.');
+    if (testLimits.some(function(x){ return x.id !== id && !x.archived && x.kind === v.kind && ceKey(x.name) === ceKey(v.name) && ceKey(x.crop) === ceKey(v.crop) && ceKey(x.market) === ceKey(v.market); })) throw new Error('There is already a limit for this. Edit that one.');
+    var d = { kind:v.kind, name:v.name, min:v.min, max:v.max, unit:v.unit, crop:v.crop, market:v.market, checked:v.checked, source:v.source }; return ceSaveListing('testLimits', id, id || db.collection('testLimits').doc().id, d, []);
+  } });
+}
+
+// ---------- water
+function waLastTest(s) { return labTests.find(function(t){ return t.linkType === 'source' && t.linkId === s.id && t.result !== 'wait'; }) || null; }
+function waDue(s) {
+  var last = waLastTest(s), out = []; if (s.archived) return out;
+  if (s.testEvery > 0) out.push({ k:'test', t:'Water test', date:last ? fwAddDays(last.date, s.testEvery) : '' });
+  if (s.permitExpires) out.push({ k:'permit', t:'Permit', date:s.permitExpires }); out.push({ k:'risk', t:'Risk review', date:s.riskDate ? fwAddDays(s.riskDate, 365) : '' }); return out;
+}
+function waUsedYear(s) { var from = fwAddDays(fwLocalToday(), -365), q = 0; waterUse.forEach(function(u){ if (u.sourceId === s.id && u.date > from) q += waM3(u.qty, u.unit); }); return q; }
+function waDueCell(d, today) { return !d ? '\u2013' : d.date ? fwEsc(formatDate(d.date)) + (d.date < today ? '<br><span class="badge fw-bad">' + (d.k === 'permit' ? 'Expired' : 'Overdue') + '</span>' : fwDaysBetween(today, d.date) <= (d.k === 'permit' ? 60 : 30) ? '<br><span class="badge fw-warn">Soon</span>' : '') : '<span class="badge fw-warn">Not done yet</span>'; }
+function waWaterPage() {
+  var today = fwLocalToday(), list = waterSources.filter(function(s){ return _waLeft || !s.archived; }), live = waterSources.filter(function(s){ return waterUse.some(function(u){ return u.sourceId === s.id; }); });
+  var months = [], m = today.slice(0, 7); for (var i = 0; i < 12; i++) { months.push(m); m = fwAddDays(m + '-01', -1).slice(0, 7); }
+  var used = function(id, mon){ return waterUse.reduce(function(n, u){ return n + ((!id || u.sourceId === id) && String(u.date).slice(0, 7) === mon ? waM3(u.qty, u.unit) : 0); }, 0); }, cell = function(n){ return n ? fwFmtNum(n, 1) : '\u2013'; };
+  return { note:'Every source, its permit, its risks and how much you use.', acts:(waterSources.some(function(s){ return s.archived; }) ? ceBtn(_waLeft ? 'Hide archived' : 'Show archived', '_waLeft=!_waLeft;waRender()') : '') + (waterUse.length ? ceBtn('CSV', 'waUseCsv()') : '') + (waAdds() && waterSources.length ? ceBtn('Record use', 'waUseForm()', !waEdits()) : '') + (waEdits() ? ceBtn('+ Add water source', 'waSourceForm()', 1) : ''),
+    html:trHead(['Source', 'Used for', 'Permit', 'Last test', 'Next test', 'Risk review', 'Used in 12 months', 'Actions']) + (list.map(function(s){
+      var d = {}, last = waLastTest(s), q = waUsedYear(s), max = s.permitMax > 0 ? waM3(s.permitMax, s.permitUnit) : 0; waDue(s).forEach(function(x){ d[x.k] = x; });
+      return ppRow('source', s.id, 'Open source') + ['<strong>' + fwEsc(s.name) + '</strong>' + (s.archived ? ' <span class="badge">Archived</span>' : '') + '<div class="sp-muted">' + fwEsc(WA_SOURCES[s.kind] || '') + '</div>', fwEsc(s.uses || '\u2013'), s.permit === 'no' ? 'Not needed' : s.permit === 'applied' ? '<span class="badge fw-warn">Applied for</span>' : fwEsc(s.permitNo || '\u2013') + (d.permit ? '<div>' + waDueCell(d.permit, today) + '</div>' : ''), last ? fwEsc(formatDate(last.date)) + '<br>' + ppBadge(waTestState(last, today)) : '\u2013', waDueCell(d.test, today), waDueCell(d.risk, today), q ? fwEsc(waQty(q, 'm3')) + (max ? '<div class="sp-muted">' + fwEsc(fwFmtNum(q / max * 100, 0)) + '% of permit</div>' + (q > max ? '<span class="badge fw-bad">Over permit</span>' : q > max * 0.9 ? '<span class="badge fw-warn">Near the limit</span>' : '') : '') : '\u2013'].join('</td><td>')
+        + PP_ACTS + (waAdds() && !s.archived ? ppAct('Record use', 'waUseForm', s.id) : '') + ppAct('Open', 'waSourceView', s.id) + (waEdits() ? ppAct('Edit or review', 'waSourceForm', s.id) + ppArchiveBtn('waterSources', s) : '') + PP_END; }).join('') || ceEmpty(8, 'No water sources yet. Add each one you use for irrigation, spraying, washing or drinking.')) + TR_END
+      + (live.length ? '<h3 class="ce-h">Water used each month, in m\u00b3</h3>' + trHead(['Month'].concat(live.map(function(s){ return s.name; }), ['Total'])) + months.map(function(mon){ return '<tr><td>' + [fwEsc(new Date(mon + '-15T00:00:00').toLocaleString('en', { month:'short', year:'numeric' }))].concat(live.map(function(s){ return fwEsc(cell(used(s.id, mon))); }), ['<strong>' + fwEsc(cell(used('', mon))) + '</strong>']).join('</td><td>') + '</td></tr>'; }).join('') + TR_END : '')
+      + (waterUse.length ? '<h3 class="ce-h">Latest records</h3>' + trHead(['Up to', 'Source', 'Amount', 'Meter', 'Notes', 'Recorded by', 'Actions']) + waterUse.slice(0, 30).map(function(u){ return '<tr><td>' + [fwEsc(formatDate(u.date)), fwEsc((waSource(u.sourceId) || {}).name || u.sourceName), fwEsc(waQty(u.qty, u.unit)), waHas(u.meter) ? fwEsc(fwFmtNum(u.meter, 2)) : '\u2013', fwEsc(u.notes || '\u2013'), fwEsc(u.by)].join('</td><td>') + PP_ACTS + (waEdits() ? '<button type="button" class="btn btn-ghost btn-sm" onclick="waUseForm(\'\',\'' + fwJs(u.id) + '\')">Correct</button>' : '') + PP_END; }).join('') + TR_END : '') };
+}
+function waSourceForm(id) {
+  var s = id ? ppById(waterSources, id) : {}; if (!s) return;
+  ceForm({ title:id ? 'Edit or review: ' + s.name : 'Add water source', done:'Water source saved', fields:[ { k:'name', label:'Name', v:s.name, req:1, ph:'e.g. North bore' }, { k:'kind', label:'Type', type:'select', opts:waOpts(WA_SOURCES), v:s.kind || 'bore', hint:'Untreated sewage must never be used on crops.' }, { k:'place', label:'Where is it?', v:s.place }, { k:'uses', label:'Used for', v:s.uses, ph:'e.g. Irrigation, spraying, washing' }, { k:'areas', label:'Places it waters', v:s.areas, wide:1, ph:waPlaces().slice(0, 2).join(', '), hint:'Separate with commas. Leave empty if it is used on the whole farm.' }, { k:'storage', label:'How is it stored and protected?', v:s.storage, wide:1, ph:'e.g. Covered tank, cleaned each winter' },
+    { k:'permit', label:'Is a permit needed?', type:'select', opts:[['yes', 'Yes'], ['no', 'No'], ['applied', 'Applied for']], v:s.permit || 'yes' }, { k:'permitNo', label:'Permit number', v:s.permitNo }, { k:'permitExpires', label:'Permit ends', type:'date', v:s.permitExpires }, { k:'permitMax', label:'Most you may take in a year', type:'number', v:s.permitMax }, { k:'permitUnit', label:'Unit', type:'select', opts:waUnits(), v:s.permitUnit || 'm3' }, { k:'permitRules', label:'Other permit rules', v:s.permitRules },
+    { k:'risks', label:'What could make it unsafe?', type:'textarea', rows:3, wide:1, v:s.risks, ph:'e.g. Stock upstream, birds on the pond, old bore cap' }, { k:'controls', label:'What do you do about that?', type:'textarea', rows:3, wide:1, v:s.controls }, { k:'riskDate', label:'Risks last reviewed on', type:'date', v:s.riskDate, hint:'Reminds you a year later.' }, { k:'testEvery', label:'Days between water tests', type:'number', v:s.testEvery, hint:'Set by your risk review or scheme.' }, { k:'sampling', label:'How is the sample taken, and by whom?', type:'textarea', wide:1, v:s.sampling }, { k:'file', label:'Permit or map (PDF or photo)', type:'file', wide:1 } ], onSave:async function(v){
+    if (v.riskDate) { ceNotFuture(v.riskDate); if (!v.risks) throw new Error('Write what could make the water unsafe. If nothing could, say so.'); }
+    if (waterSources.some(function(x){ return x.id !== id && !x.archived && ceKey(x.name) === ceKey(v.name); })) throw new Error('There is already a source with that name.');
+    var newId = id || db.collection('waterSources').doc().id, files = v.file ? [await ceFile(v.file, newId, 'Permit or map', 'tests')] : []; delete v.file; return ceSaveListing('waterSources', id, newId, v, files);
+  } });
+}
+function waSourceView(id) {
+  var s = ppById(waterSources, id); if (!s) return; var jid = fwJs(id), shut = "closeModal('ce-view-modal');", tests = labTests.filter(function(t){ return t.linkType === 'source' && t.linkId === id; });
+  ceView(s.name, ceFacts([['Type', WA_SOURCES[s.kind]], ['Where', s.place], ['Used for', s.uses], ['Places it waters', s.areas || 'Whole farm'], ['Storage', s.storage], ['Permit', s.permit === 'no' ? 'Not needed' : s.permit === 'applied' ? 'Applied for' : s.permitNo], ['Permit ends', s.permitExpires ? formatDate(s.permitExpires) : ''], ['Most in a year', s.permitMax > 0 ? waQty(s.permitMax, s.permitUnit) : ''], ['Other permit rules', s.permitRules], ['Used in 12 months', waQty(waUsedYear(s), 'm3')], ['What could make it unsafe', s.risks], ['What is done about that', s.controls], ['Risks reviewed on', s.riskDate ? formatDate(s.riskDate) : ''], ['How samples are taken', s.sampling]])
+    + '<h3 class="ce-h">Water tests</h3>' + (tests.length ? tests.slice(0, 20).map(function(t){ return '<div class="fw-row" style="padding:8px 0;"><div class="fw-row-text"><span>' + fwEsc(formatDate(t.date)) + '</span><span class="fw-muted">' + fwEsc(waTestSum(t)) + '</span></div>' + ppBadge(waTestState(t, fwLocalToday())) + '</div>'; }).join('') : '<p class="sp-muted">None yet.</p>') + PP_FILES + PP_HIST,
+    (waAdds() && !s.archived ? ceBtn('Record use', shut + "waUseForm('" + jid + "')") : '') + (waEdits() ? ceBtn('Edit or review', shut + "waSourceForm('" + jid + "')", 1) : ''));
+  ceShowFiles([id], 'tests'); ceShowHistory('waterSources', s);
+}
+// Meter readings: the amount is this reading less the one before.
+function waMeterBefore(sourceId, date, skip) { return waterUse.find(function(u){ return u.sourceId === sourceId && u.id !== skip && waHas(u.meter) && u.date <= date; }) || null; }
+function waUseForm(sourceId, id) {
+  var u = id ? ppById(waterUse, id) : null; if (id && !u) return; var list = waterSources.filter(function(s){ return !s.archived || (u && s.id === u.sourceId); }), last = waterUse[0] || {};
+  ceForm({ title:u ? 'Correct water use' : 'Record water use', done:'Water use saved', intro:'Give the amount, or only the meter reading. FarmWise takes the last reading away.', fields:[ { k:'sourceId', label:'Source', type:'select', opts:list.map(function(s){ return [s.id, s.name]; }), v:u ? u.sourceId : sourceId || last.sourceId }, { k:'date', label:'Up to', type:'date', v:u ? u.date : fwLocalToday(), req:1 }, { k:'qty', label:'Amount used', type:'number', v:u && u.qty }, { k:'unit', label:'Unit', type:'select', opts:waUnits(), v:(u || last).unit || 'm3' }, { k:'meter', label:'Meter reading', type:'number', v:u && u.meter }, { k:'notes', label:'Notes', v:u && u.notes, ph:'e.g. How much was needed, and why' } ].concat(u ? [{ k:'reason', label:'What are you changing, and why?', wide:1, req:1 }] : []), onSave:async function(v){
+    ceNotFuture(v.date); if (v.qty == null && v.meter == null) throw new Error('Add the amount or the meter reading.'); if (u && v.reason.length < 3) throw new Error('Give a reason.');
+    if (v.qty == null) { var b4 = waMeterBefore(v.sourceId, v.date, id); if (!b4) v.qty = 0; else { if (b4.unit !== v.unit) throw new Error('The last reading was in ' + WA_UNITS[b4.unit].t + '. Use the same unit, or type the amount.'); v.qty = trRound(v.meter - Number(b4.meter)); if (v.qty < 0) throw new Error('This is lower than the last reading (' + fwFmtNum(b4.meter, 2) + '). If the meter was changed, type the amount used.'); } }
+    var d = { sourceId:v.sourceId, sourceName:(waSource(v.sourceId) || {}).name || '', date:v.date, qty:v.qty, unit:v.unit, meter:v.meter, notes:v.notes }; return waKeep('waterUse', id, d, v.reason);
+  } });
+}
+// A new record, or a correction with a copy of how it was.
+async function waKeep(col, id, data, reason, files) {
+  var b; if (id) { var k = await ceKeptBatch(col, id, 'changed', reason); b = k.batch; b.update(k.ref, Object.assign(data, { historyId:k.historyId, updatedAt:ceNow() })); }
+  else { b = db.batch(); b.set(db.collection(col).doc(), ceStamp(data)); } return ceWithFiles(await ceCommit(b), files || []);
+}
+function waUseCsv() { trSave('water-use', [['Up to', 'Source', 'Amount', 'Unit', 'Cubic metres', 'Meter', 'Notes', 'Recorded by', 'Recorded at']].concat(waterUse.map(function(u){ return [u.date, u.sourceName, u.qty, (WA_UNITS[u.unit] || {}).t, trRound(waM3(u.qty, u.unit)), u.meter, u.notes, u.by, ceWhen(u.atServer)]; }))); }
+
+// ---------- soil and growing media
+var WA_SOIL_FIELDS = { fumigate:[['why', 'Why was it needed, and what else was tried?', 1, 1], ['product', 'Product', 1], ['active', 'Active ingredient', 1], ['dose', 'Dose', 1], ['method', 'How was it applied?', 1], ['operator', 'Done by', 1], ['waitDays', 'Days to wait before planting', 1, 0, 'number']], sterilise:[['method', 'How? Steam, or which product', 1], ['active', 'Active ingredient, if a product was used'], ['machine', 'Machine or tank used'], ['company', 'Company and place, if done off the farm'], ['operator', 'Done by', 1], ['waitDays', 'Days to wait before planting', 0, 0, 'number']], media:[['product', 'What is it?', 1], ['supplier', 'Supplier', 1], ['batch', 'Batch number'], ['qty', 'Amount', 0, 0, 'number'], ['unit', 'Unit'], ['origin', 'Where does it come from? Is it from a protected nature area?', 1, 1]], recycle:[['product', 'What was recycled?', 1], ['qty', 'Amount', 1, 0, 'number'], ['unit', 'Unit', 1], ['company', 'Taken by, or used for', 1]], rotation:[['crop', 'Crop', 1], ['until', 'Finished on', 0, 0, 'date']], care:[['why', 'What was done, and what for?', 1, 1], ['operator', 'Done by']] };
+function waSoilText(r) { return [r.product, r.crop, r.active, r.dose, r.method, r.qty != null && r.qty !== '' ? fwFmtNum(r.qty, 2) + ' ' + (r.unit || '') : '', r.supplier ? 'from ' + r.supplier : '', r.company, r.type === 'care' ? r.why : '', r.until ? 'until ' + formatDate(r.until) : ''].filter(Boolean).join(', '); }
+function waPlantFrom(r) { return (r.type === 'fumigate' || r.type === 'sterilise') && waHas(r.waitDays) ? fwAddDays(r.date, Number(r.waitDays)) : ''; }
+// What grew where: from the transplant log, plus crops added by hand.
+function waGrown() {
+  var by = {}, from = fwAddDays(fwLocalToday(), -1095), put = function(place, crop, date){ place = fwAreaLabel(ceTrim(place)); if (!place || !crop || !(date >= from)) return; var l = by[place] = by[place] || []; if (!l.some(function(x){ return x.crop === crop && x.date === date; })) l.push({ crop:crop, date:date }); };
+  transplants.forEach(function(t){ (Array.isArray(t.bays) && t.bays.length ? t.bays : [t.bay]).forEach(function(p){ put(p, t.cropName, t.dateTransplanted || ''); }); }); soilRecords.forEach(function(r){ if (r.type === 'rotation') put(r.place, r.crop, r.date); });
+  return Object.keys(by).sort().map(function(p){ return { place:p, list:by[p].sort(function(a, b){ return b.date.localeCompare(a.date); }) }; });
+}
+function waSoilPage() {
+  var grown = waGrown(), today = fwLocalToday();
+  return { note:'Fumigation, growing media, soil care and what grew where. Soil test reports are under Lab results.', acts:(soilRecords.length ? ceBtn('CSV', 'waSoilCsv()') : '') + (waAdds() ? ceBtn('+ Add record', 'waSoilForm()', 1) : ''),
+    html:trHead(['Date', 'What', 'Where', 'Details', 'Plant from', 'Done by', 'Actions']) + (soilRecords.map(function(r){ var p = waPlantFrom(r); return ppRow('soil', r.id, 'Open record') + [fwEsc(formatDate(r.date)), '<strong>' + fwEsc(WA_SOIL[r.type] || r.type) + '</strong>', fwEsc(r.place), fwEsc(ppShort(waSoilText(r), 110) || '\u2013'), p ? fwEsc(formatDate(p)) + (p > today ? '<br><span class="badge fw-bad">Do not plant yet</span>' : '') : '\u2013', fwEsc(r.operator || r.by)].join('</td><td>') + PP_ACTS + ppAct('Open', 'waSoilView', r.id) + waEditBtn('waSoilForm', r.id) + PP_END; }).join('') || ceEmpty(7, 'Nothing recorded yet. Add growing media deliveries, fumigation, or anything done to look after the soil.')) + TR_END
+      + (grown.length ? '<h3 class="ce-h">What grew where, last 3 years</h3>' + trHead(['Place', 'Crops, newest first']) + grown.map(function(g){ return '<tr><td><strong>' + fwEsc(g.place) + '</strong></td><td>' + fwEsc(g.list.slice(0, 12).map(function(x){ return x.crop + ' (' + formatDate(x.date) + ')'; }).join(', ')) + '</td></tr>'; }).join('') + TR_END : '') };
+}
+function waSoilForm(id) {
+  var r = id ? ppById(soilRecords, id) : null; if (id && !r) return;
+  var build = function(v) { return [ { k:'type', label:'What was done?', type:'select', opts:waOpts(WA_SOIL), v:v.type, redraw:1 }, { k:'date', label:v.type === 'rotation' ? 'Planted on' : 'Date', type:'date', v:v.date, req:1 }, { k:'place', label:v.type === 'media' ? 'Used in' : 'Where?', v:v.place, req:1, list:waPlaces() } ].concat(WA_SOIL_FIELDS[v.type].map(function(f){ return { k:f[0], label:f[1], req:f[2], wide:f[3], type:f[4], v:v[f[0]], list:f[0] === 'operator' ? ppNames() : f[0] === 'crop' ? (products || []).filter(function(p){ return p.isCrop; }).map(function(p){ return p.name; }) : null }; }), [{ k:'notes', label:'Notes', type:'textarea', wide:1, v:v.notes }], r ? [{ k:'reason', label:'What are you changing, and why?', wide:1, req:1 }] : [{ k:'file', label:'Invoice, certificate or photo', type:'file', wide:1 }]); };
+  ceForm({ title:r ? 'Correct record' : 'Add soil or media record', done:'Record saved', build:build, fields:build(r || { type:'media', date:fwLocalToday() }), onSave:async function(v){
+    if (!(v.type === 'rotation')) ceNotFuture(v.date); if (r && v.reason.length < 3) throw new Error('Give a reason.'); if (v.until && v.until < v.date) throw new Error('The end date is before the start.');
+    var d = { type:v.type, date:v.date, place:v.place, notes:v.notes }; WA_SOIL_FIELDS[v.type].forEach(function(f){ d[f[0]] = v[f[0]]; }); if (r) return waKeep('soilRecords', id, d, v.reason);
+    var ref = db.collection('soilRecords').doc(), b = db.batch(), files = v.file ? [await ceFile(v.file, ref.id, WA_SOIL[v.type], 'tests')] : []; b.set(ref, ceStamp(d)); return ceWithFiles(await ceCommit(b), files);
+  } });
+}
+function waSoilView(id) {
+  var r = ppById(soilRecords, id); if (!r) return; var p = waPlantFrom(r);
+  ceView(WA_SOIL[r.type] || 'Record', ceFacts([['Date', formatDate(r.date)], ['Where', r.place]].concat((WA_SOIL_FIELDS[r.type] || []).map(function(f){ return [f[1].replace(/\?$/, ''), f[4] === 'date' && r[f[0]] ? formatDate(r[f[0]]) : r[f[0]]]; }), [['Plant from', p ? formatDate(p) : ''], ['Notes', r.notes], ['Recorded by', r.by], ['Recorded at', ceWhen(r.atServer)]])) + PP_FILES + PP_HIST, waEdits() ? ceBtn('Correct', "closeModal('ce-view-modal');waSoilForm('" + fwJs(id) + "')") : '');
+  ceShowFiles([id], 'tests'); ceShowHistory('soilRecords', r);
+}
+function waSoilCsv() { trSave('soil-and-media', [['Date', 'What', 'Where', 'Why', 'Product', 'Crop', 'Active ingredient', 'Dose', 'Method', 'Amount', 'Unit', 'Supplier', 'Origin', 'Company', 'Machine', 'Done by', 'Days to wait', 'Plant from', 'Notes', 'Recorded by', 'Recorded at']].concat(soilRecords.map(function(r){ return [r.date, WA_SOIL[r.type], r.place, r.why, r.product, r.crop, r.active, r.dose, r.method, r.qty, r.unit, r.supplier, r.origin, r.company, r.machine, r.operator, r.waitDays, waPlantFrom(r), r.notes, r.by, ceWhen(r.atServer)]; }))); }
+
+// ---------- washing and treatments after harvest
+function waWashText(r) { return r.type === 'treat' ? [r.product, r.active, r.dose, r.why].filter(Boolean).join(', ') : r.type === 'change' ? r.why || '' : (r.readings || []).map(function(x){ return x.name + ' ' + x.result + (x.unit ? ' ' + x.unit : ''); }).join(', '); }
+function waWashPage() {
+  return { note:'Check wash water as often as your scheme asks. A reading outside your range needs an answer straight away.', acts:(washRecords.length ? ceBtn('CSV', 'waWashCsv()') : '') + (currentUserRole === 'admin' ? ceBtn('What to check', 'waCheckLinesForm()') : '') + (waAdds() ? ceBtn('Record treatment', "waWashForm('treat')") + ceBtn('Water changed', "waWashForm('change')") + ceBtn('Check wash water', "waWashForm('check')", 1) : ''),
+    html:trHead(['Date', 'What', 'Where', 'Details', 'Lots', 'Result', 'Done by', 'Actions']) + (washRecords.map(function(r){ return ppRow('wash', r.id, 'Open record') + [fwEsc(formatDate(r.date)) + (r.time ? '<div class="sp-muted">' + fwEsc(r.time) + '</div>' : ''), '<strong>' + fwEsc(WA_WASH[r.type] || r.type) + '</strong>', fwEsc(r.place || '\u2013'), fwEsc(ppShort(waWashText(r), 100) || '\u2013'), fwEsc((r.lotNames || []).join(', ') || '\u2013'), r.type !== 'check' ? '\u2013' : r.ok ? '<span class="badge fw-ok">In range</span>' : '<span class="badge fw-bad">Out of range</span><div class="sp-muted">' + fwEsc(ppShort(r.action, 60)) + '</div>', fwEsc(r.operator || r.by)].join('</td><td>') + PP_ACTS + ppAct('Open', 'waWashView', r.id) + (waEdits() ? '<button type="button" class="btn btn-ghost btn-sm" onclick="waWashForm(\'\',\'' + fwJs(r.id) + '\')">Correct</button>' : '') + PP_END; }).join('') || ceEmpty(8, 'Nothing recorded yet. If produce is washed or treated after harvest, record each check and treatment here.')) + TR_END };
+}
+function waWashForm(type, id) {
+  var r = id ? ppById(washRecords, id) : null; if (id && !r) return; type = r ? r.type : type; var last = washRecords.find(function(x){ return x.type === type; }) || {}, base = r || { date:fwLocalToday(), time:new Date().toTimeString().slice(0, 5), place:last.place, sourceId:last.sourceId, operator:spWho() };
+  var lines = r && type === 'check' ? r.readings || [] : waCheckLines(), lots = trLots().filter(function(l){ return l.tracked && !l.dumped && (l.left > 0 || (r && (r.lotIds || []).indexOf(l.id) >= 0)); }).slice(0, 60), one = r && r.lotIds && r.lotIds[0];
+  var f = [ { k:'date', label:'Date', type:'date', v:base.date, req:1 }, { k:'time', label:'Time', type:'time', v:base.time }, { k:'place', label:'Where?', v:base.place, ph:'e.g. Packhouse wash tank' }, { k:'operator', label:'Done by', v:base.operator, req:1, list:ppNames() } ];
+  if (type !== 'treat') f.push({ k:'sourceId', label:'Which water?', type:'select', opts:[['', 'Not chosen']].concat(waterSources.filter(function(s){ return !s.archived || s.id === base.sourceId; }).map(function(s){ return [s.id, s.name]; })), v:base.sourceId });
+  if (type === 'check') { lines.forEach(function(l, i){ f.push({ k:'r' + i, label:l.name + (l.unit ? ' (' + l.unit + ')' : ''), type:'number', v:r ? waNumOf(l.result) : null, hint:waLimitText(l) ? 'Your range: ' + waLimitText(l) : 'No range set' }); }); f.push({ k:'action', label:'If something is out of range, what did you do?', type:'textarea', wide:1, v:base.action }); }
+  if (type === 'change') f.push({ k:'why', label:'Why, and how was the tank cleaned?', wide:1, v:base.why });
+  if (type === 'treat') f.push({ k:'product', label:'Product', v:base.product, req:1, list:chemicals.filter(function(c){ return !c.archived; }).map(function(c){ return c.name; }), hint:'Take what you used off the stock with a count under Chemicals.' }, { k:'active', label:'Active ingredient', v:base.active }, { k:'dose', label:'How much?', v:base.dose, req:1, ph:'e.g. 50 ppm for 2 minutes' }, { k:'why', label:'Why was it needed?', v:base.why, req:1 });
+  f.push({ k:'lot', label:type === 'treat' ? 'Which lot?' : 'Lot being washed', type:'select', opts:[['', type === 'treat' ? 'Choose' : 'Not chosen']].concat(lots.map(function(l){ return [l.id, l.lot + ', ' + l.crop]; }), one && !lots.some(function(l){ return l.id === one; }) ? [[one, (r.lotNames || [])[0] || 'As recorded']] : []), v:one, req:type === 'treat' }, { k:'notes', label:'Notes', wide:1, v:base.notes });
+  if (r) f.push({ k:'reason', label:'What are you changing, and why?', wide:1, req:1 });
+  ceForm({ title:r ? 'Correct: ' + WA_WASH[type].toLowerCase() : { check:'Check wash water', change:'Wash water changed', treat:'Record treatment after harvest' }[type], done:'Record saved', fields:f, onSave:function(v){
+    ceNotFuture(v.date); if (r && v.reason.length < 3) throw new Error('Give a reason.'); var lot = v.lot ? trLot(v.lot) : null, d = { type:type, date:v.date, time:v.time, place:v.place, operator:v.operator, notes:v.notes, ok:true, action:'', lotIds:v.lot ? [v.lot] : [], lotNames:v.lot ? [lot ? lot.lot : (r && r.lotNames || [])[0] || ''] : [] };
+    if (type !== 'treat') { d.sourceId = v.sourceId; d.sourceName = (waSource(v.sourceId) || {}).name || ''; }
+    if (type === 'check') {
+      d.readings = lines.map(function(l, i){ var x = { name:l.name, unit:l.unit || '', min:waHas(l.min) ? Number(l.min) : null, max:waHas(l.max) ? Number(l.max) : null, result:v['r' + i] == null ? '' : String(v['r' + i]) }; x.state = x.result === '' ? 'none' : waJudge(x).s; return x; }).filter(function(x){ return x.result !== ''; });
+      if (!d.readings.length) throw new Error('Add at least one reading.'); var bad = d.readings.filter(function(x){ return x.state === 'out'; }); d.ok = !bad.length; d.action = v.action;
+      if (bad.length && v.action.length < 3) throw new Error(bad[0].name + ' is out of range (' + waLimitText(bad[0]) + '). Write what you did about it.');
+    } else if (type === 'change') d.why = v.why; else { d.product = v.product; d.active = v.active || (ceChemByName(v.product) || {}).active || ''; d.approvalNo = (ceChemByName(v.product) || {}).approvalNo || ''; d.dose = v.dose; d.why = v.why; }
+    return waKeep('washRecords', id, d, v.reason);
+  } });
+}
+function waNumOf(t) { return waHas(t) ? Number(t) : null; }
+function waWashView(id) {
+  var r = ppById(washRecords, id); if (!r) return;
+  ceView(WA_WASH[r.type] || 'Record', ceFacts([['Date', formatDate(r.date) + (r.time ? ' ' + r.time : '')], ['Where', r.place], ['Water', r.sourceName], ['Product', r.product], ['Active ingredient', r.active], [ceApprovalLabel(), r.approvalNo], ['How much', r.dose], ['Why', r.why], ['Lots', (r.lotNames || []).join(', ')]].concat((r.readings || []).map(function(x){ return [x.name, x.result + (x.unit ? ' ' + x.unit : '') + (waLimitText(x) ? ', range ' + waLimitText(x) : '') + (x.state === 'out' ? ', OUT OF RANGE' : '')]; }), [['What was done about it', r.action], ['Done by', r.operator], ['Notes', r.notes], ['Recorded by', r.by], ['Recorded at', ceWhen(r.atServer)]])) + (waSees() ? PP_HIST : ''),
+    waEdits() ? ceBtn('Correct', "closeModal('ce-view-modal');waWashForm('','" + fwJs(id) + "')") : '');
+  if (waSees()) ceShowHistory('washRecords', r);
+}
+function waCheckLinesForm() {
+  ceForm({ title:'What to check in wash water', done:'Saved', intro:'One line each: name | unit | lowest | highest. Leave the lowest or highest empty if there is none. Take the range from your scheme or the product label.', fields:[{ k:'lines', label:'Readings', type:'textarea', rows:6, wide:1, req:1, v:waCheckLines().map(function(l){ return [l.name, l.unit || '', waHas(l.min) ? l.min : '', waHas(l.max) ? l.max : ''].join(' | '); }).join('\n') }], onSave:function(v){
+    var list = v.lines.split('\n').map(function(t){ var p = t.split('|').map(ceTrim); if (!p[0]) return null; var num = function(x){ if (!x) return null; var n = waNumber(x); if (!n || n.sign) throw new Error('Not a number: ' + x + '.'); return n.v; }; var l = { name:p[0].slice(0, 80), unit:(p[1] || '').slice(0, 20), min:num(p[2]), max:num(p[3]) }; if (l.min !== null || l.max !== null) waLimitCheck(l); return l; }).filter(Boolean).slice(0, 12);
+    if (!list.length) throw new Error('Add at least one line.'); settings.washLines = list; var b = db.batch(); b.set(db.collection('settings').doc('company'), { washLines:list }, { merge:true }); return ceCommit(b);
+  } });
+}
+function waWashCsv() { trSave('washing-and-treatments', [['Date', 'Time', 'What', 'Where', 'Water', 'Lots', 'Readings', 'In range', 'What was done', 'Product', 'Active ingredient', 'Registration number', 'Amount', 'Why', 'Done by', 'Notes', 'Recorded by', 'Recorded at']].concat(washRecords.map(function(r){ return [r.date, r.time, WA_WASH[r.type], r.place, r.sourceName, (r.lotNames || []).join('; '), r.type === 'check' ? waWashText(r) : '', r.type === 'check' ? (r.ok ? 'Yes' : 'No') : '', r.action, r.product, r.active, r.approvalNo, r.dose, r.why, r.operator, r.notes, r.by, ceWhen(r.atServer)]; }))); }
+
+// ---------- on the trace of a lot: its own tests, the soil it grew in, the water it got, and what was done after harvest
+function waLotTests(l) {
+  var out = [], add = function(t, note){ if (t && !out.some(function(x){ return x.t.id === t.id; })) out.push({ t:t, note:note }); };
+  labTests.forEach(function(t){ if ((t.linkType === 'lot' && t.linkId === l.id) || (t.lotIds || []).indexOf(l.id) >= 0) add(t, t.linkType === 'lot' ? 'this lot' : 'held by this test'); }); if (l.src !== 'harvest') return out;
+  ['soil', 'media', 'residue', 'product', 'plant', 'other'].forEach(function(k){ add(labTests.find(function(t){ return t.kind === k && t.linkType === 'place' && t.date <= l.date && t.result !== 'wait' && waLotIn(l, t.linkId) && (!t.crop || ceKey(t.crop) === ceKey(l.crop)); }), 'where it grew'); });
+  waterSources.forEach(function(s){ if (waSourceCovers(s, l)) add(labTests.find(function(t){ return t.linkType === 'source' && t.linkId === s.id && t.date <= l.date && t.result !== 'wait'; }), s.name); }); return out;
+}
+function waLotWash(l) { return washRecords.filter(function(r){ return (r.lotIds || []).indexOf(l.id) >= 0; }); }
+function waWashSteps(l) { return waLotWash(l).map(function(r){ return trLine(WA_WASH[r.type], [formatDate(r.date), waWashText(r), r.operator].filter(Boolean).join(', '), r.ok ? null : { cls:'fw-bad', t:'Out of range' }); }).join(''); }
+function waTestSteps(l) { return waLotTests(l).map(function(x){ return trLine(WA_KINDS[x.t.kind] || 'Test', [formatDate(x.t.date), x.note, waTestSum(x.t)].filter(Boolean).join(', '), waTestState(x.t, fwLocalToday())); }).join(''); }
+
+// ---------- Home
+function waAttention(today) {
+  if (!waSees()) return []; var a = [], n = function(k, one, many){ return k + ' ' + (k === 1 ? one : many); }, go = function(t){ return "_waTab='" + t + "';showPage('water')"; }, names = function(l){ return l.slice(0, 2).join(', ') + (l.length > 2 ? ' and ' + (l.length - 2) + ' more' : ''); };
+  var bad = labTests.filter(function(t){ return t.result === 'fail' && !t.closedAt; }), late = labTests.filter(function(t){ return t.result === 'wait' && fwDaysBetween(t.date, today) > 21; });
+  if (bad.length) a.push({ ic:'flask', cls:'fw-bad', t:n(bad.length, 'failed lab test needs', 'failed lab tests need') + ' sorting out', s:ppShort((WA_KINDS[bad[0].kind] || '') + ', ' + waAbout(bad[0]) + ': ' + bad[0].action, 90), a:'Open', go:go('tests') });
+  if (late.length) a.push({ ic:'flask', cls:'fw-warn', t:n(late.length, 'lab result has', 'lab results have') + ' not come back', s:'Sampled ' + fwShortDate(late[late.length - 1].date) + ', ' + waAbout(late[late.length - 1]), a:'Open', go:go('tests') });
+  [['test', 'Water test', 30], ['permit', 'Water permit', 60], ['risk', 'Water risk review', 30]].forEach(function(k){
+    var over = [], soon = []; waterSources.forEach(function(s){ waDue(s).forEach(function(d){ if (d.k !== k[0]) return; if (!d.date || d.date <= today) over.push(s.name); else if (fwDaysBetween(today, d.date) <= k[2]) soon.push(s.name + ' on ' + fwShortDate(d.date)); }); });
+    if (over.length) a.push({ ic:'drop', cls:k[0] === 'permit' ? 'fw-bad' : 'fw-warn', t:k[1] + (k[0] === 'permit' ? ' has run out' : ' is due'), s:names(over), a:'Open', go:go('water') }); if (soon.length) a.push({ ic:'drop', cls:'fw-warn', t:k[1] + (k[0] === 'permit' ? ' ends soon' : ' is due soon'), s:names(soon), a:'Open', go:go('water') });
+  });
+  var over = waterSources.filter(function(s){ return !s.archived && s.permitMax > 0 && waUsedYear(s) > waM3(s.permitMax, s.permitUnit) * 0.9; }); if (over.length) a.push({ ic:'drop', cls:'fw-bad', t:'Water use is close to or over the permit', s:names(over.map(function(s){ return s.name; })), a:'Open', go:go('water') });
+  var wait = soilRecords.filter(function(r){ return waPlantFrom(r) > today; }); if (wait.length) a.push({ ic:'sprout', cls:'fw-warn', t:'Do not plant yet: ' + names(wait.map(function(r){ return r.place; })), s:'Safe from ' + fwShortDate(waPlantFrom(wait[0])) + ' after ' + (WA_SOIL[wait[0].type] || '').toLowerCase(), a:'Open', go:go('soil') });
   return a;
 }
 </script>

@@ -18,6 +18,7 @@ npm run app          the app in a browser: login, moving old records, every page
 - `chemicals.test.js`: products, stock, equipment, spray approval and corrections, the harvest stop, and saving without signal.
 - `people.test.js`: staff, contractors, expired papers on the spray form, safety reports, hazards, first aid and the visitors tab.
 - `trace.test.js`: lot codes, lots on invoices and slips, tracing both ways, the balance, holds, recalls, complaints and staff concerns.
+- `water.test.js`: reading lab figures, limits, failed tests that hold lots, water sources and use, soil records, wash checks and treatments.
 - `check-escaping.js`: reads `index.html`. `escaping-allowed.json` lists the few expressions a person read and judged safe.
 
 Run one test file on its own with `npx firebase emulators:exec --config ../firebase.json --project demo-farmwise --only auth,firestore "node chemicals.test.js"`.

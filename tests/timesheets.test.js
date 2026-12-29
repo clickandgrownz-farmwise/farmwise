@@ -11,7 +11,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.ge
   for (const [id, name, uid] of [['alex', 'Alex Brown', ''], ['pat', 'Pat Green', uids.pat], ['kim', 'Kim Hill', uids.kim], ['old', 'Old Hand', '']]) await L.put(F('staff/' + id), { name, kind: 'seasonal', job: 'Picker', loginUid: uid, archived: id === 'old' });
   await L.put(F('harvest/h1'), { date: day(-1), crop: 'Lettuce', qty: 340, unit: 'kg', block: 'North block', lot: 'LET-1' }); await L.put(F('harvest/h2'), { date: day(-1), crop: 'Basil', qty: 12, unit: 'kg', lot: 'BAS-1' });
   await L.put(F('timeSheets/' + day(-200) + '_alex'), { date: day(-200), staffId: 'alex', staffName: 'Alex Brown', loginUid: '', hours: 4, lines: [{ job: 'Weeding', crop: '', block: '', hours: 4, pieces: 0, unit: '' }], by: 'Jane Smith', byUid: boss, voided: false });
-  const enter = async (email, opts) => { const p = await L.open(browser, opts); assert.equal(await L.signIn(p, email), 'app'); await p.waitForTimeout(1500); return p; };
+  const enter = async (email, opts) => { const p = await L.open(browser, opts); assert.equal(await L.signIn(p, email), 'app'); await p.waitForFunction(() => staff.length > 0, null, { timeout: 30000 }); await p.waitForTimeout(1500); return p; };
   const page = await enter('jane@example.com');
   const go = (p, t) => p.evaluate(t => { _tsTab = t; showPage('timesheets'); }, t), body = p => p.textContent('#ts-body'), act = (p, t) => p.click('#ts-actions >> text=' + t);
   const rows = c => L.list(F(c)), set = (p, k, v) => p.fill('#cef-' + k, String(v));

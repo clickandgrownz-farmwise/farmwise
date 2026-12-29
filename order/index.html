@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Place an order</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2a231e">
+<!-- Limits where this page may load code from and send data to. No script is written into the page itself. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.googleapis.com; frame-src https://farmwise-1993.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../vendor/fonts.css">
+<link rel="stylesheet" href="portal.css">
+<script src="../vendor/firebase-app-compat.js" defer></script>
+<script src="../vendor/firebase-auth-compat.js" defer></script>
+<script src="../vendor/firebase-firestore-compat.js" defer></script>
+<script src="portal.js" defer></script>
+</head>
+<body>
+<header class="top"><strong id="farm">Place an order</strong><button type="button" id="out" class="quiet" hidden>Sign out</button></header>
+<main>
+  <p id="wait" role="status">Opening...</p>
+  <form id="signin" class="narrow" hidden novalidate>
+    <h1>Sign in to order</h1>
+    <p class="muted">Use the email your grower added for you.</p>
+    <label for="email">Email</label><input type="email" id="email" autocomplete="username">
+    <label for="password">Password</label><input type="password" id="password" autocomplete="current-password">
+    <p id="signin-msg" class="msg" role="alert"></p>
+    <button type="submit" class="main">Sign in</button>
+    <button type="button" id="forgot" class="quiet">First time here, or forgot your password?</button>
+  </form>
+  <section id="closed" class="narrow" hidden><h1>No access</h1><p id="closed-msg"></p></section>
+  <div id="shop" hidden>
+    <p id="note" class="note" hidden></p>
+    <form id="order" novalidate>
+      <div class="head"><h1>New order</h1><div><label for="day">Delivery day</label><select id="day"></select></div></div>
+      <p id="closes" class="muted"></p>
+      <div id="items"></div>
+      <label for="say">Note for the farm</label><textarea id="say" rows="2" maxlength="500"></textarea>
+      <p id="order-msg" class="msg" role="alert"></p>
+      <div class="foot"><p id="sum" aria-live="polite"></p><button type="submit" class="main" id="go">Check order</button></div>
+    </form>
+    <section id="confirm" hidden>
+      <h1>Check your order</h1><ul id="confirm-list" class="plain"></ul><p id="confirm-text"></p>
+      <p id="confirm-msg" class="msg" role="alert"></p>
+      <div class="foot"><button type="button" class="quiet" id="back">Go back</button><button type="button" class="main" id="place">Place order</button></div>
+    </section>
+    <section aria-labelledby="mine-h"><h2 id="mine-h">Your orders</h2><p class="muted" id="change"></p><div id="mine"></div></section>
+    <section id="coming-box" aria-labelledby="coming-h" hidden><h2 id="coming-h">Already coming to you</h2><p class="muted">Your standing order and anything the farm added for you.</p><div id="coming"></div></section>
+  </div>
+</main>
+</body>
+</html>

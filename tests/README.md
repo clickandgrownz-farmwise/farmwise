@@ -22,6 +22,7 @@ npm run app          the app in a browser: login, moving old records, every page
 - `audit.test.js`: checklist answers, actions, pasted question lists, finishing a check, plans and figures, and what the audit pack holds and leaves out.
 - `timesheets.test.js`: the crew day sheet, confirming, approving and correcting hours, pay rates, kg an hour and labour cost, and the payroll file.
 - `money.test.js`: expenses, bills, approving, payments, cancelling, two people at once, deleting, imports, the reports and the receipt.
+- `sales.test.js`: season rates, standing orders, the pick list, harvest dates, the buyer portal (stock, placing, answering, removed access) and the weekly report.
 - `check-escaping.js`: reads `index.html`. `escaping-allowed.json` lists the few expressions a person read and judged safe.
 
 Run one test file on its own with `npx firebase emulators:exec --config ../firebase.json --project demo-farmwise --only auth,firestore "node chemicals.test.js"`.

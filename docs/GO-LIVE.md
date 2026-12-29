@@ -16,3 +16,14 @@ Undo the merge on GitHub, then publish the old rules you saved in step 3. The or
 
 ## Later changes
 Whenever `firestore.rules` changes, repeat the copying and publishing in step 3. Merging alone does not change the lock.
+
+## Switching on the Sales add-on
+1. Publish `firestore.rules` as in step 3 above, then merge.
+2. Open Products and fill in the days from transplant to harvest, how much is sold from one plant, and how many days it keeps.
+3. Look at Settings, Season. New invoices now follow it, unless a buyer has their own choice inside a product.
+4. Open Orders as the person who runs FarmWise and choose Switch on. A farm without the add-on keeps buyers, products, packing slips and invoices.
+5. For the buyer portal: Orders, Buyer portal, Portal settings. Tick the products to show, then add a login for each buyer. The buyer gets an email to choose a password.
+
+Good to know:
+- Stock worked out by FarmWise reaches the portal when someone who can edit invoices has the app open. Orders from buyers lower it straight away, whether or not anyone has the app open.
+- One portal order holds up to 12 products. One buyer login works for one farm.

@@ -872,6 +872,17 @@ td strong,.fw-table td:first-child{white-space:nowrap}
 .badge-partial,.badge.fw-warn,.fw-badge.fw-warn,.delivery-badge-pending{background:var(--fw-warn-bg);color:var(--fw-warn);}
 .badge-sent,.badge.fw-info,.fw-badge.fw-info{background:var(--fw-info-bg);color:var(--fw-info);}
 .badge-draft{background:var(--fw-side);color:var(--fw-text-2);}
+.badge-ordered{background:var(--fw-info-bg);color:var(--fw-info);}
+.so-line{display:grid;grid-template-columns:minmax(0,2fr) 96px minmax(0,1.4fr) auto;gap:8px;align-items:center;margin-bottom:8px;}
+.so-label{display:block;font-size:var(--fs-sm);font-weight:600;margin:8px 0 6px;}
+.so-days{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:14px;}
+.so-days .ce-check{white-space:nowrap;}
+.so-day-row td{background:var(--fw-side);font-weight:600;}
+.so-who span{display:inline-block;margin-right:12px;}
+.so-h{font-size:var(--fs-md);font-weight:650;margin:24px 0 10px;}
+.so-top p{margin:0;max-width:70ch;}
+.so-locked{max-width:640px;}.so-locked h2{font-size:var(--fs-lg);margin:0 0 8px;}.so-locked ul{margin:10px 0 18px 20px;}.so-locked li{margin:5px 0;}
+@media(max-width:600px){.so-line{grid-template-columns:minmax(0,1fr) 90px;}.so-line .sp-muted{grid-column:1;}}
 /* quieter buttons: one primary colour, no loud gold or green fills */
 .btn-gold{background:var(--fw-surface);color:var(--fw-text);border:1px solid var(--fw-border-strong);}
 .btn-gold:hover{background:var(--fw-bg);}
@@ -1113,7 +1124,7 @@ td .gap-8{align-items:center;}
       <div class="filter-bar">
         <input type="text" id="inv-search" placeholder="Search..." oninput="renderInvoices()">
         <select id="inv-buyer-filter" onchange="renderInvoices()"><option value="">All buyers</option></select>
-        <select id="inv-status-filter" onchange="renderInvoices()"><option value="">All statuses</option><option value="draft">Draft</option><option value="unpaid">Unpaid</option><option value="partial">Partial</option><option value="paid">Paid</option></select>
+        <select id="inv-status-filter" onchange="renderInvoices()"><option value="">All statuses</option><option value="ordered">Ordered</option><option value="draft">Draft</option><option value="unpaid">Unpaid</option><option value="partial">Partial</option><option value="paid">Paid</option></select>
         <input type="date" id="inv-from" onchange="renderInvoices()">
         <input type="date" id="inv-to" onchange="renderInvoices()">
       </div>
@@ -1562,6 +1573,8 @@ td .gap-8{align-items:center;}
         <button class="btn btn-primary" onclick="openHarvestModal()">+ New harvest entry</button>
       </div>
 
+      <div id="so-ready" hidden></div>
+
       <!-- Summary cards -->
       <div id="harvest-summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px;"></div>
 
@@ -1773,7 +1786,7 @@ td .gap-8{align-items:center;}
           </div>
         </div>
         <div id="active-season-banner" style="background:var(--fw-warn-bg);border:1px solid var(--fw-warn-line);border-radius:var(--radius);padding:10px 14px;font-size:var(--fs-sm);color:var(--fw-warn);margin-top:4px;display:none;">
-          <strong>Active Season:</strong> <span id="active-season-label">Standard</span> rates are being applied to new invoices.
+          <strong><span id="active-season-label">Standard</span> rates</strong> fill in on new invoices for every buyer set to "Follow the season".
         </div>
         <div class="divider"></div>
         <div class="section-title">Company Logo</div>
@@ -2002,6 +2015,24 @@ Please find attached your account statement..."></textarea></div>
       <div id="tr-body"></div>
     </div>
 
+    <!-- SALES ADD-ON: orders, pick list, buyer portal and the weekly report -->
+    <div class="page" id="page-orders">
+      <div class="page-header-row page-header">
+        <div><h1>Orders</h1><p>What each buyer is getting, before it leaves the farm.</p></div>
+        <div class="gap-8" id="so-actions"></div>
+      </div>
+      <div class="sp-tabs" id="so-tabs"></div>
+      <div id="so-note" class="sp-muted" style="margin-bottom:12px;"></div>
+      <div id="so-body"></div>
+    </div>
+    <div class="page" id="page-weekly">
+      <div class="page-header-row page-header">
+        <div><h1>Weekly report</h1><p>One page on how the week went and what is coming.</p></div>
+        <div class="gap-8" id="wr-actions"></div>
+      </div>
+      <div id="wr-body"></div>
+    </div>
+
     <!-- AUDIT CENTRE: checklist, actions, plans, SOPs and training, audit pack -->
     <div class="page" id="page-audit">
       <div class="page-header-row page-header">
@@ -2213,6 +2244,14 @@ Please find attached your account statement..."></textarea></div>
         <div class="form-group"><label>Growing notes</label><input type="text" id="p-crop-notes" placeholder="Variety notes"></div>
       </div>
       <div class="form-row">
+        <div class="form-group"><label for="p-summer-grow">Summer, transplant to harvest (days)</label><input type="number" id="p-summer-grow" min="1" placeholder="e.g. 35"></div>
+        <div class="form-group"><label for="p-winter-grow">Winter, transplant to harvest (days)</label><input type="number" id="p-winter-grow" min="1" placeholder="e.g. 60"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="p-plant-yield">Sold from one plant</label><input type="number" id="p-plant-yield" min="0" step="any" placeholder="1"><div class="fw-hint">In the unit you sell in. A lettuce sold by the head is 1. Spinach sold in kg could be 0.2.</div></div>
+        <div class="form-group"><label for="p-shelf-days">Keeps for (days after harvest)</label><input type="number" id="p-shelf-days" min="1" placeholder="optional"></div>
+      </div>
+      <div class="form-row">
         <div class="form-group"><label for="p-harvest-unit">Harvest unit</label><select id="p-harvest-unit"></select></div>
         <div class="form-group"><label for="p-harvest-unit-kg">Weight of one crate, bunch or tray (kg)</label><input type="number" id="p-harvest-unit-kg" min="0" step="any" placeholder="optional"></div>
       </div>
@@ -2221,7 +2260,7 @@ Please find attached your account statement..."></textarea></div>
     </div>
     <div class="divider"></div>
     <div class="section-title" style="margin-top:0;">Pricing Per Buyer</div>
-    <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:12px;">Set standard and seasonal rates per buyer. The active season in Settings determines which rate auto-fills on invoices.</p>
+    <p style="font-size:var(--fs-sm);color:var(--text-light);margin-bottom:12px;">Set the rates you agreed with each buyer. "Follow the season" uses the price season in Settings. Choose Standard, Summer or Winter to keep one buyer on that rate whatever the season. An empty summer or winter rate uses the standard rate.</p>
     <div id="p-pricing-list"></div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('product-modal')">Cancel</button>
@@ -2251,7 +2290,10 @@ Please find attached your account statement..."></textarea></div>
       <div class="form-group"><label>Notes / memo (internal)</label><input type="text" id="inv-notes" placeholder="Optional internal note"></div>
     </div>
     <div class="divider"></div>
-    <div class="section-title" style="margin-top:0;">Line Items</div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+      <div class="section-title" style="margin:0;">Line Items</div>
+      <div><label for="inv-rate" style="font-size:var(--fs-xs);">Rate for this invoice</label><select id="inv-rate" onchange="onInvoiceRateChange()" style="min-width:210px;"><option value="">As set for this buyer</option><option value="standard">Standard</option><option value="summer">Summer</option><option value="winter">Winter</option></select></div>
+    </div>
     <div class="line-item-grid header-row" style="margin-bottom:4px;">
       <label style="margin:0;font-size:var(--fs-xs);">Product / description</label>
       <label style="margin:0;font-size:var(--fs-xs);">Crates</label>
@@ -2263,6 +2305,7 @@ Please find attached your account statement..."></textarea></div>
     <div id="inv-line-items"></div>
     <button class="btn btn-outline btn-sm mt-12" onclick="addLineItem()">+ Add line item</button>
     <div id="tr-pick-inv"></div>
+    <label class="ce-check" id="inv-order-row" style="display:flex;gap:8px;align-items:center;margin-top:12px;" hidden><input type="checkbox" id="inv-order" style="width:auto;">Keep this as an order. It turns into an invoice when it is delivered.</label>
     <div class="divider"></div>
     <div style="border-top:1px solid var(--cream-dark);padding-top:12px;margin-top:8px;">
       <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:var(--fs-base);"><span style="color:var(--text-mid);">Subtotal</span><span id="inv-subtotal" style="font-weight:600;">$0.00</span></div>
@@ -3454,7 +3497,14 @@ const BRAND = { product:"FarmWise", company:"Click & Grow", invoicePrefix:"INV" 
 // One money format everywhere: $4,716.00 (and -$12.50)
 function fwMoney2(n){ n=Number(n)||0; var a=Math.abs(n).toLocaleString('en-NZ',{minimumFractionDigits:2,maximumFractionDigits:2}); return (n<0?'-':'')+'$'+a; }
 // What is still to be paid on an invoice, after payments and rebates.
-function fwOwing(i){ if(!i||i.status==='paid') return 0; var paid=Number(i.amountPaid!=null?i.amountPaid:i.amountReceived)||0; return Math.max(0,Math.round(((Number(i.total)||0)-paid-(Number(i.rebateAmount)||0))*100)/100); }
+// An order is an invoice that has not gone out yet: prices are on it, but nothing is owed until it is delivered.
+function fwIsOrder(i){ return !!i && i.status==='draft' && i.ordered===true && i.deliveryStatus!=='delivered'; }
+function fwStage(i){ return fwIsOrder(i)?'ordered':(i.status||'unpaid'); }
+// Everything except open orders. Use this wherever sales, statements or money owed are added up.
+function fwBilled(){ return invoices.filter(i=>!fwIsOrder(i)); }
+// What changes on an order when it is handed over: it becomes an invoice to be paid, unless a price is still missing.
+function fwHandedOver(i){ return fwIsOrder(i)&&!i.isDraftPS?{status:'unpaid',ordered:false}:{}; }
+function fwOwing(i){ if(!i||i.status==='paid'||i.status==='draft') return 0; var paid=Number(i.amountPaid!=null?i.amountPaid:i.amountReceived)||0; return Math.max(0,Math.round(((Number(i.total)||0)-paid-(Number(i.rebateAmount)||0))*100)/100); }
 // One date format everywhere: 17/12/2026
 function fwDateNZ(v){ if(!v) return ''; var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(v)); if(m) return m[3]+'/'+m[2]+'/'+m[1]; var d=new Date(v); if(isNaN(d)) return String(v); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(); }
 // Service keys owned by Click & Grow (shared by every farm). Browser keys are public by design:
@@ -3572,6 +3622,7 @@ async function fwOpenFarm(user) {
   if (auth.currentUser !== user) return;
   if (!member || member.active !== true) {
     if (runsFarmWise && !farmId) { fwShowSetup(user, '', ''); return; }
+    if (!member && farmId && await soIsPortalLogin(user, farmId)) { location.replace('order/'); return; }
     fwNoAccess(member ? 'Your access to this farm has been removed. Ask the farm\'s admin if you think this is a mistake.'
       : 'This login is not linked to a farm yet. Ask your farm\'s admin to add you.');
     return;
@@ -4014,10 +4065,7 @@ function renderProducts(){
     // Show active pricing summary
     const activeSummary=Object.entries(p.pricing||{}).map(([bid,pr])=>{
       const b=buyers.find(x=>x.id===bid);
-      const active=pr.activePricing||'standard';
-      let price=pr.price||0;
-      if(active==='summer'&&pr.summerPrice) price=pr.summerPrice;
-      if(active==='winter'&&pr.winterPrice) price=pr.winterPrice;
+      const now=fwRateFor(pr)||{price:0,rate:'standard'}, active=now.rate, price=now.price;
       const colors={standard:'var(--forest)',summer:'var(--gold)',winter:'var(--fw-info)'};
       return b?'<span style="font-size:var(--fs-xs);padding:2px 7px;border-radius:10px;background:var(--cream);color:'+fwEsc(colors[active])+';font-weight:600;margin:2px;display:inline-block;">'+fwEsc(b.code)+': '+fwMoney2(parseFloat(price))+' ('+fwEsc(active)+')</span>':'';
     }).join('');
@@ -4110,7 +4158,7 @@ function renderInvoices(){
   let filtered=invoices.filter(i=>{
     if(search&&!i.number.toLowerCase().includes(search)&&!(getBuyerName(i.buyerId)||'').toLowerCase().includes(search))return false;
     if(buyerF&&i.buyerId!==buyerF)return false;
-    if(statusF&&i.status!==statusF)return false;
+    if(statusF&&fwStage(i)!==statusF)return false;
     if(fromF&&i.date<fromF)return false;
     if(toF&&i.date>toF)return false;
     return true;
@@ -4127,7 +4175,7 @@ function renderInvoices(){
       var statusCol=inv.status==='paid'?'var(--fw-ok-strong)':inv.status==='draft'?'var(--fw-text-3)':overdue?'var(--fw-bad)':'var(--fw-gold)';
       var dueText=inv.dueDate?formatDate(inv.dueDate):'–';
       if(daysOut!==null) dueText+=overdue?' ('+daysOut+'d overdue)':' ('+(Math.abs(daysOut))+'d left)';
-      var statusKey=(inv.status||'unpaid');
+      var statusKey=fwStage(inv);
       return '<div style="background:white;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08);border:1px solid var(--fw-border);">'
         +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">'
         +'<div><div style="font-weight:700;font-size:var(--fs-md);color:var(--fw-forest);">'+fwEsc(inv.number)+'</div>'
@@ -4139,7 +4187,7 @@ function renderInvoices(){
         +'<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:var(--fs-sm);"><span style="color:var(--fw-text-3);">Due</span><span style="font-weight:500;color:'+statusCol+';">'+fwEsc(dueText)+'</span></div>'
         +'<div class="fw-rowacts" style="display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--fw-line);">'
         +'<button data-id="'+fwEsc(iid)+'" data-action="view-inv" style="flex:1;padding:9px 4px;background:white;border:1px solid var(--fw-border-strong);border-radius:8px;font-size:var(--fs-sm);cursor:pointer;font-family:inherit;">View</button>'
-        +(inv.status==='draft'
+        +(inv.status==='draft'&&!fwIsOrder(inv)
           ? '<button data-id="'+fwEsc(iid)+'" data-action="add-rates" style="flex:2;padding:9px 4px;background:var(--fw-forest);color:white;border:none;border-radius:8px;font-size:var(--fs-sm);cursor:pointer;font-family:inherit;">Add rates</button>'
           : inv.importedFromPDF
             ? ''
@@ -4163,12 +4211,12 @@ function renderInvoices(){
       <td>${fwEsc(formatDate(i.date))}</td>
       <td>${i.dueDate?fwEsc(formatDate(i.dueDate)):'–'}</td>
       <td><strong>${fwMoney2((i.total||0))}</strong></td>
-      <td><span class="badge badge-${fwEsc(i.status||'unpaid')}">${fwEsc(i.status||'unpaid')}</span></td>
-      <td>${i.status==='paid'?'<span style="color:var(--green-pay);">Paid</span>':daysOut!==null?(overdue?`<span style="color:var(--red);font-weight:600;">${fwEsc(daysOut)}d overdue</span>`:`<span style="color:var(--green-pay);">${-daysOut}d left</span>`):'–'}</td>
+      <td><span class="badge badge-${fwEsc(fwStage(i))}">${fwEsc(fwStage(i))}</span></td>
+      <td>${fwIsOrder(i)?'Not sent yet':i.status==='paid'?'<span style="color:var(--green-pay);">Paid</span>':daysOut!==null?(overdue?`<span style="color:var(--red);font-weight:600;">${fwEsc(daysOut)}d overdue</span>`:`<span style="color:var(--green-pay);">${-daysOut}d left</span>`):'–'}</td>
       <td><div class="gap-8">
         <button class="btn btn-ghost btn-sm" onclick="viewInvoice('${fwJs(iid)}')">View</button>
         <button class="btn btn-ghost btn-sm" onclick="openInvoiceModal('${fwJs(iid)}')">Edit</button>
-        ${i.status==='draft'
+        ${i.status==='draft'&&!fwIsOrder(i)
           ? `<button class="btn btn-primary btn-sm" onclick="openAddRatesModal('${fwJs(iid)}')">Add rates</button>`
           : i.importedFromPDF
             ? ''
@@ -4183,7 +4231,7 @@ function renderInvoices(){
 
 
 function openInvoiceModal(id){
-  lineItems=[];
+  lineItems=[];document.getElementById('inv-rate').value='';
   showInvoiceSeasonNote();
   document.getElementById('inv-id').value='';
   document.getElementById('inv-buyer').value='';
@@ -4209,7 +4257,10 @@ function openInvoiceModal(id){
     addLineItem();
     setDueDate();
   }
-  renderLineItems();calcTotals();
+  renderLineItems();calcTotals();showInvoiceSeasonNote();
+  const wasOrder=fwIsOrder(invoices.find(x=>x.id===id));
+  document.getElementById('inv-order').checked=wasOrder;
+  document.getElementById('inv-order-row').hidden=!(wasOrder||(!id&&soOn()));
   trPickStart('inv',((invoices.find(x=>x.id===id)||{}).lots));
   openModal('invoice-modal');
 }
@@ -4225,7 +4276,9 @@ function onInvoiceBuyerChange(){
   } else {
     window._currentBuyerRebatePct=0;
   }
-  renderLineItems();
+  // Prices belong to a buyer, so choosing another buyer fills in that buyer's own rates.
+  lineItems.forEach(l=>{const p=l.productId&&getActiveSeasonPrice(l.productId,buyerId,fwInvRate());if(p){l.price=p;l.lineTotal=(l.qty||0)*p;}});
+  renderLineItems();calcTotals();showInvoiceSeasonNote();
 }
 
 function onDateChange(){
@@ -4233,40 +4286,22 @@ function onDateChange(){
   setDueDate();
 }
 
+// When an invoice is due: the buyer's own payment cycle, or the farm's normal terms.
+function fwDueDate(date,buyer){
+  if(!(buyer&&buyer.paymentDay>0)) return fwAddDays(date,settings.terms||30);
+  const y=+date.slice(0,4),m=+date.slice(5,7)-1,day=+date.slice(8,10);
+  // After the cutoff the payment rolls to the month after next, otherwise next month. Never past the end of that month.
+  const first=new Date(Date.UTC(y,m+(day>(buyer.cutoffDay||10)?2:1),1));
+  const last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+  first.setUTCDate(Math.min(buyer.paymentDay,last));
+  return first.toISOString().slice(0,10);
+}
 function setDueDate(){
   const date=document.getElementById('inv-date').value;
   if(!date)return;
   const buyerId=document.getElementById('inv-buyer').value;
   const buyer=buyers.find(b=>b.id===buyerId);
-  let dueDate=null;
-
-  if(buyer&&buyer.paymentDay&&buyer.paymentDay>0){
-    const invoiceDate=new Date(date);
-    const day=invoiceDate.getDate();
-    const cutoff=buyer.cutoffDay||10;
-    const payDay=buyer.paymentDay;
-    let dueMonth=invoiceDate.getMonth();
-    let dueYear=invoiceDate.getFullYear();
-    // If delivery is after cutoff, payment is in the month after next
-    // If delivery is on or before cutoff, payment is next month
-    if(day>cutoff){
-      dueMonth+=2; // rolls to month after next
-    } else {
-      dueMonth+=1; // next month
-    }
-    // Handle year rollover
-    if(dueMonth>11){dueYear+=Math.floor(dueMonth/12);dueMonth=dueMonth%12;}
-    // Set to payment day (clamp to last day of month)
-    const maxDay=new Date(dueYear,dueMonth+1,0).getDate();
-    dueDate=new Date(dueYear,dueMonth,Math.min(payDay,maxDay));
-  } else {
-    // Fallback to default terms
-    const d=new Date(date);
-    d.setDate(d.getDate()+(settings.terms||30));
-    dueDate=d;
-  }
-
-  document.getElementById('inv-due-date').value=dueDate.toISOString().split('T')[0];
+  document.getElementById('inv-due-date').value=fwDueDate(date,buyer);
   // Show a note about the calculation
   const buyerPayNote=document.getElementById('inv-due-note');
   if(buyerPayNote&&buyer&&buyer.paymentDay){
@@ -4283,23 +4318,15 @@ function generateInvoiceNumber(){
   if(!buyerId){document.getElementById('inv-number').value='';return;}
   const buyer=buyers.find(b=>b.id===buyerId);
   if(!buyer||!buyer.code)return;
-  const year=new Date(date).getFullYear();
-  const code=(buyer.code||'').toUpperCase();
-  // Find highest existing sequence number for this buyer+year
-  let maxSeq=0;
-  invoices.forEach(function(i){
-    if(!i.number)return;
-    const prefix=invPrefix()+code+year+'-';
-    if(i.number.indexOf(prefix)===0){
-      const seq=parseInt(i.number.replace(prefix,''))||0;
-      if(seq>maxSeq)maxSeq=seq;
-    }
-  });
-  // Also check buyer.invStart as minimum
-  const minStart=(buyer.invStart||1)-1;
-  if(minStart>maxSeq)maxSeq=minStart;
-  const nextNum=String(maxSeq+1).padStart(3,'0');
-  document.getElementById('inv-number').value=invPrefix()+code+year+'-'+nextNum;
+  document.getElementById('inv-number').value=fwInvNumber(buyer,date,fwNextSeq(buyer,date));
+}
+function fwInvNumber(buyer,date,seq){ return invPrefix()+(buyer.code||'').toUpperCase()+String(date).slice(0,4)+'-'+String(seq).padStart(3,'0'); }
+// One above the highest number used for this buyer and year, and never below the number set on the buyer.
+function fwNextSeq(buyer,date){
+  const prefix=invPrefix()+(buyer.code||'').toUpperCase()+String(date).slice(0,4)+'-';
+  let max=(buyer.invStart||1)-1;
+  invoices.forEach(i=>{ if(i.number&&i.number.indexOf(prefix)===0) max=Math.max(max,parseInt(i.number.replace(prefix,''))||0); });
+  return max+1;
 }
 
 function addLineItem(){
@@ -4364,7 +4391,7 @@ function onLineProductChange(i,productId){
     // Always update description to the selected product name
     lineItems[i].description=p.name;
     // Use seasonal/active pricing
-    const activePrice=getActiveSeasonPrice(productId,buyerId);
+    const activePrice=getActiveSeasonPrice(productId,buyerId,fwInvRate());
     if(activePrice) lineItems[i].price=activePrice;
     else if(buyerId&&p.pricing&&p.pricing[buyerId]&&p.pricing[buyerId].price){
       lineItems[i].price=p.pricing[buyerId].price;
@@ -4384,7 +4411,7 @@ function onLineProductChange(i,productId){
   }
   const ltEl=document.getElementById('linetotal-'+i);
   if(ltEl) ltEl.value='$'+lineItems[i].lineTotal.toFixed(2);
-  calcTotals();
+  calcTotals();showInvoiceSeasonNote();
 }
 
 function onCratesChange(i,val){
@@ -4470,9 +4497,12 @@ async function saveInvoice(){
     if(!same){toast(fwIsSigned(before)?'This delivery has been signed, so its lines, amounts, buyer and date are locked.':'This invoice has a payment on it, so its lines, amounts, buyer, number and date are locked. If it needs a correction, open Payments and cancel the payment first.',true);return;}
     ['lines','subtotal','gstAmt','total'].forEach(k=>delete data[k]);
   }
+  const asOrder=!document.getElementById('inv-order-row').hidden&&document.getElementById('inv-order').checked;
+  if(asOrder) Object.assign(data,{status:'draft',ordered:true,isDraftPS:lineItems.some(l=>!(l.price>0))});
+  else if(fwIsOrder(before)) Object.assign(data,{status:'unpaid',ordered:false,isDraftPS:false});
   try{
   if(id){await db.collection('invoices').doc(id).update(data);}
-  else{data.status='unpaid';data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await db.collection('invoices').add(data);}
+  else{data.status=data.status||'unpaid';data.createdAt=firebase.firestore.FieldValue.serverTimestamp();await db.collection('invoices').add(data);}
   }catch(e){toast(fwDenied(e)?'Not saved. You do not have permission, or one of the lots has just been put on hold.':'Not saved: '+e.message,true);return;}
   closeModal('invoice-modal');await loadInvoices();renderInvoices();renderDashboard();toast('Invoice saved!');
 }
@@ -4495,7 +4525,7 @@ function viewInvoice(id){
   const inv=invoices.find(x=>x.id===id);
   if(!inv)return;
   document.getElementById('view-modal-title').textContent=inv.number;
-  document.getElementById('view-status').innerHTML='<span class="badge badge-'+fwEsc(inv.status||'unpaid')+'">'+fwEsc(inv.status||'unpaid')+'</span>';
+  document.getElementById('view-status').innerHTML='<span class="badge badge-'+fwEsc(fwStage(inv))+'">'+fwEsc(fwStage(inv))+'</span>';
   document.getElementById('view-pay-btn').hidden=!moSeesPay()||inv.status==='draft';
   document.getElementById('invoice-doc-preview').innerHTML=buildDocHTML(inv,'invoice');
   document.getElementById('inv-lots-btn').hidden=!trPicks();
@@ -4700,7 +4730,7 @@ async function loadStatementInvoices(){
   const statusFilter=document.getElementById('stmt-status').value;
   const from=document.getElementById('stmt-from').value;
   const to=document.getElementById('stmt-to').value;
-  let filtered=invoices.filter(i=>i.buyerId===buyerId);
+  let filtered=fwBilled().filter(i=>i.buyerId===buyerId);
   if(statusFilter==='unpaid')filtered=filtered.filter(i=>i.status==='unpaid'||i.status==='partial');
   if(statusFilter==='paid')filtered=filtered.filter(i=>i.status==='paid');
   if(from)filtered=filtered.filter(i=>i.date>=from);
@@ -4924,7 +4954,7 @@ async function deleteDoc(id){
 // ===== AGING REPORT =====
 function renderAgingReport(){
   const today=todayStr();
-  const unpaid=invoices.filter(i=>i.status!=='paid');
+  const unpaid=fwBilled().filter(i=>i.status!=='paid');
   const bands={current:0,d30:0,d60:0,d90:0,d90plus:0};
   const rows=unpaid.map(i=>{
     const daysOverdue=i.dueDate?daysDiff(i.dueDate,today):daysDiff(i.date,today);
@@ -4960,11 +4990,11 @@ function renderAgingReport(){
 
 // ===== DASHBOARD =====
 function renderDashboard(){
-  const totalOut=invoices.filter(i=>i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0);
-  const totalRev=invoices.reduce((s,i)=>s+(i.total||0),0);
-  const unpaidCount=invoices.filter(i=>i.status==='unpaid').length;
+  const totalOut=fwBilled().filter(i=>i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0);
+  const totalRev=fwBilled().reduce((s,i)=>s+(i.total||0),0);
+  const unpaidCount=fwBilled().filter(i=>i.status==='unpaid').length;
   const today=todayStr();
-  const overdueCount=invoices.filter(i=>i.status!=='paid'&&i.dueDate&&i.dueDate<today).length;
+  const overdueCount=fwBilled().filter(i=>i.status!=='paid'&&i.dueDate&&i.dueDate<today).length;
   // Calculate rebates
   const totalRebated=invoices.filter(i=>i.rebateAmount>0).reduce((s,i)=>s+(i.rebateAmount||0),0);
   const netReceived=invoices.filter(i=>i.status==='paid').reduce((s,i)=>s+(i.amountReceived||i.total||0),0);
@@ -5001,7 +5031,7 @@ function renderDashboard(){
 
 function renderCharts(){
   const outByBuyer={};
-  invoices.filter(i=>i.status!=='paid').forEach(i=>{
+  fwBilled().filter(i=>i.status!=='paid').forEach(i=>{
     const name=getBuyerName(i.buyerId)||'Unknown';
     outByBuyer[name]=(outByBuyer[name]||0)+fwOwing(i);
   });
@@ -5018,7 +5048,7 @@ function renderCharts(){
     const d=new Date();d.setMonth(d.getMonth()-i);
     const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
     months.push(d.toLocaleString('default',{month:'short',year:'2-digit'}));
-    monthRev.push(invoices.filter(inv=>inv.date&&inv.date.startsWith(key)).reduce((s,inv)=>s+(inv.total||0),0));
+    monthRev.push(fwBilled().filter(inv=>inv.date&&inv.date.startsWith(key)).reduce((s,inv)=>s+(inv.total||0),0));
   }
   if(revenueChart)revenueChart.destroy();
   revenueChart=new Chart(document.getElementById('chart-revenue').getContext('2d'),{
@@ -5037,7 +5067,7 @@ function renderCharts(){
   });
 
   const buyerRev={};
-  invoices.forEach(i=>{const n=getBuyerName(i.buyerId)||'Unknown';buyerRev[n]=(buyerRev[n]||0)+(i.total||0);});
+  fwBilled().forEach(i=>{const n=getBuyerName(i.buyerId)||'Unknown';buyerRev[n]=(buyerRev[n]||0)+(i.total||0);});
   const sorted=Object.entries(buyerRev).sort((a,b)=>b[1]-a[1]).slice(0,6);
   if(buyersChart)buyersChart.destroy();
   buyersChart=new Chart(document.getElementById('chart-buyers').getContext('2d'),{
@@ -5110,6 +5140,8 @@ function _origShowPage(name){
   if(name==='sprayregister'){renderSprayRegister();}
   if(name==='audit'){auRender();}
   if(name==='money'){moTab(_moTab);}
+  if(name==='orders'){soRender();}
+  if(name==='weekly'){wrRender();}
   if(name==='timesheets'){tsShow();}
   if(name==='settings'){updateSettingsGmailUI();if(currentUserRole==='admin')loadUsersList();updateNotifUI();loadNotifSettings();}
   if(name==='my-profile'){loadMyProfile();}
@@ -5263,6 +5295,7 @@ function renderCommsBuyerList() {
   }).join('');
 }
 
+function openCommsForBuyer(buyerId) { showPage('comms'); if (canSeePage('comms')) selectCommsBuyer(buyerId); }
 async function selectCommsBuyer(buyerId) {
   currentCommsBuyerId = buyerId;
   renderCommsBuyerList();
@@ -5530,6 +5563,7 @@ async function _origConfirmDelivery() {
   try {
     // Update invoice with delivery info
     await db.collection('invoices').doc(invoiceId).update({
+      ...fwHandedOver(inv),
       deliveryStatus: 'delivered',
       deliveredAt,
       deliveredAtServer: firebase.firestore.FieldValue.serverTimestamp(),
@@ -5740,11 +5774,11 @@ function renderPackingSlips() {
     psMobileList.innerHTML = filtered.map(function(ps) {
       var delivered = ps.deliveryStatus === 'delivered';
       var signed = !!ps.signatureData;
-      var isDraft = ps.status === 'draft';
+      var isDraft = ps.status === 'draft' && !fwIsOrder(ps);
       var iid = ps.id;
       var statusBg = isDraft ? 'var(--fw-surface-2)' : delivered ? 'var(--fw-ok-strong)' : 'var(--fw-gold)';
       var statusCol = isDraft ? 'var(--fw-text-3)' : delivered ? 'white' : 'var(--fw-forest)';
-      var statusLabel = isDraft ? 'Draft' : delivered ? 'Delivered' : 'Pending';
+      var statusLabel = isDraft ? 'Draft' : delivered ? 'Delivered' : fwIsOrder(ps) ? 'Ordered' : 'Pending';
       var statusTone = isDraft ? '' : delivered ? ' fw-ok' : ' fw-warn';
       var btns = '';
       if (!signed) btns += '<button data-id="'+fwEsc(iid)+'" data-action="sign-ps" style="flex:1;padding:9px 4px;background:var(--fw-forest);color:white;border:none;border-radius:8px;font-size:var(--fs-sm);cursor:pointer;font-family:inherit;">Sign</button>';
@@ -5778,7 +5812,7 @@ function renderPackingSlips() {
       <td>${deliveryBadge}</td>
       <td>${fwEsc(i.deliveredAt || '–')}</td>
       <td>${fwEsc(i.receiverName || '–')}${i.receiverRole ? '<br><small style=color:var(--text-light)>' + fwEsc(i.receiverRole) + '</small>' : ''}</td>
-      <td><span class="badge badge-${fwEsc(i.status || 'unpaid')}">${fwEsc(i.status || 'unpaid')}</span></td>
+      <td><span class="badge badge-${fwEsc(fwStage(i))}">${fwEsc(fwStage(i))}</span></td>
       <td><div class="gap-8">
         <button class="btn btn-ghost btn-sm" onclick="openPSViewModal('${fwJs(iid)}')">View</button>
         <button class="btn btn-ghost btn-sm" onclick="downloadSignedSlip('${fwJs(iid)}')">Download</button>
@@ -6057,7 +6091,7 @@ async function sendPackingSlipFromModal() {
 let salesChartMonthly = null, salesChartBuyers = null;
 
 function populateSalesFilters() {
-  const years = [...new Set(invoices.map(i => i.date ? i.date.substring(0, 4) : null).filter(Boolean))].sort().reverse();
+  const years = [...new Set(fwBilled().map(i => i.date ? i.date.substring(0, 4) : null).filter(Boolean))].sort().reverse();
   const yearSel = document.getElementById('sales-year-filter');
   if (yearSel) yearSel.innerHTML = '<option value="">All years</option>' + years.map(y => '<option value="' + fwEsc(y) + '">' + fwEsc(y) + '</option>').join('');
   const buyerSel = document.getElementById('sales-buyer-filter');
@@ -6077,7 +6111,7 @@ function getSalesFiltered() {
   const monthF = document.getElementById('sales-month-filter')?.value || '';
   const statusF = document.getElementById('sales-status-filter')?.value || '';
   // If no filters active or page not visible, return all invoices
-  return invoices.filter(i => {
+  return fwBilled().filter(i => {
     if (buyerF && i.buyerId !== buyerF) return false;
     if (yearF && !(i.date || '').startsWith(yearF)) return false;
     if (monthF && (i.date || '').substring(5, 7) !== monthF) return false;
@@ -6212,7 +6246,7 @@ function renderExpenses() {
   // Monthly expenses vs revenue
   const monthlyExp = {}, monthlyRev = {};
   filtered.forEach(e => { if (e.date) { const k = e.date.substring(0,7); monthlyExp[k] = (monthlyExp[k]||0)+(e.total||0); } });
-  invoices.forEach(i => { if (i.date) { const k = i.date.substring(0,7); monthlyRev[k] = (monthlyRev[k]||0)+(i.subtotal||0); } });
+  fwBilled().forEach(i => { if (i.date) { const k = i.date.substring(0,7); monthlyRev[k] = (monthlyRev[k]||0)+(i.subtotal||0); } });
   const allMonths = [...new Set([...Object.keys(monthlyExp), ...Object.keys(monthlyRev)])].sort();
   if (expChartMonthly) expChartMonthly.destroy();
   const mCtx = document.getElementById('exp-chart-monthly');
@@ -6233,15 +6267,31 @@ function renderExpenses() {
 }
 
 // ===== SEASONAL PRICING =====
-function getActiveSeasonPrice(productId, buyerId) {
+const FW_RATES = { season:'Follow the season', standard:'Standard', summer:'Summer', winter:'Winter' };
+// Each buyer either follows the season in Settings or stays on one rate. Older records kept "standard" for everyone,
+// chosen or not, so an old "standard" follows the season; an old summer or winter choice is kept.
+function fwRateChoice(pr) {
+  if (!pr) return 'season';
+  if (pr.rateChoice && FW_RATES[pr.rateChoice]) return pr.rateChoice;
+  return pr.activePricing === 'summer' || pr.activePricing === 'winter' ? pr.activePricing : 'season';
+}
+// The price for a buyer and which rate it came from. want: '' = as set for this buyer, or standard, summer, winter.
+// A summer or winter rate that was never filled in falls back to the standard rate.
+function fwRateFor(pr, want) {
+  if (!pr) return null;
+  let rate = want || fwRateChoice(pr);
+  if (rate === 'season') rate = settings.season || 'standard';
+  if (rate === 'summer' && pr.summerPrice) return { price: pr.summerPrice, rate: 'summer' };
+  if (rate === 'winter' && pr.winterPrice) return { price: pr.winterPrice, rate: 'winter' };
+  return pr.price ? { price: pr.price, rate: 'standard' } : null;
+}
+function fwBuyerRate(productId, buyerId, want) {
   const product = products.find(p => p.id === productId);
-  if (!product || !product.pricing || !product.pricing[buyerId]) return null;
-  const pricing = product.pricing[buyerId];
-  // Per-buyer active pricing takes priority over global season setting
-  const active = pricing.activePricing || settings.season || 'standard';
-  if (active === 'summer' && pricing.summerPrice) return pricing.summerPrice;
-  if (active === 'winter' && pricing.winterPrice) return pricing.winterPrice;
-  return pricing.price || null;
+  return product && product.pricing ? fwRateFor(product.pricing[buyerId], want) : null;
+}
+function getActiveSeasonPrice(productId, buyerId, want) {
+  const r = fwBuyerRate(productId, buyerId, want);
+  return r ? r.price : null;
 }
 
 function updateSeasonBanner() {
@@ -6279,11 +6329,11 @@ function enhanceProductPricingRows(productId) {
     + '<th style="padding:8px 12px;text-align:center;font-weight:600;">Standard (NZD)</th>'
     + '<th style="padding:8px 12px;text-align:center;font-weight:600;">Summer rate</th>'
     + '<th style="padding:8px 12px;text-align:center;font-weight:600;">Winter rate</th>'
-    + '<th style="padding:8px 12px;text-align:center;font-weight:600;">Active rate</th>'
+    + '<th style="padding:8px 12px;text-align:center;font-weight:600;">Rate to use</th>'
     + '</tr></thead><tbody>'
     + buyers.map(b => {
       const p = existingPricing[b.id] || {};
-      const active = p.activePricing || 'standard';
+      const active = fwRateChoice(p);
       return '<tr style="border-bottom:1px solid var(--cream-dark);">'
         + '<td style="padding:10px 12px;"><strong>' + fwEsc(b.name) + '</strong><br><small style="color:var(--text-light);">' + fwEsc(b.code) + '</small></td>'
         + '<td style="padding:8px 10px;text-align:center;">'
@@ -6297,15 +6347,9 @@ function enhanceProductPricingRows(productId) {
         + '</td>'
         + '<td style="padding:8px 12px;text-align:center;">'
         + '<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">'
-        + '<label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-xs);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;">'
-        + '<input type="radio" name="active-' + fwEsc(b.id) + '" value="standard" ' + (active === 'standard' ? 'checked' : '') + ' style="width:auto;accent-color:var(--forest);" onchange="updateActivePricePreview(\'' + fwJs(b.id) + '\')">'
-        + 'Standard</label>'
-        + '<label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-xs);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;">'
-        + '<input type="radio" name="active-' + fwEsc(b.id) + '" value="summer" ' + (active === 'summer' ? 'checked' : '') + ' style="width:auto;accent-color:var(--fw-forest);" onchange="updateActivePricePreview(\'' + fwJs(b.id) + '\')">'
-        + 'Summer</label>'
-        + '<label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-xs);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;">'
-        + '<input type="radio" name="active-' + fwEsc(b.id) + '" value="winter" ' + (active === 'winter' ? 'checked' : '') + ' style="width:auto;accent-color:var(--fw-info);" onchange="updateActivePricePreview(\'' + fwJs(b.id) + '\')">'
-        + 'Winter</label>'
+        + Object.keys(FW_RATES).map(r => '<label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-xs);text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;">'
+          + '<input type="radio" name="active-' + fwEsc(b.id) + '" value="' + fwEsc(r) + '" ' + (active === r ? 'checked' : '') + ' style="width:auto;accent-color:var(--fw-forest);" onchange="updateActivePricePreview(\'' + fwJs(b.id) + '\')">'
+          + fwEsc(FW_RATES[r]) + '</label>').join('')
         + '</div>'
         + '<div id="preview-' + fwEsc(b.id) + '" style="font-size:var(--fs-xs);color:var(--forest);font-weight:700;margin-top:4px;"></div>'
         + '</td>'
@@ -6317,29 +6361,45 @@ function enhanceProductPricingRows(productId) {
 }
 
 function updateActivePricePreview(buyerId) {
-  const active = document.querySelector('input[name="active-' + buyerId + '"]:checked')?.value || 'standard';
-  let price = 0;
-  if (active === 'standard') price = parseFloat(document.getElementById('price-' + buyerId)?.value) || 0;
-  else if (active === 'summer') price = parseFloat(document.getElementById('summer-' + buyerId)?.value) || 0;
-  else if (active === 'winter') price = parseFloat(document.getElementById('winter-' + buyerId)?.value) || 0;
+  const num = k => parseFloat(document.getElementById(k + '-' + buyerId)?.value) || 0;
+  const choice = document.querySelector('input[name="active-' + buyerId + '"]:checked')?.value || 'season';
+  const r = fwRateFor({ rateChoice: choice, price: num('price'), summerPrice: num('summer'), winterPrice: num('winter') });
   const el = document.getElementById('preview-' + buyerId);
-  if (el) el.textContent = price > 0 ? 'Invoice rate: ' + fwMoney2(price) : '';
+  if (el) el.textContent = r ? 'Now: ' + fwMoney2(r.price) + ' (' + r.rate + ')' : '';
 }
 
-
+// ----- the rate on the invoice form: as set for the buyer, or one rate for this invoice only
+function fwInvRate() { return document.getElementById('inv-rate')?.value || ''; }
+function onInvoiceRateChange() {
+  const buyerId = document.getElementById('inv-buyer').value;
+  if (!buyerId) { showInvoiceSeasonNote(); return; }
+  let missing = 0;
+  lineItems.forEach(l => {
+    if (!l.productId) return;
+    const r = fwBuyerRate(l.productId, buyerId, fwInvRate());
+    if (!r) { missing++; return; }
+    l.price = r.price; l.lineTotal = (l.qty || 0) * l.price;
+  });
+  renderLineItems(); calcTotals(); showInvoiceSeasonNote();
+  if (missing) toast(missing + (missing === 1 ? ' line has' : ' lines have') + ' no agreed price for this buyer. Type the price in.', true);
+}
+// Says which season rate is really on the lines, and stays quiet when it is all standard.
 function showInvoiceSeasonNote() {
-  const season = settings.season || 'standard';
   const existing = document.getElementById('inv-season-note');
   if (existing) existing.remove();
-  if (season !== 'standard') {
-    const labels = { summer: 'Summer', winter: 'Winter' };
-    const note = document.createElement('div');
-    note.id = 'inv-season-note';
-    note.style.cssText = 'background:var(--fw-warn-bg);border:1px solid var(--fw-warn-line);border-radius:8px;padding:8px 14px;font-size:var(--fs-sm);color:var(--fw-warn);margin-bottom:12px;';
-    note.innerHTML = '<strong>Active Season: ' + (fwEsc(labels[season]||season)) + ' rates</strong> are being applied. Change in Settings.';
-    const lineItemsEl = document.getElementById('inv-line-items');
-    if (lineItemsEl && lineItemsEl.parentNode) lineItemsEl.parentNode.insertBefore(note, lineItemsEl);
-  }
+  const buyerId = document.getElementById('inv-buyer').value, used = {};
+  lineItems.forEach(l => {
+    const r = l.productId && fwBuyerRate(l.productId, buyerId, fwInvRate());
+    if (r && r.rate !== 'standard' && Math.abs(r.price - (l.price || 0)) < 0.0001) used[r.rate] = 1;
+  });
+  const names = Object.keys(used).map(r => FW_RATES[r]);
+  const lineItemsEl = document.getElementById('inv-line-items');
+  if (!names.length || !lineItemsEl || !lineItemsEl.parentNode) return;
+  const note = document.createElement('div');
+  note.id = 'inv-season-note';
+  note.style.cssText = 'background:var(--fw-warn-bg);border:1px solid var(--fw-warn-line);border-radius:8px;padding:8px 14px;font-size:var(--fs-sm);color:var(--fw-warn);margin-bottom:12px;';
+  note.textContent = names.join(' and ') + ' rates are used on this invoice. Choose another rate above to change it.';
+  lineItemsEl.parentNode.insertBefore(note, lineItemsEl);
 }
 
 // Export helpers for new sections
@@ -6905,6 +6965,8 @@ function canSeePage(page) {
   if (!page || page==='dashboard' || page==='my-profile' || page==='people' || page==='visitor-register') return true;
   if (page==='harvestlog') return currentUserRole==='admin' || hasPermission('harvest_view') || hasPermission('ops_view');
   if (page==='users-manage') return currentUserRole==='admin' || hasPermission('settings_access');
+  if (page==='orders') return soSees();
+  if (page==='weekly') return (soOn() || currentUserRole==='admin') && hasPermission('sales_view');
   if (page==='chemicals' || page==='equipment') return currentUserRole==='admin' || hasPermission('chem_view') || hasPermission('chem_add') || hasPermission('chem_edit');
   if (page==='trace') return currentUserRole==='admin' || trSees();
   if (page==='water') return currentUserRole==='admin' || waSees();
@@ -7280,13 +7342,11 @@ async function saveGermination() {
     || ('GERM-' + date.replace(/-/g, '') + '-' + String(germBatches.length + 1).padStart(3, '0'));
   // Calculate expected transplant for each line
   const lines = germLineItems.filter(l => l.cropId).map(l => {
-    const crop = crops.find(c => c.id === l.cropId);
+    const crop = products.find(p => p.id === l.cropId) || crops.find(c => c.id === l.cropId);
     const days = season === 'summer' ? (crop?.summerDays || 7) : (crop?.winterDays || 14);
-    const sowDate = new Date(date);
-    sowDate.setDate(sowDate.getDate() + days);
     return {
       ...l,
-      expectedTransplant: sowDate.toISOString().split('T')[0],
+      expectedTransplant: fwAddDays(date, days),
       status: 'germinating'
     };
   });
@@ -7779,7 +7839,7 @@ function updateDashBadges() {
   // Tasks badge: due today not done
   const taskCount = tasks.filter(t => isDueToday(t) && t.lastDone !== today).length;
   // Accounts badge: overdue invoices
-  const accCount = invoices.filter(i => i.status !== 'paid' && i.dueDate && i.dueDate < today).length;
+  const accCount = fwBilled().filter(i => i.status !== 'paid' && i.dueDate && i.dueDate < today).length;
   setBadge('dash-tab-accounts', accCount);
   setBadge('dash-tab-ops', opsCount);
   setBadge('dash-tab-tasks', taskCount);
@@ -7965,8 +8025,7 @@ async function saveProduct(){
     const price = parseFloat(document.getElementById('price-'+b.id)?.value);
     const summerPrice = parseFloat(document.getElementById('summer-'+b.id)?.value);
     const winterPrice = parseFloat(document.getElementById('winter-'+b.id)?.value);
-    const activePricing = document.querySelector('input[name="active-'+b.id+'"]:checked')?.value || 'standard';
-    const entry = { activePricing };
+    const entry = { rateChoice: document.querySelector('input[name="active-'+b.id+'"]:checked')?.value || 'season' };
     if(!isNaN(price) && price > 0) entry.price = price;
     if(!isNaN(summerPrice) && summerPrice > 0) entry.summerPrice = summerPrice;
     if(!isNaN(winterPrice) && winterPrice > 0) entry.winterPrice = winterPrice;
@@ -7981,6 +8040,10 @@ async function saveProduct(){
     pricing,
     ...cropData,
     harvestUnit: isCrop ? ((document.getElementById('p-harvest-unit')||{}).value || '') : '',
+    growSummerDays: isCrop ? (parseInt((document.getElementById('p-summer-grow')||{}).value) || 0) : 0,
+    growWinterDays: isCrop ? (parseInt((document.getElementById('p-winter-grow')||{}).value) || 0) : 0,
+    plantYield: isCrop ? (parseFloat((document.getElementById('p-plant-yield')||{}).value) || 0) : 0,
+    shelfDays: isCrop ? (parseInt((document.getElementById('p-shelf-days')||{}).value) || 0) : 0,
     certified: isCrop && !!(document.getElementById('p-certified')||{}).checked,
     harvestUnitKg: isCrop ? (parseFloat((document.getElementById('p-harvest-unit-kg')||{}).value) || 0) : 0,
     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -9515,7 +9578,7 @@ async function checkAndSendNotifications() {
 
   // 3. Overdue invoice alerts
   if (notifSettings.overdue !== false) {
-    const overdue = invoices.filter(i => i.status !== 'paid' && i.dueDate && i.dueDate < today);
+    const overdue = fwBilled().filter(i => i.status !== 'paid' && i.dueDate && i.dueDate < today);
     if (overdue.length > 0) {
       showLocalNotification(
         'Overdue Invoices',
@@ -10127,7 +10190,7 @@ function openAddRatesModal(invoiceId) {
       + '</div>'
       + '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;">'
       + '<label style="font-size:var(--fs-sm);text-transform:none;letter-spacing:0;font-weight:600;white-space:nowrap;">Price / unit ($)</label>'
-      + '<input type="number" id="ar-price-' + i + '" min="0" step="0.01" placeholder="0.00" style="max-width:120px;" oninput="calcARTotals()">'
+      + '<input type="number" id="ar-price-' + i + '" min="0" step="0.01" placeholder="0.00" value="' + fwEsc(l.price > 0 ? l.price : getActiveSeasonPrice(l.productId, inv.buyerId) || '') + '" style="max-width:120px;" oninput="calcARTotals()">'
       + '<span style="font-size:var(--fs-sm);color:var(--text-mid);">Line total: <strong id="ar-linetotal-' + i + '">$0.00</strong></span>'
       + '</div>'
       + '</div>';
@@ -12174,7 +12237,7 @@ function exportSectionPDF(section) {
 
 // Helper data getters for statements and aging
 function getStatementRows() {
-  return invoices.filter(i => i.status !== 'paid').map(i => ({
+  return fwBilled().filter(i => i.status !== 'paid').map(i => ({
     'Invoice No.': i.number || '',
     'Buyer': getBuyerName(i.buyerId),
     'Buyer Code': (buyers.find(b => b.id === i.buyerId) || {}).code || '',
@@ -12188,7 +12251,7 @@ function getStatementRows() {
 
 function getAgingRows() {
   const today = todayStr();
-  return invoices.filter(i => i.status !== 'paid').map(i => {
+  return fwBilled().filter(i => i.status !== 'paid').map(i => {
     const daysOverdue = i.dueDate ? daysDiff(i.dueDate, today) : daysDiff(i.date, today);
     let band = 'Current';
     if (daysOverdue > 90) band = '90+ days';
@@ -12437,9 +12500,9 @@ function getBuyerRows(){
     'Phone': b.phone||'',
     'Contacts': (b.contacts||[]).map(c=>`${c.name||''} <${c.email}>`).join('; '),
     'Invoice Start #': b.invStart||1,
-    'Total Invoices': invoices.filter(i=>i.buyerId===b.id).length,
-    'Total Revenue (NZD)': invoices.filter(i=>i.buyerId===b.id).reduce((s,i)=>s+(i.total||0),0).toFixed(2),
-    'Outstanding (NZD)': invoices.filter(i=>i.buyerId===b.id&&i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0).toFixed(2)
+    'Total Invoices': fwBilled().filter(i=>i.buyerId===b.id).length,
+    'Total Revenue (NZD)': fwBilled().filter(i=>i.buyerId===b.id).reduce((s,i)=>s+(i.total||0),0).toFixed(2),
+    'Outstanding (NZD)': fwBilled().filter(i=>i.buyerId===b.id&&i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0).toFixed(2)
   }));
 }
 
@@ -12510,8 +12573,8 @@ function exportExcel(){
   }
 
   // Sheet 4: Summary
-  const totalOut=invoices.filter(i=>i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0);
-  const totalRev=invoices.reduce((s,i)=>s+(i.total||0),0);
+  const totalOut=fwBilled().filter(i=>i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0);
+  const totalRev=fwBilled().reduce((s,i)=>s+(i.total||0),0);
   const summaryRows=[
     {'Metric':'Export Date','Value':formatDate(todayStr())},
     {'Metric':'Company','Value':settings.company},
@@ -12536,13 +12599,13 @@ function exportExcel(){
 // PDF export -- full business report
 function exportPDF(){
   const today=todayStr();
-  const totalOut=invoices.filter(i=>i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0);
-  const totalRev=invoices.reduce((s,i)=>s+(i.total||0),0);
+  const totalOut=fwBilled().filter(i=>i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0);
+  const totalRev=fwBilled().reduce((s,i)=>s+(i.total||0),0);
   const paid=invoices.filter(i=>i.status==='paid').length;
   const unpaid=invoices.filter(i=>i.status==='unpaid').length;
   const partial=invoices.filter(i=>i.status==='partial').length;
   const buyerSummary=buyers.map(b=>{
-    const bInvs=invoices.filter(i=>i.buyerId===b.id);
+    const bInvs=fwBilled().filter(i=>i.buyerId===b.id);
     const out=bInvs.filter(i=>i.status!=='paid').reduce((s,i)=>s+fwOwing(i),0);
     const rev=bInvs.reduce((s,i)=>s+(i.total||0),0);
     return{...b,invoiceCount:bInvs.length,outstanding:out,revenue:rev};
@@ -13385,7 +13448,7 @@ function impGroupProducts(rows,ctx){
       var code=String(r.buyer_code||'').toUpperCase(), b=ctx.buyersByCode[code], p=fwNum(r.price);
       if(!b) g.errors.push('Buyer code "'+(r.buyer_code||'')+'" not found');
       else if(!(p>=0)) g.errors.push('Price missing or not a number for '+code);
-      else g.pricing[b.id]={activePricing:'standard',price:p};
+      else g.pricing[b.id]={rateChoice:'season',price:p};
     }
   });
   order.forEach(function(g){
@@ -13867,7 +13930,7 @@ bulkMarkDelivered=async function(){
   if(!confirm('Mark '+ids.length+' invoice(s) as delivered WITHOUT a receiver signature?')) return;
   var stamp; try{ stamp=await serverNow(); }catch(e){ toast('Cannot confirm the time while offline.',true); return; }
   var deliveredAt=fmtInTz(stamp), batch=db.batch();
-  ids.forEach(function(id){ batch.update(db.collection('invoices').doc(id),{deliveryStatus:'delivered',deliveredAt:deliveredAt,deliveredAtServer:firebase.firestore.FieldValue.serverTimestamp(),deliveryTz:farmTz(),receiverName:'Bulk confirmed'}); });
+  ids.forEach(function(id){ batch.update(db.collection('invoices').doc(id),Object.assign(fwHandedOver(invoices.find(function(x){return x.id===id;})),{deliveryStatus:'delivered',deliveredAt:deliveredAt,deliveredAtServer:firebase.firestore.FieldValue.serverTimestamp(),deliveryTz:farmTz(),receiverName:'Bulk confirmed'})); });
   await batch.commit(); await loadInvoices(); renderPackingSlips(); renderInvoices(); clearPSSelection();
   toast(ids.length+' invoices marked as delivered (no signature).');
 };
@@ -13908,8 +13971,8 @@ function fwShortDate(s) { if (!s) return ''; var d = new Date(String(s).slice(0,
 
 var FW_NAV = [
   { title:'', items:[ ['dashboard','Home','home'], ['tasks','Tasks','task'] ] },
-  { title:'Sales', items:[ ['invoices','Invoices','inv'], ['packingslips','Packing slips','truck'], ['buyers','Buyers','users'], ['products','Products','box'], ['statements','Statements','list'], ['aging','Aging report','clock'] ] },
-  { title:'Money', items:[ ['sales','Sales report','chart'], ['money','Payments','card'], ['expenses','Expenses','wallet'], ['rebates','Rebates','pct'] ] },
+  { title:'Sales', items:[ ['orders','Orders','task'], ['invoices','Invoices','inv'], ['packingslips','Packing slips','truck'], ['buyers','Buyers','users'], ['products','Products','box'], ['statements','Statements','list'], ['aging','Aging report','clock'] ] },
+  { title:'Money', items:[ ['sales','Sales report','chart'], ['weekly','Weekly report','list'], ['money','Payments','card'], ['expenses','Expenses','wallet'], ['rebates','Rebates','pct'] ] },
   { title:'Growing', items:[ ['cropregister','Crop list','list'], ['germination','Germination','sprout'], ['transplant','Transplant','move'], ['spray','Spray','drop'], ['chemicals','Chemicals','lock'], ['equipment','Equipment','wrench'], ['nutrientlog','Nutrients','flask'], ['ipmlog','Pest control (IPM)','bug'], ['harvestlog','Harvest','basket'] ] },
   { title:'Office', items:[ ['comms','Messages','msg'], ['documents','Documents','folder'], ['people','People and safety','badge'], ['timesheets','Timesheets','clock'], ['water','Water, soil, tests','tube'], ['trace','Trace and recall','link'], ['audit','Audit centre','book'] ] },
   { title:'Admin', items:[ ['users-manage','Users','users'], ['settings','Settings','gear'], ['my-profile','My profile','person'] ] }
@@ -13939,7 +14002,7 @@ function renderSidebar() {
   var nav = document.getElementById('main-nav');
   if (!nav) return;
   var c = fwCounts();
-  var count = { tasks:c.tasks.length, invoices:c.overdue.length, packingslips:c.slips.length, germination:c.ready.length, sops:c.sops.length };
+  var count = { tasks:c.tasks.length, invoices:c.overdue.length, packingslips:c.slips.length, germination:c.ready.length, sops:c.sops.length, orders:(c.orders || []).length };
   nav.innerHTML = FW_NAV.map(function(g){
     var items = g.items.filter(function(it){ return canSeePage(it[0]) && (it[0] !== 'cropregister' || crops.length || !getCropProducts().length); }); // farms that tick crops on Products do not need the older crop list
     if (!items.length) return '';
@@ -14298,7 +14361,7 @@ function fwRenderActivity(fin, ops) {
 // ===== DEMO DATA =====
 // Loads a made-up farm (buyers, crops, invoices, growing records, sprays, SOPs and more) so every page has something to show.
 // Every record is tagged demo:true, and "Remove demo data" deletes only records with that tag. Admins only.
-var FW_DEMO_COLLECTIONS = ['buyers','products','invoices','payments','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','lotMoves','boughtIn','holds','recalls','complaints','concerns','waterSources','waterUse','testLimits','labTests','soilRecords','washRecords','audits','auditAnswers','auditActions','farmPlans','monthFigures','timeSheets','payRates','history'];
+var FW_DEMO_COLLECTIONS = ['buyers','products','standingOrders','invoices','payments','rebates','expenses','germBatches','transplantLogs','harvest','sprayRegister','sprayLogs','nutrientLogs','ipmLogs','sops','tasks','visitors','commLogs','stockMoves','storeChecks','chemDisposals','equipmentLogs','equipment','chemicals','staff','staffPrivate','contractors','certificates','incidents','hazards','firstAidChecks','lotMoves','boughtIn','holds','recalls','complaints','concerns','waterSources','waterUse','testLimits','labTests','soilRecords','washRecords','audits','auditAnswers','auditActions','farmPlans','monthFigures','timeSheets','payRates','history'];
 
 function fwDemoDay(offset) { var d = new Date(); d.setDate(d.getDate() + offset); return fwLocalDate(d); }
 // A simple drawn line used as the demo signature (an SVG picture, no real person's signature).
@@ -14329,9 +14392,9 @@ function fwDemoBuild() {
   // Products (all are crops, so they show in germination, transplant and harvest)
   var P = {};
   function product(key, name, unit, upc, summer, winter, prices, seed) {
-    var pricing = {}; Object.keys(prices).forEach(function (b) { pricing[B[b]] = { activePricing:'standard', price:prices[b] }; });
+    var pricing = {}; Object.keys(prices).forEach(function (b) { pricing[B[b]] = { rateChoice:'season', price:prices[b] }; });
     P[key] = { id:newId('products'), name:name, unit:unit, upc:upc };
-    add('products', { name:name, category:'FRESH PRODUCE', unit:unit, upc:upc, pricing:pricing, isCrop:true, seedBrand:seed, summerDays:summer, winterDays:winter, cropNotes:'Demo crop.' }, P[key].id);
+    add('products', { name:name, category:'FRESH PRODUCE', unit:unit, upc:upc, pricing:pricing, isCrop:true, seedBrand:seed, summerDays:summer, winterDays:winter, growSummerDays:36, growWinterDays:60, plantYield:1, shelfDays:key === 'coriander' ? 5 : 8, cropNotes:'Demo crop.' }, P[key].id);
   }
   product('butter', 'Butterhead lettuce', 'head', 12, 21, 35, { glg:1.80, hsm:1.95, vfw:1.70 }, 'Example Seeds Co');
   product('cos', 'Cos lettuce', 'head', 12, 24, 38, { glg:2.10, vfw:1.95 }, 'Example Seeds Co');
@@ -14373,6 +14436,9 @@ function fwDemoBuild() {
   [[-45, 'seeds', 'Example Seeds Co', 412.00, 'Lettuce seed, spring order', P.butter.name], [-30, 'packaging', 'Box & Crate Supplies', 236.50, '200 produce crates and liners'],
    [-21, 'fuel', 'Local fuel station', 98.40, 'Delivery van'], [-14, 'equipment', 'Farm Hardware Ltd', 154.90, 'Replacement spray nozzles and filters'], [-6, 'contractors', 'Example Digger Hire', 480.00, 'Drain cleared, half a day'], [-3, 'fertiliser', 'Example Growing Supplies', 268.00, 'Nutrient mix, 25 kg', '', 9], [-20, 'power', 'Example Power Co', 190.00, 'Power for the packhouse', '', -1]]
   .forEach(function (e) { var gst = Math.round(e[3] * gstRate * 100) / 100; add('expenses', ceStamp({ date:D(e[0]), category:e[1], supplier:e[2], amount:e[3], gstClaimable:e[1] !== 'labour', gstAmt:e[1] !== 'labour' ? gst : 0, total:e[1] !== 'labour' ? Math.round((e[3] + gst) * 100) / 100 : e[3], notes:e[4], crop:e[5] || '', block:'', billNo:'', paid:e[6] == null, dueDate:e[6] == null ? '' : D(e[6]), paidDate:e[6] == null ? D(e[0]) : '', paidMethod:e[6] == null ? 'Card' : '', hasReceipt:false, voided:false })); });
+
+  // A standing order whose amount goes up from a date (made into orders only when the Sales add-on is on)
+  add('standingOrders', ceStamp({ buyerId:B.hsm, days:[1, 4], every:1, from:D(0), until:'', paused:false, skips:[], made:[], note:'Leave in the chiller.', steps:[{ from:D(0), lines:[{ productId:P.butter.id, crates:4 }, { productId:P.coriander.id, crates:2 }] }, { from:D(21), lines:[{ productId:P.butter.id, crates:6 }, { productId:P.coriander.id, crates:2 }] }] }));
 
   // Germination -> transplant -> harvest (one linked chain), plus a batch due to transplant and one just sown
   var g1 = newId('germBatches'), g2 = newId('germBatches'), g3 = newId('germBatches');
@@ -15427,6 +15493,7 @@ openProductModal = function(id) {
   var hu = document.getElementById('p-harvest-unit');
   if (hu) { hu.innerHTML = '<option value="">Same as the farm (' + fwEsc(FW_HARVEST_UNITS[fwFarmHarvestUnit()].label) + ')</option>' + fwHarvestUnitOptions(); hu.value = p && p.harvestUnit ? p.harvestUnit : ''; }
   var pc = document.getElementById('p-certified'); if (pc) pc.checked = !!(p && p.certified);
+  [['p-summer-grow', 'growSummerDays'], ['p-winter-grow', 'growWinterDays'], ['p-plant-yield', 'plantYield'], ['p-shelf-days', 'shelfDays']].forEach(function(x){ var el = document.getElementById(x[0]); if (el) el.value = p && p[x[1]] > 0 ? p[x[1]] : ''; });
   var hk = document.getElementById('p-harvest-unit-kg'); if (hk) hk.value = p && p.harvestUnitKg ? p.harvestUnitKg : '';
 };
 
@@ -15826,6 +15893,7 @@ function ceFormDraw() {
         + '<input type="text" id="cek-n' + i + '" maxlength="300" aria-label="What is wrong" placeholder="What is wrong, and what will be done" hidden></div>';
     }).join('') + '</div>';
     if (x.type === 'lines') return '<div class="ce-wide" id="wa-lines"></div>';
+    if (x.type === 'slot') return '<div class="ce-wide" id="so-slot"></div>';
     if (x.type === 'lots') return '<div class="ce-wide" id="wa-lots" hidden></div>';
     if (x.type === 'pick') return '<div class="ce-wide" id="tr-pick-fix"></div>';
     if (x.type === 'check') return '<div class="form-group ce-wide"><label class="ce-check"><input type="checkbox" id="' + fwEsc(id) + '"' + (val ? ' checked' : '') + '>' + fwEsc(x.label) + '</label></div>';
@@ -15868,7 +15936,7 @@ async function ceFormSave() {
   finally { btn.disabled = false; btn.textContent = f.save || 'Save'; }
 }
 function ceRefresh() {
-  if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'trace') trRender(); else if (currentPage === 'water') waRender(); else if (currentPage === 'audit') auRender(); else if (currentPage === 'timesheets') tsRender(); else if (currentPage === 'money') moRender(); else if (currentPage === 'expenses') renderExpenses(); else if (currentPage === 'invoices') renderInvoices(); else if (currentPage === 'packingslips') renderPackingSlips(); else if (currentPage === 'harvestlog') renderHarvestLog(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
+  if (currentPage === 'orders') soRender(); else if (currentPage === 'weekly') wrRender(); else if (currentPage === 'chemicals') ceRender(); else if (currentPage === 'people') ppRender(); else if (currentPage === 'trace') trRender(); else if (currentPage === 'water') waRender(); else if (currentPage === 'audit') auRender(); else if (currentPage === 'timesheets') tsRender(); else if (currentPage === 'money') moRender(); else if (currentPage === 'expenses') renderExpenses(); else if (currentPage === 'invoices') renderInvoices(); else if (currentPage === 'packingslips') renderPackingSlips(); else if (currentPage === 'harvestlog') renderHarvestLog(); else if (currentPage === 'equipment') eqRender(); else if (currentPage === 'spray') renderSprayLog(); else if (currentPage === 'dashboard') renderDashboard();
   renderSidebar();
 }
 
@@ -17031,6 +17099,7 @@ function trBalance(from, to) {
 }
 // Crops on a delivery that have no lot recorded.
 function trMissing(inv) {
+  if (fwIsOrder(inv)) return []; // nothing has gone out yet
   var have = (inv.lots || []).map(function(l){ return ceKey(l.crop); }), out = [];
   (inv.lines || []).forEach(function(x){ var p = trLineProduct(x), name = p ? p.name : x.description; if ((!p || p.isCrop) && name && ((Number(x.qty) || 0) > 0 || (Number(x.crates) || 0) > 0) && have.indexOf(ceKey(name)) < 0 && out.indexOf(name) < 0) out.push(name); });
   return out;
@@ -18571,6 +18640,489 @@ function moAttention(today) {
   if (late.length) a.push({ ic:'wallet', cls:'fw-bad', t:late.length === 1 ? 'A bill is overdue' : late.length + ' bills are overdue', s:s(late), a:'Open', go:go }); if (soon.length) a.push({ ic:'wallet', cls:'fw-warn', t:soon.length === 1 ? 'A bill is due this week' : soon.length + ' bills are due this week', s:s(soon), a:'Open', go:go });
   if (ok.length) a.push({ ic:'wallet', cls:'fw-info', t:ok.length === 1 ? 'An expense to approve' : ok.length + ' expenses to approve', s:s(ok), a:'Open', go:"showPage('expenses');moApproveMany()" }); return a;
 }
+</script>
+<script>
+// ===================================================================
+// FarmWise v11: the Sales add-on. Orders (standing, one-off and from buyers), pick list, ready to harvest,
+// stock that is free to sell, the buyer portal and the weekly report.
+// An order is an invoice that has not gone out yet (status draft, ordered true), so there is only one record to look after.
+// Switched on per farm by a platform admin. firestore.rules checks it too.
+// ===================================================================
+var soAddons = {}, _soBoss = false, standingOrders = [], portalOrders = [], portalUsers = [], _soInfo = null, _soPages = {}, _soHarvest = false;
+var _soTab = 'week', _soPickDay = '', _soLines = [], _soStop = null, _soTimer = null, _wrWeek = '';
+var SO_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], SO_AHEAD = 7;
+function soOn() { return soAddons.sales === true; }
+function soSees() { return currentUserRole === 'admin' || (soOn() && (hasPermission('inv_view') || hasPermission('ps_view'))); }
+function soMakes() { return soOn() && hasPermission('inv_create'); }
+function soEdits() { return soOn() && hasPermission('inv_edit'); }
+// Only someone who can see all the records the stock is worked out from may publish it to buyers.
+function soPublishes() { return soOn() && ['inv_edit', 'inv_view', 'ops_view', 'trace_view', 'prod_view'].every(hasPermission); }
+function soDocs(s) { return s.docs.map(function(d){ return Object.assign({}, d.data(), { id:d.id }); }); }
+function soCount(n, one, many) { return n + ' ' + (n === 1 ? one : many || one + 's'); }
+function soCrates(n) { return trAmount(trRound(n), 'crates'); }
+
+async function soLoad() {
+  try { var f = await fwFarm().get(); soAddons = (f.exists && f.data().addons) || {}; } catch (e) { soAddons = {}; }
+  if (currentUserRole === 'admin') { try { _soBoss = (await fdb.collection('platformAdmins').doc(ceUid()).get()).exists; } catch (e) { _soBoss = false; } }
+  if (!soOn()) return;
+  try {
+    var from = fwAddDays(fwLocalToday(), -30), none = { docs:[] };
+    var got = await Promise.all([db.collection('standingOrders').get(), db.collection('portalOrders').where('date', '>=', from).get(), currentUserRole === 'admin' ? db.collection('portalUsers').get() : none, db.collection('portalBuyers').get(), hasPermission('inv_view') ? db.collection('portal').doc('info').get() : { exists:false }]);
+    standingOrders = soDocs(got[0]); portalOrders = soDocs(got[1]).sort(function(a, b){ return ceMs(b.atServer) - ceMs(a.atServer); }); portalUsers = soDocs(got[2]);
+    _soPages = {}; soDocs(got[3]).forEach(function(d){ _soPages[d.id] = d; }); _soInfo = got[4].exists ? got[4].data() : null;
+  } catch (e) { console.error('sales add-on:', e); }
+}
+var _fw11LoadOps = loadOpsData; loadOpsData = async function() { await Promise.all([_fw11LoadOps(), soLoad()]); };
+var _fw11LoadHarvest = loadHarvestLog; loadHarvestLog = async function() { await _fw11LoadHarvest(); _soHarvest = true; soPublishSoon(); };
+var _fw11LoadInvoices = loadInvoices; loadInvoices = async function() { await _fw11LoadInvoices(); soPublishSoon(); };
+var _fw11LoadAll = loadAll; loadAll = async function() { await _fw11LoadAll(); soStart().catch(function(e){ console.error('sales add-on:', e); }); };
+async function soStart() {
+  if (!soOn()) return;
+  if (!_soHarvest) await loadHarvestLog();
+  if (await soMake()) { await loadInvoices(); await soLoad(); }
+  soListen(); await soPublish(); soRefresh();
+}
+function soRefresh() { if (currentPage === 'dashboard') renderDashboard(); else ceRefresh(); if (currentPage === 'packingslips') renderPackingSlips(); if (currentPage === 'harvestlog') soHarvestCard(); }
+// A new order from a buyer shows up while the app is open.
+function soListen() {
+  if (_soStop || !hasPermission('inv_view')) return;
+  _soStop = fwFarm().collection('portalOrders').where('status', '==', 'placed').onSnapshot(function(s) {
+    var fresh = 0; s.docChanges().forEach(function(c){ var o = ppById(portalOrders, c.doc.id); if (c.type === 'removed') { if (o && soOpen(o)) setTimeout(function(){ if (soOpen(o)) Promise.all([loadInvoices(), soLoad()]).then(soRefresh); }, 2500); return; } if (c.doc.metadata.hasPendingWrites) return; var d = Object.assign({}, c.doc.data(), { id:c.doc.id }), had = portalOrders.findIndex(function(x){ return x.id === d.id; }); if (had >= 0) portalOrders[had] = d; else { portalOrders.unshift(d); fresh++; } });
+    if (fresh) { toast(soCount(fresh, 'new order') + ' from a buyer.'); soRefresh(); soPublishSoon(); }
+  }, function() {});
+}
+
+// ---------- standing orders: which days, and how much from which date
+function soWeekday(d) { return (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7; } // Monday is 0
+function soMonday(d) { return fwAddDays(d, -soWeekday(d)); }
+function soStep(s, date) { return (s.steps || []).filter(function(x){ return x.from <= date; }).sort(function(a, b){ return b.from.localeCompare(a.from); })[0] || null; }
+function soDue(s, date) { // is a delivery planned for this day?
+  if (s.paused || date < s.from || (s.until && date > s.until) || (s.days || []).indexOf(soWeekday(date)) < 0 || (s.skips || []).indexOf(date) >= 0 || !soStep(s, date)) return false;
+  return !(s.every > 1) || (fwDaysBetween(soMonday(s.from), soMonday(date)) / 7) % s.every === 0;
+}
+function soPlanned(s, date) { return soDue(s, date) && (s.made || []).indexOf(date) < 0; }
+// Deliveries that are planned but not made into orders yet.
+function soComing(from, to) {
+  var out = []; for (var d = from; d <= to; d = fwAddDays(d, 1)) standingOrders.forEach(function(s){ if (soPlanned(s, d)) out.push({ s:s, date:d, buyerId:s.buyerId, lines:soStep(s, d).lines }); });
+  return out;
+}
+function soUpc(p) { return (p && p.upc) || settings.upc || 12; }
+function soBuildLines(lines, buyerId) {
+  return lines.map(function(l){ var p = ppById(products, l.productId), r = fwBuyerRate(l.productId, buyerId), upc = soUpc(p), qty = trRound(l.crates * upc), price = r ? r.price : 0; return { productId:l.productId, description:p ? p.name : '', crates:l.crates, unitsPerCrate:upc, qty:qty, price:price, lineTotal:mo2(qty * price) }; });
+}
+// The invoice record for an order. A line with no agreed price means the prices are added after the delivery.
+function soTotals(lines) { var sub = mo2(lines.reduce(function(n, l){ return n + l.lineTotal; }, 0)), gst = mo2(sub * (settings.gstRate || 15) / 100); return { lines:lines, subtotal:sub, gstAmt:gst, total:mo2(sub + gst), isDraftPS:lines.some(function(l){ return !(l.price > 0); }) }; }
+function soInvoice(buyer, date, seq, lines, more) {
+  return Object.assign({ buyerId:buyer.id, date:date, number:fwInvNumber({ code:buyer.code || ceTrim(buyer.name).replace(/[^A-Za-z0-9]/g, '').slice(0, 3) }, date, seq), dueDate:fwDueDate(date, buyer), category:'FRESH PRODUCE', notes:'', status:'draft', ordered:true, createdAt:ceNow(), updatedAt:ceNow() }, soTotals(soBuildLines(lines, buyer.id)), more);
+}
+// One order for one day. Safe when two people open the app together: the database lets only one of them make it.
+function soMakeOne(s, date) {
+  var ref = db.collection('invoices').doc('so_' + s.id + '_' + date), sref = db.collection('standingOrders').doc(s.id), bref = db.collection('buyers').doc(s.buyerId);
+  return fdb.runTransaction(async function(tx) {
+    var got = [await tx.get(sref), await tx.get(bref), await tx.get(ref)]; if (!got[0].exists || !got[1].exists) return 0;
+    var cur = Object.assign({}, got[0].data(), { id:s.id }), buyer = Object.assign({}, got[1].data(), { id:s.buyerId }); if (!soPlanned(cur, date)) return 0;
+    var made = (cur.made || []).filter(function(d){ return d > fwAddDays(fwLocalToday(), -30); }).concat(date), seq = fwNextSeq(buyer, date);
+    tx.update(sref, { made:made, updatedAt:ceNow() }); if (got[2].exists) return 0;
+    tx.set(ref, soInvoice(buyer, date, seq, soStep(cur, date).lines, Object.assign({ standingId:s.id, notes:cur.note || '' }, cur.demo ? { demo:true } : {}))); tx.update(bref, { invStart:seq + 1 }); return 1;
+  });
+}
+async function soMake() {
+  if (!soMakes() || navigator.onLine === false) return 0;
+  var today = fwLocalToday(), list = soComing(today, fwAddDays(today, SO_AHEAD - 1)), n = 0;
+  for (var i = 0; i < list.length; i++) { try { n += await soMakeOne(list[i].s, list[i].date); } catch (e) { console.error('standing order:', e); } }
+  return n;
+}
+async function soMakeNow(id, date) { try { await soMakeOne(ppById(standingOrders, id), date); await loadInvoices(); await soLoad(); soRefresh(); openInvoiceModal('so_' + id + '_' + date); } catch (e) { toast('Not made: ' + e.message, true); } }
+function soSkip(id, date) {
+  var s = ppById(standingOrders, id); if (!s || !confirm('Skip the delivery to ' + getBuyerName(s.buyerId) + ' on ' + formatDate(date) + '? The other weeks stay as they are.')) return;
+  soSaveStanding(id, { skips:(s.skips || []).filter(function(d){ return d >= fwLocalToday(); }).concat(date) }, 'Skipped');
+}
+async function soSaveStanding(id, d, msg) { try { var b = db.batch(); b.update(db.collection('standingOrders').doc(id), Object.assign(d, { updatedAt:ceNow() })); ceSaid(await ceCommit(b), msg); await soLoad(); soPublishSoon(); soRefresh(); } catch (e) { toast(fwDenied(e) ? 'Not saved. You do not have permission for that.' : 'Not saved: ' + e.message, true); } }
+
+// ---------- the small list of products and crates inside a form
+function soSlotDraw() {
+  var el = document.getElementById('so-lines'); if (!el) return; var buyerEl = document.getElementById('cef-buyerId'), buyerId = buyerEl ? buyerEl.value : _soLines.buyerId;
+  el.innerHTML = _soLines.map(function(l, i){
+    var p = ppById(products, l.productId), r = p && buyerId ? fwBuyerRate(p.id, buyerId) : null;
+    return '<div class="so-line"><select aria-label="Product" onchange="_soLines[' + Number(i) + '].productId=this.value;soSlotDraw()"><option value="">Choose a product</option>' + products.map(function(x){ return '<option value="' + fwEsc(x.id) + '"' + (x.id === l.productId ? ' selected' : '') + '>' + fwEsc(x.name) + '</option>'; }).join('') + '</select>'
+      + '<input type="number" min="0" step="any" inputmode="decimal" aria-label="Crates" placeholder="Crates" value="' + fwEsc(l.crates || '') + '" onchange="_soLines[' + Number(i) + '].crates=Number(this.value)||0;soSlotDraw()">'
+      + '<span class="sp-muted">' + fwEsc(p ? (l.crates ? fwFmtNum(l.crates * soUpc(p), 2) + ' ' + (p.unit || 'units') : 'crates of ' + soUpc(p)) + (buyerId ? (r ? ', ' + fwMoney(r.price) + ' each' : ', no price agreed') : '') : '') + '</span><button type="button" class="btn btn-ghost btn-sm" onclick="_soLines.splice(' + Number(i) + ',1);soSlotDraw()">Remove</button></div>';
+  }).join('') + '<button type="button" class="btn btn-outline btn-sm" onclick="_soLines.push({productId:\'\',crates:0});soSlotDraw()">+ Add product</button>';
+}
+function soSlot(html) { document.getElementById('so-slot').innerHTML = html; soSlotDraw(); } // html is fixed text written below
+function soReadLines() {
+  var out = _soLines.filter(function(l){ return l.productId || l.crates; }); if (!out.length) throw new Error('Add at least one product.'); var seen = {};
+  out.forEach(function(l){ if (!l.productId) throw new Error('Choose the product, or remove the empty line.'); if (!(l.crates > 0)) throw new Error('Add the number of crates for each product.'); if (seen[l.productId]) throw new Error(ppById(products, l.productId).name + ' is in the list twice.'); seen[l.productId] = 1; });
+  return out.map(function(l){ return { productId:l.productId, crates:l.crates }; });
+}
+function soStandingForm(id) {
+  var s = id ? ppById(standingOrders, id) : null, today = fwLocalToday(); if (!buyers.length || !products.length) { toast('Add your buyers and products first.', true); return; }
+  _soLines = s ? [] : [{ productId:'', crates:0 }];
+  var days = SO_DAYS.map(function(d, i){ return '<label class="ce-check"><input type="checkbox" name="so-day" value="' + Number(i) + '"' + (s && s.days.indexOf(i) >= 0 ? ' checked' : '') + '>' + fwEsc(d) + '</label>'; }).join('');
+  ceForm({ title:s ? 'Days for ' + getBuyerName(s.buyerId) : 'New standing order', done:'Standing order saved', intro:s ? 'To change how much they get, use Change amounts.' : 'FarmWise makes an order for each delivery, a week ahead. Change one week by editing that order. Change it from a date on with Change amounts.',
+    fields:(s ? [] : [{ k:'buyerId', label:'Buyer', type:'select', req:1, opts:[['', 'Choose a buyer']].concat(buyers.map(function(b){ return [b.id, b.name]; })) }]).concat([{ k:'every', label:'How often', type:'select', v:s ? s.every || 1 : 1, opts:[[1, 'Every week'], [2, 'Every second week']] }, { k:'from', label:'First delivery on or after', type:'date', req:1, v:s ? s.from : today }, { k:'until', label:'Last delivery', type:'date', v:s ? s.until : '', hint:'Leave empty to keep going.' }, { k:'note', label:'Note on each order', v:s ? s.note : '' }, { k:'slot', type:'slot' }]),
+    drawn:function(){ soSlot('<span class="so-label">Delivery days</span><div class="so-days">' + days + '</div>' + (s ? '' : '<span class="so-label">What they get each delivery</span><div id="so-lines"></div>')); var b = document.getElementById('cef-buyerId'); if (b) b.addEventListener('change', soSlotDraw); },
+    after:function(){ soStart(); },
+    onSave:function(v) {
+      var picked = [].slice.call(document.querySelectorAll('input[name="so-day"]:checked')).map(function(x){ return Number(x.value); }); if (!picked.length) throw new Error('Choose at least one delivery day.'); if (v.until && v.until < v.from) throw new Error('The last delivery is before the first one.');
+      var d = { days:picked, every:Number(v.every) || 1, from:v.from, until:v.until, note:v.note, updatedAt:ceNow() }, b = db.batch();
+      if (s) { if (v.from < s.steps[0].from) d.steps = [Object.assign({}, s.steps[0], { from:v.from })].concat(s.steps.slice(1)); b.update(db.collection('standingOrders').doc(id), d); }
+      else b.set(db.collection('standingOrders').doc(), ceStamp(Object.assign(d, { buyerId:v.buyerId, paused:false, skips:[], made:[], steps:[{ from:v.from, lines:soReadLines() }] })));
+      return ceCommit(b);
+    } });
+}
+function soSame(inv, lines) { var k = function(l){ return l.map(function(x){ return x.productId + ':' + (Number(x.crates) || 0); }).sort().join(); }; return k(inv.lines || []) === k(lines); }
+// From this date on they get a new amount. Orders already made for those days follow, unless someone changed them by hand.
+function soAmountsForm(id) {
+  var s = ppById(standingOrders, id), today = fwLocalToday(); if (!s) return; var now = soStep(s, today) || s.steps[0]; _soLines = now.lines.map(function(l){ return Object.assign({}, l); }); _soLines.buyerId = s.buyerId;
+  var open = invoices.filter(function(i){ return i.standingId === id && fwIsOrder(i) && i.date >= today; });
+  ceForm({ title:'Change amounts for ' + getBuyerName(s.buyerId), done:'New amounts saved', intro:'They get the new amounts from this date until you change them again. For one week only, edit that order instead.', fields:[{ k:'from', label:'From', type:'date', req:1, v:fwAddDays(today, 1) }, { k:'slot', type:'slot' }], drawn:function(){ soSlot('<div id="so-lines"></div>'); }, after:function(){ soStart(); },
+    onSave:async function(v) {
+      if (v.from < today) throw new Error('Choose today or a later date.'); var lines = soReadLines(), b = db.batch(), kept = 0;
+      b.update(db.collection('standingOrders').doc(id), { steps:s.steps.filter(function(x){ return x.from !== v.from; }).concat({ from:v.from, lines:lines }).sort(function(x, y){ return x.from.localeCompare(y.from); }), updatedAt:ceNow() });
+      open.forEach(function(i){ if (i.date < v.from) return; var was = soStep(s, i.date); if (!was || !soSame(i, was.lines) || !soEdits()) { kept++; return; } b.update(db.collection('invoices').doc(i.id), Object.assign(soTotals(soBuildLines(lines, i.buyerId)), { updatedAt:ceNow() })); });
+      var r = await ceCommit(b); await loadInvoices(); if (kept) setTimeout(function(){ toast(soCount(kept, 'order was', 'orders were') + ' changed by hand and left alone. Check ' + (kept === 1 ? 'it' : 'them') + ' under Coming up.', true); }, 1500); return r;
+    } });
+}
+function soPause(id) { var s = ppById(standingOrders, id); if (s) soSaveStanding(id, { paused:!s.paused }, s.paused ? 'Started again' : 'Paused. Orders already made stay in the list.').then(function(){ if (s.paused) soStart(); }); }
+
+// ---------- stock that can still be sold, in the unit each product is sold in
+function soToSale(qty, unit, p) { // null when the two cannot be compared
+  var u = FW_HARVEST_UNITS[unit] || {}, upc = soUpc(p), byKg = /^(?:kg|kilo)/i.test(p.unit || ''), each = Number(p.harvestUnitKg) || 0;
+  if (unit === 'crates') return qty * upc;
+  if (u.kg) return byKg ? qty * u.kg : each > 0 ? qty * u.kg / each * (p.harvestUnit === 'bunches' || p.harvestUnit === 'units' ? 1 : upc) : null;
+  if (unit === 'units' || unit === 'bunches') return !byKg ? qty : unit === 'bunches' && each > 0 ? qty * each : null;
+  return null;
+}
+function soOf(p, name) { return ceKey(p.name) === ceKey(name); }
+// What an invoice or order takes of a product, less what is already covered by the lots chosen on it.
+function soNeeds(inv, p) {
+  var need = (inv.lines || []).reduce(function(n, l){ return n + (l.productId === p.id || (!l.productId && soOf(p, l.description)) ? Number(l.qty) || 0 : 0); }, 0); if (!need) return 0;
+  return Math.max(0, need - (inv.lots || []).reduce(function(n, l){ return n + (soOf(p, l.crop) ? soToSale(Number(l.qty) || 0, l.unit, p) || 0 : 0); }, 0));
+}
+// Planted out and not picked yet, with the day it should be ready. qty is null when the farm has not said what one plant gives.
+function soReady() {
+  var out = [], floor = fwAddDays(fwLocalToday(), -30), taken = {};
+  germBatches.forEach(function(b){ (b.lines || []).forEach(function(l, idx){
+    if (l.status !== 'transplanted' || !l.transplantDate || l.harvestDone) return; var p = ppById(products, l.cropId); if (!p) return;
+    var days = (b.season === 'winter' ? p.growWinterDays : p.growSummerDays) || p.growSummerDays || p.growWinterDays; if (!(days > 0)) return;
+    var date = fwAddDays(l.transplantDate, days); if (date < floor) return;
+    var each = p.plantYield > 0 ? Number(p.plantYield) : /^(?:kg|kilo|g$|gram|lb)/i.test(p.unit || '') ? 0 : 1, key = b.batchNumber + '|' + p.id;
+    if (!(key in taken)) taken[key] = harvestRecords.reduce(function(n, h){ if (h.batchRef !== b.batchNumber || !soOf(p, h.crop)) return n; var q = fwHarvestQty(h), sale = soToSale(q.qty, q.unit, p); return n + (Number(h.plantsConsumed) > 0 ? Number(h.plantsConsumed) : each && sale ? sale / each : 0); }, 0);
+    var used = Math.min(taken[key], Number(l.qtyTransplanted) || 0), left = Math.round((Number(l.qtyTransplanted) || 0) - used); taken[key] -= used; if (left <= 0) return;
+    out.push({ batch:b, idx:idx, line:l, p:p, date:date, plants:left, qty:each ? left * each : null });
+  }); });
+  return out.sort(function(a, b){ return a.date.localeCompare(b.date); });
+}
+function soLots(p) { return trLots().filter(function(l){ return l.tracked && !l.held && !l.dumped && l.left > 0 && soOf(p, l.crop); }).map(function(l){ return { l:l, qty:soToSale(l.left, l.unit, p), until:p.shelfDays > 0 ? fwAddDays(l.date, p.shelfDays) : '' }; }); }
+// Everything known about one product: in store, growing, and promised. free(date) is what is left on that day.
+function soStock(p, ready) {
+  var today = fwLocalToday(), lots = soLots(p), fresh = lots.filter(function(x){ return !x.until || x.until >= today; }), first = fresh.map(function(x){ return x.l.date; }).sort()[0], loose = 0, out = [], unsure = fresh.filter(function(x){ return x.qty == null; }).length;
+  invoices.forEach(function(i){
+    var n = soNeeds(i, p); if (!n) return;
+    if (i.deliveryStatus !== 'delivered' && (fwIsOrder(i) || i.date >= today)) out.push({ date:i.date < today ? today : i.date, qty:n, buyerId:i.buyerId, id:i.id });
+    else if (first && i.date >= first) loose += n; // gone out without a lot, so the store records still count it
+  });
+  soComing(today, fwAddDays(today, 14)).forEach(function(c){ c.lines.forEach(function(l){ if (l.productId === p.id) out.push({ date:c.date, qty:l.crates * soUpc(p), buyerId:c.buyerId, planned:true }); }); });
+  portalOrders.forEach(function(o){ if (soOpen(o) && o.take && o.take[p.id]) out.push({ date:o.date < today ? today : o.date, qty:o.take[p.id] * soUpc(p), buyerId:o.buyerId, asked:true }); });
+  var grow = (ready || soReady()).filter(function(r){ return r.p.id === p.id; }); unsure += grow.filter(function(r){ return r.qty == null; }).length;
+  var sum = function(l, f){ return l.reduce(function(n, x){ return f(x) ? n + (x.qty || 0) : n; }, 0); };
+  var st = { p:p, lots:lots, grow:grow, out:out, loose:loose, unsure:unsure, inStore:Math.max(0, sum(fresh, function(){ return true; }) - loose) };
+  st.supply = function(d){ return Math.max(0, sum(fresh, function(x){ return !x.until || x.until >= d; }) - loose) + sum(grow, function(r){ return r.date <= d; }); };
+  st.free = function(d){ return st.supply(d) - sum(out, function(x){ return x.date <= d; }); };
+  // The most that can still be promised from the first day without leaving a later order short.
+  st.spare = function(from, to){ var low = Infinity; for (var d = from; d <= to; d = fwAddDays(d, 1)) low = Math.min(low, st.free(d)); return Math.max(0, low); };
+  return st;
+}
+
+// ---------- pick list
+function soPick(date) {
+  var by = {}, orders = [], ready = soReady();
+  invoices.forEach(function(i){ if (i.date === date && i.deliveryStatus !== 'delivered') orders.push({ buyerId:i.buyerId, number:i.number, lines:i.lines || [] }); });
+  soComing(date, date).forEach(function(c){ orders.push({ buyerId:c.buyerId, number:'Standing order', lines:c.lines.map(function(l){ var p = ppById(products, l.productId); return { productId:l.productId, crates:l.crates, qty:l.crates * soUpc(p) }; }) }); });
+  orders.forEach(function(o){ o.lines.forEach(function(l){ if (!(Number(l.crates) > 0) && !(Number(l.qty) > 0)) return; var p = trLineProduct(l), k = p ? p.id : ceKey(l.description), r = by[k] = by[k] || { p:p, name:p ? p.name : l.description || 'Other', crates:0, qty:0, who:[] }; r.crates += Number(l.crates) || 0; r.qty += Number(l.qty) || 0; r.who.push({ name:getBuyerName(o.buyerId), crates:Number(l.crates) || 0, qty:Number(l.qty) || 0 }); }); });
+  var rows = Object.keys(by).map(function(k){
+    var r = by[k], tracked = r.p && r.p.isCrop; r.short = null;
+    if (tracked) { var st = soStock(r.p, ready); r.unsure = st.unsure; r.have = st.supply(date); r.inStore = st.inStore; var before = st.out.reduce(function(n, x){ return x.date < date ? n + x.qty : n; }, 0), need = st.out.reduce(function(n, x){ return x.date === date && !x.asked ? n + x.qty : n; }, 0); r.short = Math.max(0, trRound(need - Math.max(0, r.have - before))); r.pick = Math.max(0, trRound(need - Math.max(0, r.inStore - before))); }
+    return r;
+  }).sort(function(a, b){ return a.name.localeCompare(b.name); });
+  return { date:date, rows:rows, orders:orders, waiting:portalOrders.filter(function(o){ return soOpen(o) && o.date === date; }).length };
+}
+function soQty(n, p) { return fwFmtNum(trRound(n), 2) + ' ' + ((p && p.unit) || 'units'); }
+function soInCrates(n, p) { return soCrates(Math.ceil(trRound(n / soUpc(p)) * 10) / 10); }
+function soPickState(r) { return r.short == null ? { cls:'', t:'Not a crop' } : r.short > 0 ? { cls:'fw-bad', t:'Short ' + soInCrates(r.short, r.p) } : r.pick > 0 ? { cls:'fw-warn', t:'Harvest ' + soInCrates(r.pick, r.p) } : { cls:'fw-ok', t:'In store' }; }
+function soPickPage() {
+  if (!_soPickDay) _soPickDay = fwAddDays(fwLocalToday(), 1); var k = soPick(_soPickDay);
+  return { note:'Everything going out on one day, added up. "Harvest" means it is ready in the field but not in the store yet.', acts:k.rows.length ? ceBtn('Print pick list', 'soPickPdf()', 1) : '',
+    html:'<div class="tr-find"><label for="so-pick-day">Delivery day</label><input type="date" id="so-pick-day" value="' + fwEsc(_soPickDay) + '" onchange="_soPickDay=this.value||fwLocalToday();soRender()"><span class="sp-muted">' + fwEsc(SO_DAYS[soWeekday(_soPickDay)] + ', ' + soCount(k.orders.length, 'order')) + '</span></div>'
+      + (k.waiting ? '<p class="tr-stop">' + fwEsc(soCount(k.waiting, 'order') + ' from buyers for this day ' + (k.waiting === 1 ? 'waits' : 'wait') + ' for your answer and ' + (k.waiting === 1 ? 'is' : 'are') + ' not in this list.') + '</p>' : '')
+      + trHead(['Product', 'Crates', 'Amount', 'For', 'Stock']) + (k.rows.map(function(r){ return '<tr><td><strong>' + fwEsc(r.name) + '</strong></td><td><strong>' + fwEsc(fwFmtNum(r.crates, 2)) + '</strong></td><td>' + fwEsc(soQty(r.qty, r.p)) + '</td><td class="so-who">' + r.who.map(function(w){ return '<span>' + fwEsc(w.name + ' ' + (w.crates ? fwFmtNum(w.crates, 2) : soQty(w.qty, r.p))) + '</span>'; }).join('') + '</td><td>' + ppBadge(soPickState(r)) + (r.unsure ? '<div class="sp-muted">Estimate. A unit or plant yield is missing on the product.</div>' : '') + '</td></tr>'; }).join('') || ceEmpty(5, 'Nothing is going out on this day.')) + TR_END };
+}
+// One plain printed page: a title, a line under it, then tables.
+function soPdf(name, title, under, parts) {
+  var t = auPdfText, doc = new window.jspdf.jsPDF({ unit:'mm', format:'a4' }), y = 34; doc.setTextColor(34, 29, 25); doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text(t(title), 16, 18); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(t((settings.company ? settings.company + ', ' : '') + under), 16, 25);
+  parts.forEach(function(x){ if (!x.body.length) return; if (y > 260) { doc.addPage(); y = 20; } if (x.h) { doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(t(x.h), 16, y); y += 3; } doc.autoTable({ head:x.head ? [x.head.map(t)] : undefined, body:x.body.map(function(r){ return r.map(function(c){ return t(String(c)); }); }), startY:y, margin:{ left:16, right:16 }, theme:'grid', styles:{ fontSize:x.big ? 11 : 9, cellPadding:2.2, textColor:[34, 29, 25], lineColor:[215, 210, 203] }, headStyles:{ fillColor:[42, 35, 30], textColor:255 } }); y = doc.lastAutoTable.finalY + 10; });
+  doc.save(name);
+}
+function soPickPdf() { var k = soPick(_soPickDay); soPdf('Pick-list-' + k.date + '.pdf', 'Pick list, ' + SO_DAYS[soWeekday(k.date)] + ' ' + formatDate(k.date), soCount(k.orders.length, 'order'), [{ big:1, head:['Product', 'Crates', 'Amount', 'For', 'Done'], body:k.rows.map(function(r){ return [r.name, fwFmtNum(r.crates, 2), soQty(r.qty, r.p), r.who.map(function(w){ return w.name + ' ' + (w.crates ? fwFmtNum(w.crates, 2) : soQty(w.qty, r.p)); }).join(', '), '']; }) }]); }
+
+// ---------- buyers who have gone quiet, measured against their own habit
+function soQuiet() {
+  var today = fwLocalToday(), out = [], by = {}; fwBilled().forEach(function(i){ if (i.buyerId && i.date) (by[i.buyerId] = by[i.buyerId] || {})[i.date] = 1; });
+  buyers.forEach(function(b){
+    var dates = Object.keys(by[b.id] || {}).sort(), last = dates[dates.length - 1]; if (!last || last >= today || (b.quietUntil && b.quietUntil > today)) return;
+    if (standingOrders.some(function(s){ return s.buyerId === b.id && !s.paused && (!s.until || s.until >= today); }) || invoices.some(function(i){ return i.buyerId === b.id && fwIsOrder(i); }) || portalOrders.some(function(o){ return o.buyerId === b.id && o.status === 'placed'; })) return;
+    var away = fwDaysBetween(last, today), gaps = dates.slice(-13).map(function(d, i, l){ return i ? fwDaysBetween(l[i - 1], d) : 0; }).slice(1).sort(function(x, y){ return x - y; }), usual = gaps.length >= 2 ? gaps[Math.floor(gaps.length / 2)] : 0;
+    if (away > 180 || away <= (usual ? Math.max(usual * 2, usual + 3) : 60)) return; out.push({ b:b, last:last, away:away, usual:usual });
+  });
+  return out.sort(function(x, y){ return y.away - x.away; });
+}
+function soQuietView() {
+  var list = soQuiet(), can = hasPermission('buy_edit');
+  ceView('Buyers who have gone quiet', trHead(['Buyer', 'Last delivery', 'Usually', 'Actions']) + (list.map(function(q){ return '<tr><td><strong>' + fwEsc(q.b.name) + '</strong><div class="sp-muted">' + fwEsc(q.b.phone || '') + '</div></td><td>' + fwEsc(formatDate(q.last) + ', ' + soCount(q.away, 'day') + ' ago') + '</td><td>' + fwEsc(q.usual ? 'Every ' + soCount(q.usual, 'day') : 'Too few deliveries to tell') + '</td><td><div class="gap-8">' + (canSeePage('comms') ? '<button class="btn btn-ghost btn-sm" onclick="closeModal(\'ce-view-modal\');openCommsForBuyer(\'' + fwJs(q.b.id) + '\')">Message</button>' : '') + (can ? ppAct('Hide for 30 days', 'soSnooze', q.b.id) : '') + '</div></td></tr>'; }).join('') || ceEmpty(4, 'Nobody. Every buyer is ordering as usual.')) + TR_END);
+}
+async function soSnooze(id) { try { var till = fwAddDays(fwLocalToday(), 30); await db.collection('buyers').doc(id).update({ quietUntil:till }); var b = ppById(buyers, id); if (b) b.quietUntil = till; soQuietView(); soRefresh(); } catch (e) { toast('Not saved. You do not have permission for that.', true); } }
+
+// ---------- the Orders page
+var SO_TABS = [['week', 'Coming up', function(){ return true; }], ['standing', 'Standing orders', function(){ return true; }], ['pick', 'Pick list', function(){ return true; }], ['inbox', 'From buyers', function(){ return true; }], ['portal', 'Buyer portal', function(){ return currentUserRole === 'admin'; }]];
+function soTab(t) { _soTab = t; soRender(); }
+function soLocked() {
+  return '<div class="card so-locked"><h2>Part of the Sales add-on</h2><p>Your buyers, products, packing slips and invoices stay as they are. The add-on brings:</p><ul><li>Standing orders that make themselves each week</li><li>A pick list for each delivery day, with what is short</li><li>Ready to harvest dates, and what to sell first</li><li>A page where buyers see your stock and place orders</li><li>A weekly report, and a nudge when a buyer goes quiet</li></ul>'
+    + (_soBoss ? '<button type="button" class="btn btn-primary" onclick="soSwitch(true)">Switch on for this farm</button>' : '<p class="sp-muted">Ask ' + fwEsc(BRAND.company) + ' to switch it on.</p>') + '</div>';
+}
+async function soSwitch(on) { if (!on && !confirm('Switch the Sales add-on off for this farm? Buyers can no longer sign in. Nothing is deleted.')) return; try { await fwFarm().update({ addons:{ sales:on }, updatedAt:ceNow() }); location.reload(); } catch (e) { toast('Not changed: ' + e.message, true); } }
+function soRender() {
+  var body = document.getElementById('so-body'); if (!body) return; var tabs = SO_TABS.filter(function(t){ return t[2](); }); if (!soOn()) { document.getElementById('so-tabs').innerHTML = ''; document.getElementById('so-actions').innerHTML = ''; document.getElementById('so-note').textContent = ''; body.innerHTML = soLocked(); return; }
+  if (!tabs.some(function(t){ return t[0] === _soTab; })) _soTab = 'week'; var n = soWaiting().length;
+  document.getElementById('so-tabs').innerHTML = tabs.map(function(t){ var on = t[0] === _soTab; return '<button type="button" class="sp-tab' + (on ? ' active' : '') + '" aria-pressed="' + on + '" onclick="soTab(\'' + fwEsc(t[0]) + '\')">' + fwEsc(t[1] + (t[0] === 'inbox' && n ? ' (' + n + ')' : '')) + '</button>'; }).join('');
+  var out = { week:soWeekPage, standing:soStandingPage, pick:soPickPage, inbox:soInboxPage, portal:soPortalPage }[_soTab](), html = out.html, foot = out.acts || ''; // built with fwEsc by the functions here
+  document.getElementById('so-actions').innerHTML = foot; document.getElementById('so-note').textContent = out.note; body.innerHTML = html;
+}
+function soLineText(lines) { return lines.map(function(l){ var p = trLineProduct(l); return (Number(l.crates) > 0 ? fwFmtNum(Number(l.crates), 2) + ' ' : '') + (p ? p.name : l.description || ''); }).join(', '); }
+function soWeekPage() {
+  var today = fwLocalToday(), end = fwAddDays(today, 13), rows = invoices.filter(function(i){ return i.deliveryStatus !== 'delivered' && i.date <= end && (fwIsOrder(i) || i.date >= today); }).map(function(i){ return { date:i.date, i:i }; }).concat(soComing(today, end).map(function(c){ return { date:c.date, c:c }; })).sort(function(a, b){ return a.date.localeCompare(b.date); }), last = '';
+  var html = trHead(['Buyer', 'Crates', 'Total', 'Status', 'Actions']) + (rows.map(function(r){
+    var i = r.i, c = r.c, head = r.date === last ? '' : '<tr class="so-day-row"><td colspan="5">' + fwEsc((r.date < today ? 'Late, ' : r.date === today ? 'Today, ' : r.date === fwAddDays(today, 1) ? 'Tomorrow, ' : '') + SO_DAYS[soWeekday(r.date)] + ' ' + formatDate(r.date)) + '</td></tr>'; last = r.date;
+    if (c) return head + '<tr><td><strong>' + fwEsc(getBuyerName(c.buyerId)) + '</strong></td><td>' + fwEsc(soLineText(c.lines)) + '</td><td></td><td>' + ppBadge({ cls:'', t:'Planned' }) + '</td><td><div class="gap-8">' + (soMakes() ? '<button class="btn btn-ghost btn-sm" onclick="soMakeNow(\'' + fwJs(c.s.id) + '\',\'' + fwJs(c.date) + '\')">Change this one</button><button class="btn btn-ghost btn-sm" onclick="soSkip(\'' + fwJs(c.s.id) + '\',\'' + fwJs(c.date) + '\')">Skip this one</button>' : '') + '</div></td></tr>';
+    return head + '<tr class="fw-click-row" data-open="inv" data-id="' + fwEsc(i.id) + '" tabindex="0" title="Open order"><td><strong>' + fwEsc(getBuyerName(i.buyerId)) + '</strong><div class="sp-muted">' + fwEsc(i.number) + '</div></td><td>' + fwEsc(soLineText(i.lines || [])) + '</td><td>' + (hasPermission('inv_view') ? fwEsc(i.isDraftPS ? 'No price yet' : fwMoney(i.total || 0)) : '') + '</td><td>' + ppBadge(fwIsOrder(i) ? { cls:'fw-info', t:'Ordered' } : { cls:'', t:'Invoice' }) + (i.portalOrderId ? '<div class="sp-muted">Placed by the buyer</div>' : i.standingId ? '<div class="sp-muted">Standing order</div>' : '') + '</td><td><div class="gap-8">'
+      + (hasPermission('ps_deliver') ? ppAct('Deliver', 'openDeliveryModal', i.id) : '') + (soEdits() ? ppAct('Edit', 'openInvoiceModal', i.id) : '') + (soEdits() && fwIsOrder(i) && !i.isDraftPS ? ppAct('Make it an invoice now', 'soToInvoice', i.id) : '') + (hasPermission('inv_delete') ? '<button class="btn btn-danger btn-sm" onclick="deleteInvoice(\'' + fwJs(i.id) + '\')">Delete</button>' : '') + '</div></td></tr>';
+  }).join('') || ceEmpty(5, 'Nothing is ordered for the next two weeks.')) + TR_END;
+  return { note:'The next two weeks. An order turns into an invoice when it is delivered, and only then counts as owed to you.', acts:soMakes() ? ceBtn('New standing order', 'soStandingForm()') + ceBtn('New order', 'soNewOrder()', 1) : '', html:html };
+}
+function soNewOrder() { openInvoiceModal(); document.getElementById('inv-order').checked = true; document.getElementById('invoice-modal-title').textContent = 'New order'; document.getElementById('inv-date').value = fwAddDays(fwLocalToday(), 1); setDueDate(); }
+async function soToInvoice(id) { var i = ppById(invoices, id); if (!i || !confirm('Turn ' + i.number + ' into an invoice before it is delivered? From then on it counts as owed.')) return; try { await db.collection('invoices').doc(id).update({ status:'unpaid', ordered:false, updatedAt:ceNow() }); await loadInvoices(); soRefresh(); toast(i.number + ' is now an invoice.'); } catch (e) { toast('Not changed. You do not have permission for that.', true); } }
+function soStandingPage() {
+  var today = fwLocalToday(), edit = soMakes() || soEdits(), list = standingOrders.slice().sort(function(a, b){ return getBuyerName(a.buyerId).localeCompare(getBuyerName(b.buyerId)); });
+  return { note:'Fixed orders that repeat. The amounts can change as often as you like, for one buyer at a time.', acts:soMakes() ? ceBtn('New standing order', 'soStandingForm()', 1) : '',
+    html:trHead(['Buyer', 'Days', 'Crates now', 'Changes coming', 'Status', 'Actions']) + (list.map(function(s){
+      var now = soStep(s, today) || s.steps[0], over = s.until && s.until < today, next = s.steps.filter(function(x){ return x.from > today && x !== now; }).sort(function(a, b){ return a.from.localeCompare(b.from); });
+      return '<tr><td><strong>' + fwEsc(getBuyerName(s.buyerId)) + '</strong>' + (s.note ? '<div class="sp-muted">' + fwEsc(s.note) + '</div>' : '') + '</td><td>' + fwEsc(s.days.slice().sort().map(function(d){ return SO_DAYS[d]; }).join(', ') + (s.every > 1 ? ', every second week' : '')) + '</td><td>' + fwEsc(soLineText(now.lines)) + '</td><td>' + (next.map(function(x){ return '<div>' + fwEsc('From ' + fwShortDate(x.from) + ': ' + soLineText(x.lines)) + '</div>'; }).join('') || fwEsc(s.until ? 'Ends ' + formatDate(s.until) : '')) + '</td><td>' + ppBadge(over ? { cls:'', t:'Ended' } : s.paused ? { cls:'fw-warn', t:'Paused' } : { cls:'fw-ok', t:'Running' }) + '</td><td><div class="gap-8">' + (edit ? ppAct('Change amounts', 'soAmountsForm', s.id) + ppAct('Change days or end date', 'soStandingForm', s.id) + ppAct(s.paused ? 'Start again' : 'Pause', 'soPause', s.id) : '') + '</div></td></tr>';
+    }).join('') || ceEmpty(6, 'No standing orders yet. Add one for each buyer who gets the same delivery every week.')) + TR_END };
+}
+
+// ---------- orders placed by buyers
+function soOpen(o) { return o.status === 'placed' && !ppById(invoices, 'po_' + o.id); } // not answered yet, here or on another device
+function soWaiting() { return portalOrders.filter(soOpen).sort(function(a, b){ return a.date.localeCompare(b.date); }); }
+function soTakeLines(o) { return Object.keys(o.take || {}).map(function(id){ return { productId:id, crates:Number(o.take[id]) || 0 }; }); }
+var SO_STATES = { placed:{ cls:'fw-warn', t:'Waiting for you' }, accepted:{ cls:'fw-info', t:'Accepted' }, delivered:{ cls:'fw-ok', t:'Delivered' }, declined:{ cls:'', t:'Declined' }, cancelled:{ cls:'', t:'Cancelled' } };
+function soInboxPage() {
+  var wait = soWaiting(), rest = portalOrders.filter(function(o){ return o.status !== 'placed'; }).slice(0, 60);
+  return { note:'A placed order has already come off the stock other buyers see. A buyer cannot change it, so if they call or email, accept it and edit the order here.', acts:wait.length > 1 && soMakes() && soEdits() ? ceBtn('Accept all ' + wait.length, 'soAcceptAll()', 1) : '',
+    html:trHead(['Buyer', 'For', 'Crates', 'Placed', 'Status', 'Actions']) + (wait.concat(rest).map(function(o){
+      return '<tr><td><strong>' + fwEsc(getBuyerName(o.buyerId)) + '</strong><div class="sp-muted">' + fwEsc(o.byEmail) + '</div></td><td>' + fwEsc(formatDate(o.date)) + '</td><td>' + fwEsc(soLineText(soTakeLines(o))) + (o.note ? '<div class="sp-muted">' + fwEsc('"' + o.note + '"') + '</div>' : '') + '</td><td>' + fwEsc(ceWhen(o.atServer)) + '</td><td>' + ppBadge(SO_STATES[o.status] || { cls:'', t:'Unknown' }) + (o.reason ? '<div class="sp-muted">' + fwEsc(o.reason) + '</div>' : '') + '</td><td><div class="gap-8">' + (o.status === 'placed' && soMakes() && soEdits() ? '<button class="btn btn-primary btn-sm fw-keep" onclick="soAcceptOne(\'' + fwJs(o.id) + '\')">Accept</button>' + '<button class="btn btn-ghost btn-sm fw-keep" onclick="soDecline(\'' + fwJs(o.id) + '\')">Decline</button>' : o.status === 'accepted' && soEdits() && ppById(invoices, 'po_' + o.id) ? ppAct('Edit', 'openInvoiceModal', 'po_' + o.id) : '') + '</div></td></tr>';
+    }).join('') || ceEmpty(6, _soInfo && _soInfo.open ? 'No orders from buyers yet.' : 'The buyer portal is closed. An admin opens it under Buyer portal.')) + TR_END };
+}
+function soAccept(id) {
+  var oref = db.collection('portalOrders').doc(id), ref = db.collection('invoices').doc('po_' + id);
+  return fdb.runTransaction(async function(tx) {
+    var got = await tx.get(oref), o = got.exists ? got.data() : null; if (!o) throw new Error('This order no longer exists.'); if (o.status !== 'placed') throw new Error('Someone else has already answered this order.');
+    var bref = db.collection('buyers').doc(o.buyerId), bs = await tx.get(bref); if (!bs.exists) throw new Error('This buyer is no longer in your list.'); var buyer = Object.assign({}, bs.data(), { id:o.buyerId }), seq = fwNextSeq(buyer, o.date), d = soInvoice(buyer, o.date, seq, soTakeLines(o), { portalOrderId:id, notes:o.note ? 'From the buyer: ' + o.note : '' });
+    tx.set(ref, d); tx.update(bref, { invStart:seq + 1 }); tx.update(oref, Object.assign(soAnswer('accepted'), soSeen(d))); return d.number;
+  });
+}
+function soAnswer(status) { return { status:status, answeredBy:spWho(), answeredByUid:ceUid(), answeredAt:ceNow(), updatedAt:ceNow() }; }
+// What the buyer sees of an accepted order: always the farm's latest version.
+function soSeen(inv) { return { number:inv.number, nowDate:inv.date, now:(inv.lines || []).map(function(l){ return { name:l.description || '', crates:Number(l.crates) || 0 }; }) }; }
+async function soAcceptOne(id) { try { var n = await soAccept(id); await soAfterAnswer(); toast('Accepted as ' + n + '.'); } catch (e) { toast(fwDenied(e) ? 'Not saved. You do not have permission for that.' : e.message, true); await soAfterAnswer(); } }
+async function soAcceptAll() { var l = soWaiting(), n = 0; for (var i = 0; i < l.length; i++) { try { await soAccept(l[i].id); n++; } catch (e) { console.error(e); } } await soAfterAnswer(); toast(n === l.length ? soCount(n, 'order') + ' accepted.' : n + ' of ' + l.length + ' accepted. Check the rest one by one.', n !== l.length); }
+async function soAfterAnswer() { await Promise.all([loadBuyers(), loadInvoices(), soLoad()]); soRefresh(); await soPublish(); }
+function soDecline(id) {
+  var o = ppById(portalOrders, id); if (!o) return;
+  ceForm({ title:'Decline the order from ' + getBuyerName(o.buyerId), save:'Decline', done:'Declined. The stock is free again.', intro:'The buyer sees your reason. The crates go back into the stock other buyers see.', fields:[{ k:'reason', label:'Reason', wide:1, req:1, ph:'e.g. The truck does not run that day' }], after:function(){ soPublish(); },
+    onSave:async function(v){ var b = db.batch(); b.update(db.collection('portalOrders').doc(id), Object.assign(soAnswer('declined'), { reason:v.reason })); return ceCommit(b); } });
+}
+
+// ---------- the buyer portal: what is for sale, who may sign in, and keeping it up to date
+function soPortalOn(p) { return !!(p.portal && p.portal.on); }
+function soWindow() { var lead = _soInfo ? Number(_soInfo.lead) || 0 : 1, t = fwLocalToday(); return [fwAddDays(t, Math.max(0, lead)), fwAddDays(t, 13)]; }
+// Crates a buyer can still order. "own" is a number the farm typed in; orders placed since then come off it.
+function soLeft(p, ready) {
+  var o = p.portal || {}; if (o.own != null) return Math.max(0, Math.floor(o.own - portalOrders.reduce(function(n, x){ return n + (['placed', 'accepted', 'delivered'].indexOf(x.status) >= 0 && ceMs(x.atServer) >= (o.ownAt || 0) && x.take && x.take[p.id] ? x.take[p.id] : 0); }, 0)));
+  var w = soWindow(); return Math.floor(trRound(soStock(p, ready).spare(w[0], w[1]) / soUpc(p)));
+}
+function soLevel(n) { var low = _soInfo ? _soInfo.low : 5, high = _soInfo ? _soInfo.high : 20; return n < 1 ? 'None left' : n <= low ? 'Low' : n < high ? 'Medium' : 'High'; }
+// A farm clock time as a real moment, whatever time zone this computer is in.
+function soMoment(date, time) { var want = Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), +time.slice(0, 2), +time.slice(3, 5)), at = want; for (var i = 0; i < 2; i++) { var s = fmtInTz(new Date(at)); at += want - Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), +s.slice(11, 13), +s.slice(14, 16)); } return new Date(at); }
+// The days a buyer can choose, each with the moment ordering for it closes. The database checks the same times.
+function soCloses(info) { var out = {}, t = fwLocalToday(); for (var i = 0; i < 15; i++) { var d = fwAddDays(t, i); if ((info.days || []).indexOf(soWeekday(d)) < 0) continue; var at = soMoment(fwAddDays(d, -(Number(info.lead) || 0)), info.closeTime || '12:00'); if (at > new Date()) out[d] = firebase.firestore.Timestamp.fromDate(at); } return out; }
+function soKey(o) { return JSON.stringify(o, function(k, v){ return v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce(function(r, x){ r[x] = v[x]; return r; }, {}) : v; }); }
+function soPublishSoon() { if (!soOn() || !_soInfo) return; clearTimeout(_soTimer); _soTimer = setTimeout(function(){ soPublish().catch(function(e){ console.error('portal:', e); }); }, 1500); }
+var _soBusy = null;
+function soPublish() { if (!_soBusy) _soBusy = soPublishNow().finally(function(){ _soBusy = null; }); return _soBusy; }
+async function soPublishNow() {
+  if (!soPublishes() || !_soInfo || !_soHarvest || navigator.onLine === false) return;
+  await soFollowUp();
+  var dref = fwFarm().collection('portal'), list = products.filter(soPortalOn);
+  // A buyer may order while this runs. If the last order is one we have not counted, fetch it and start again.
+  for (var go = 0; go < 4; go++) {
+    var ready = soReady(), left = {}, missing = ''; list.forEach(function(p){ left[p.id] = soLeft(p, ready); });
+    await fdb.runTransaction(async function(tx) {
+      missing = ''; var s = await tx.get(dref.doc('stock')), had = s.exists ? s.data() : {}; if (had.lastOrder && !ppById(portalOrders, had.lastOrder)) { missing = had.lastOrder; return; }
+      if (soKey([had.left, had.low, had.high]) !== soKey([left, _soInfo.low, _soInfo.high])) tx.set(dref.doc('stock'), { left:left, low:_soInfo.low, high:_soInfo.high, lastOrder:had.lastOrder || '', updatedAt:ceNow() });
+    });
+    if (!missing) break; var m = await Promise.all([db.collection('portalOrders').doc(missing).get({ source:'server' }), db.collection('portalOrders').where('status', '==', 'placed').get({ source:'server' })]);
+    soDocs(m[1]).concat(Object.assign({ status:'gone' }, m[0].data(), { id:missing })).forEach(function(o){ if (!ppById(portalOrders, o.id)) portalOrders.unshift(o); });
+  }
+  var items = list.map(function(p){ return { id:p.id, name:p.name, unit:p.unit || '', upc:soUpc(p), note:p.portal.note || '' }; }), key = soKey(items), closes = soCloses(_soInfo);
+  if (_soInfo.itemsKey !== key || soKey(closes) !== soKey(_soInfo.closes || {})) { var b = db.batch(), next = Object.assign({}, _soInfo, { closes:closes, itemsKey:key, updatedAt:ceNow() }); b.set(dref.doc('items'), { list:items, updatedAt:ceNow() }); b.set(dref.doc('info'), next); await b.commit(); _soInfo = next; }
+  for (var id in _soPages) await soPublishBuyer(id);
+}
+// One buyer's own page: their prices, their usual order and what is already coming to them.
+async function soPublishBuyer(id) {
+  var b = ppById(buyers, id); if (!b) return; var today = fwLocalToday(), prices = {}, names = function(l){ return l.map(function(x){ var p = trLineProduct(x); return { name:p ? p.name : x.description || '', crates:Number(x.crates) || 0 }; }); };
+  products.filter(soPortalOn).forEach(function(p){ var r = fwBuyerRate(p.id, id); if (r) prices[p.id] = r.price; });
+  var coming = invoices.filter(function(i){ return i.buyerId === id && !i.portalOrderId && i.date >= today && i.deliveryStatus !== 'delivered'; }).map(function(i){ return { date:i.date, lines:names(i.lines || []) }; }).concat(soComing(today, fwAddDays(today, 13)).filter(function(c){ return c.buyerId === id; }).map(function(c){ return { date:c.date, lines:names(c.lines) }; })).sort(function(x, y){ return x.date.localeCompare(y.date); });
+  var next = { name:b.name || '', prices:prices, coming:coming }, had = _soPages[id] || {}; if (soKey([had.name, had.prices, had.coming]) === soKey([next.name, next.prices, next.coming])) return;
+  await db.collection('portalBuyers').doc(id).set(Object.assign({}, next, { updatedAt:ceNow() })); _soPages[id] = Object.assign({ id:id }, next);
+}
+// When the farm changes, delivers or deletes an accepted order, the buyer sees it.
+async function soFollowUp() {
+  if (!soEdits()) return;
+  for (var n = 0; n < portalOrders.length; n++) {
+    var o = portalOrders[n]; if (o.status !== 'accepted') continue; var i = ppById(invoices, 'po_' + o.id), d;
+    if (!i) { if ((await db.collection('invoices').doc('po_' + o.id).get({ source:'server' })).exists) continue; d = { status:'cancelled' }; }
+    else { d = Object.assign({ status:i.deliveryStatus === 'delivered' ? 'delivered' : 'accepted' }, soSeen(i)); if (soKey([d.status, d.now, d.nowDate, d.number]) === soKey([o.status, o.now, o.nowDate, o.number])) continue; }
+    await db.collection('portalOrders').doc(o.id).update(Object.assign({ updatedAt:ceNow() }, d)); Object.assign(o, d);
+  }
+}
+function soPortalPage() {
+  var i = _soInfo, ready = soReady(), link = new URL('order/', location.href).href, active = portalUsers.filter(function(u){ return u.active; });
+  var top = i ? ceFacts([['Status', i.open ? 'Open' : 'Closed, buyers can look but not order'], ['Buyers see', i.show === 'exact' ? 'The exact number of crates' : 'Low, Medium or High'], ['Delivery days', (i.days || []).map(function(d){ return SO_DAYS[d]; }).join(', ')], ['Orders close', (i.closeTime || '') + (Number(i.lead) ? ', ' + soCount(Number(i.lead), 'day') + ' before' : ' on the day')], ['Link for buyers', link]]) : '<p>Buyers sign in to see your stock and place orders. They cannot change an order once it is placed: they call or email you, and you change it. Each order lowers the stock the other buyers see.</p>';
+  return { note:'Standing orders come off the stock first. Buyers see only the products you tick, their own prices and their own orders.', acts:ceBtn(i ? 'Portal settings' : 'Set up the portal', 'soInfoForm()', !i) + (i ? ceBtn('Add a buyer login', 'soLoginForm()', 1) : ''),
+    html:'<div class="card so-top">' + top + '</div>' + (i ? '<h2 class="so-h">Products</h2>' + trHead(['Product', 'Buyers see it', 'Crates left', 'Shows as', 'Worked out from', 'Actions']) + (products.map(function(p){
+      var on = soPortalOn(p), st = soStock(p, ready), n = soLeft(p, ready), upc = soUpc(p), own = on && p.portal.own != null, out = st.out.reduce(function(s, x){ return s + x.qty; }, 0);
+      return '<tr><td><strong>' + fwEsc(p.name) + '</strong><div class="sp-muted">' + fwEsc((p.portal && p.portal.note) || '') + '</div></td><td>' + ppBadge(on ? { cls:'fw-ok', t:'Yes' } : { cls:'', t:'No' }) + '</td><td>' + (on ? '<strong>' + fwEsc(n) + '</strong>' : '') + '</td><td>' + fwEsc(on ? i.show === 'exact' ? soCrates(n) : soLevel(n) : '') + '</td><td class="sp-muted">' + fwEsc(own ? 'Your own number, ' + soCrates(Number(p.portal.own)) + ', less orders since' : 'In store ' + fwFmtNum(st.inStore / upc, 1) + ', ready in the field ' + fwFmtNum((st.supply(soWindow()[0]) - st.inStore) / upc, 1) + ', promised ' + fwFmtNum(out / upc, 1) + (st.loose ? '. Some deliveries have no lot, so this is an estimate' : '') + (st.unsure ? '. A unit or plant yield is missing on the product' : '')) + '</td><td><div class="gap-8">' + ppAct('Change', 'soItemForm', p.id) + '</div></td></tr>';
+    }).join('') || ceEmpty(6, 'Add your products first.')) + TR_END + '<h2 class="so-h">Buyer logins</h2>' + trHead(['Name', 'Buyer', 'Email', 'Status', 'Actions']) + (portalUsers.map(function(u){ return '<tr><td><strong>' + fwEsc(u.name) + '</strong></td><td>' + fwEsc(getBuyerName(u.buyerId)) + '</td><td>' + fwEsc(u.email) + '</td><td>' + ppBadge(u.active ? { cls:'fw-ok', t:'Can sign in' } : { cls:'', t:'Removed' }) + '</td><td><div class="gap-8">' + (u.active ? ppAct('Send a password email', 'soPassword', u.id) + ppAct('Remove access', 'soLoginOff', u.id) : ppAct('Give access again', 'soLoginOn', u.id)) + '</div></td></tr>'; }).join('') || ceEmpty(5, 'No buyer can sign in yet.')) + TR_END + (active.length ? '' : '<p class="sp-muted">Add a login for each buyer who should order for themselves.</p>') : '')
+      + (_soBoss ? '<p style="margin-top:24px;"><button type="button" class="fw-link" onclick="soSwitch(false)">Switch the Sales add-on off for this farm</button></p>' : '') };
+}
+function soInfoForm() {
+  var i = _soInfo || { show:'level', days:[0, 1, 2, 3, 4], lead:1, closeTime:'12:00', low:5, high:20, open:true, phone:settings.phone || '', email:'' };
+  ceForm({ title:'Buyer portal settings', done:'Portal settings saved', fields:[{ k:'open', label:'Buyers can place orders', type:'check', v:i.open }, { k:'show', label:'What buyers see', type:'select', v:i.show, opts:[['level', 'Low, Medium or High'], ['exact', 'The exact number of crates']] }, { k:'low', label:'Low means this many crates or fewer', type:'number', req:1, v:i.low }, { k:'high', label:'High means this many crates or more', type:'number', req:1, v:i.high }, { k:'lead', label:'Orders close', type:'select', v:i.lead, opts:[[0, 'On the delivery day'], [1, 'The day before'], [2, '2 days before'], [3, '3 days before']] }, { k:'closeTime', label:'At', type:'time', req:1, v:i.closeTime }, { k:'phone', label:'Phone number for changes', v:i.phone }, { k:'email', label:'Email for changes', type:'email', v:i.email, hint:'Buyers use these to change an order they have placed.' }, { k:'note', label:'Message to buyers', wide:1, v:i.note, ph:'e.g. No deliveries on public holidays' }, { k:'slot', type:'slot' }],
+    drawn:function(){ soSlot('<span class="so-label">Delivery days buyers can choose</span><div class="so-days">' + SO_DAYS.map(function(d, n){ return '<label class="ce-check"><input type="checkbox" name="so-day" value="' + Number(n) + '"' + ((i.days || []).indexOf(n) >= 0 ? ' checked' : '') + '>' + fwEsc(d) + '</label>'; }).join('') + '</div>'); },
+    after:function(){ soPublish().then(soRender); },
+    onSave:async function(v) {
+      var days = [].slice.call(document.querySelectorAll('input[name="so-day"]:checked')).map(function(x){ return Number(x.value); }); if (!days.length) throw new Error('Choose at least one delivery day.'); if (!(v.high > v.low)) throw new Error('High has to be more crates than Low.'); if (!v.phone && !v.email) throw new Error('Add a phone number or an email, so buyers know how to change an order.');
+      var d = { name:settings.company || '', open:v.open, show:v.show, low:v.low, high:v.high, lead:Number(v.lead), closeTime:v.closeTime, phone:v.phone, email:v.email, note:v.note, days:days, tz:farmTz(), closes:soCloses({ days:days, lead:v.lead, closeTime:v.closeTime }), updatedAt:ceNow() };
+      var b = db.batch(); b.set(db.collection('portal').doc('info'), d); return ceCommit(b);
+    } });
+}
+function soItemForm(id) {
+  var p = ppById(products, id), o = (p && p.portal) || {}; if (!p) return; var st = Math.floor(trRound(soStock(p).spare(soWindow()[0], soWindow()[1]) / soUpc(p)));
+  ceForm({ title:p.name + ' on the buyer portal', done:'Saved', fields:[{ k:'on', label:'Buyers can see and order this', type:'check', v:o.on }, { k:'own', label:'Crates you want to offer', type:'number', v:o.own == null ? '' : o.own, ph:String(st), hint:'Leave empty to use what FarmWise works out, now ' + soCrates(st) + '. A number you type is used as it is, and each order comes off it.' }, { k:'note', label:'Note for buyers', wide:1, v:o.note, ph:'e.g. Small heads this week' }], after:function(){ loadProducts().then(soPublish).then(soRender); },
+    onSave:async function(v){ var own = v.own == null ? null : Math.floor(v.own), b = db.batch(); b.update(db.collection('products').doc(id), { portal:{ on:v.on, own:own, ownAt:own == null ? 0 : own === o.own ? o.ownAt || 0 : (await serverNow()).getTime(), note:v.note }, updatedAt:ceNow() }); return ceCommit(b); } });
+}
+// A second connection makes the login, so the admin stays signed in. Nobody ever sees the first password: the buyer chooses their own from the email.
+function soLoginForm() {
+  ceForm({ title:'Add a buyer login', save:'Add login', done:'Login added. The buyer gets an email to choose a password.', intro:'This person sees only the buyer portal, never the rest of the app.', fields:[{ k:'buyerId', label:'Buyer', type:'select', req:1, opts:[['', 'Choose a buyer']].concat(buyers.map(function(b){ return [b.id, b.name]; })) }, { k:'name', label:'Name', req:1 }, { k:'email', label:'Email', type:'email', req:1 }], after:function(){ soPublish(); },
+    onSave:async function(v) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) throw new Error('Check the email address.');
+      var raw = new Uint8Array(24), app = firebase.initializeApp(firebase.app().options, 'buyer_' + Date.now()), uid; window.crypto.getRandomValues(raw); var first = Array.prototype.map.call(raw, function(x){ return ('0' + x.toString(16)).slice(-2); }).join('') + 'Aa1!';
+      try { uid = (await app.auth().createUserWithEmailAndPassword(v.email, first)).user.uid; await app.firestore().collection('users').doc(uid).set({ farmId:fwFarmId, updatedAt:ceNow() }); await app.auth().signOut(); }
+      catch (e) { throw e && e.code === 'auth/email-already-in-use' ? new Error('That email already has a login. Use another address, or give access again in the list.') : e; }
+      finally { app.delete().catch(function(){}); }
+      var b = db.batch(); b.set(db.collection('portalUsers').doc(uid), { buyerId:v.buyerId, name:v.name, email:v.email.toLowerCase(), active:true, createdAt:ceNow() }); if (!_soPages[v.buyerId]) b.set(db.collection('portalBuyers').doc(v.buyerId), { name:getBuyerName(v.buyerId), prices:{}, coming:[], updatedAt:ceNow() }); await b.commit();
+      try { await auth.sendPasswordResetEmail(v.email); } catch (e) { setTimeout(function(){ toast('The login is made, but the email could not be sent. Use "Send a password email".', true); }, 1200); } return 'saved';
+    } });
+}
+async function soPassword(id) { var u = ppById(portalUsers, id); try { await auth.sendPasswordResetEmail(u.email); toast('Email sent to ' + u.email + '.'); } catch (e) { toast('Not sent: ' + e.message, true); } }
+async function soLoginSet(id, on) { try { await db.collection('portalUsers').doc(id).update({ active:on, updatedAt:ceNow() }); await soLoad(); soRender(); toast(on ? 'Access given again.' : 'Access removed.'); } catch (e) { toast('Not saved: ' + e.message, true); } }
+function soLoginOff(id) { var u = ppById(portalUsers, id); if (u && confirm('Remove access for ' + u.name + '? Their past orders stay.')) soLoginSet(id, false); }
+function soLoginOn(id) { soLoginSet(id, true); }
+// A buyer who signs in on the farm's own page is sent to the buyer portal.
+async function soIsPortalLogin(user, farmId) { try { return (await fdb.collection('farms').doc(farmId).collection('portalUsers').doc(user.uid).get()).exists; } catch (e) { return false; } }
+
+// ---------- ready to harvest, on the Harvest page
+function soHarvestCard() {
+  var el = document.getElementById('so-ready'); if (!el) return; var today = fwLocalToday(), list = soOn() ? soReady().filter(function(r){ return r.date <= fwAddDays(today, 14); }) : [], first = soOn() ? soSellFirst(today) : [], can = hasPermission('ops_transplant') || hasPermission('ops_edit'); el.hidden = !list.length && !first.length;
+  el.innerHTML = (first.length ? '<h2 class="so-h">Sell first</h2>' + trHead(['Lot', 'Left', 'Good until']) + first.map(function(x){ return '<tr><td><strong>' + fwEsc(x.l.crop) + '</strong><div class="sp-muted">' + fwEsc(x.l.lot) + '</div></td><td>' + fwEsc(trAmount(x.l.left, x.l.unit)) + '</td><td>' + ppBadge(x.until < today ? { cls:'fw-bad', t:'Passed ' + fwShortDate(x.until) } : { cls:'fw-warn', t:fwShortDate(x.until) }) + '</td></tr>'; }).join('') + TR_END : '')
+    + (list.length ? '<h2 class="so-h">Ready to harvest</h2>' + trHead(['Crop', 'Where', 'Ready', 'Plants left', 'Expected', 'Actions']) + list.map(function(r){ var go = "'" + fwJs(r.batch.id) + "'," + Number(r.idx); return '<tr><td><strong>' + fwEsc(r.p.name) + '</strong><div class="sp-muted">' + fwEsc(r.batch.batchNumber) + '</div></td><td>' + fwEsc([r.line.bay, r.line.beds].filter(Boolean).join(', ')) + '</td><td>' + ppBadge(r.date <= today ? { cls:'fw-ok', t:'Ready now' } : { cls:'', t:fwShortDate(r.date) }) + '</td><td>' + fwEsc(fwFmtNum(r.plants, 0)) + '</td><td>' + fwEsc(r.qty == null ? 'Set "Sold from one plant" on the product' : soQty(r.qty, r.p)) + '</td><td><div class="gap-8"><button class="btn btn-ghost btn-sm" onclick="soHarvestNow(' + go + ')">Record harvest</button>' + (can ? '<button class="btn btn-ghost btn-sm" onclick="soFinished(' + go + ')">Finished, nothing left</button>' : '') + '</div></td></tr>'; }).join('') + TR_END : '') + '<h2 class="so-h">Harvest records</h2>';
+}
+var _fw11Harvest = renderHarvestLog; renderHarvestLog = function() { _fw11Harvest.apply(this, arguments); soHarvestCard(); };
+function soSellFirst(today) { var out = []; products.forEach(function(p){ if (p.shelfDays > 0) soLots(p).forEach(function(x){ if (x.until <= fwAddDays(today, 2) && x.until >= fwAddDays(today, -14)) out.push(x); }); }); return out.sort(function(a, b){ return a.until.localeCompare(b.until); }); }
+function soHarvestNow(id, idx) { var b = ppById(germBatches, id), l = b && b.lines[idx]; openHarvestModal(); setTimeout(function(){ var p = l && ppById(products, l.cropId), c = document.getElementById('harvest-crop'), s = document.getElementById('harvest-batch'); if (c && p) { c.value = p.name; c.dispatchEvent(new Event('change')); } if (s && b) { s.value = b.batchNumber; s.dispatchEvent(new Event('change')); } }, 60); }
+async function soFinished(id, idx) {
+  if (!confirm('Mark this planting as finished? It no longer counts as stock you can sell.')) return;
+  try { var ref = db.collection('germBatches').doc(id); await fdb.runTransaction(async function(tx){ var s = await tx.get(ref), lines = s.data().lines.slice(); lines[idx] = Object.assign({}, lines[idx], { harvestDone:fwLocalToday(), harvestDoneBy:spWho() }); tx.update(ref, { lines:lines, updatedAt:ceNow() }); }); await loadOpsData(); soHarvestCard(); soPublishSoon(); toast('Marked as finished.'); } catch (e) { toast('Not saved: ' + e.message, true); }
+}
+
+// ---------- weekly report
+function wrData(mon) {
+  var sun = fwAddDays(mon, 6), today = fwLocalToday(), inW = function(d, m){ d = String(d || '').slice(0, 10); return d >= m && d <= fwAddDays(m, 6); }, bill = fwBilled().filter(function(i){ return i.status !== 'draft'; }), sum = function(l, f){ return mo2(l.reduce(function(n, x){ return n + (Number(f(x)) || 0); }, 0)); }, prev = fwAddDays(mon, -7), tot = function(i){ return i.total; };
+  var now = bill.filter(function(i){ return inW(i.date, mon); }), was = bill.filter(function(i){ return inW(i.date, prev); }), open = bill.filter(function(i){ return fwOwing(i) > 0; }), by = {}, crops = {};
+  now.forEach(function(i){ (by[i.buyerId] = by[i.buyerId] || { now:0, was:0 }).now += i.total || 0; }); was.forEach(function(i){ (by[i.buyerId] = by[i.buyerId] || { now:0, was:0 }).was += i.total || 0; });
+  harvestRecords.forEach(function(h){ if (!inW(h.date, mon)) return; var q = fwHarvestQty(h), k = h.crop + '|' + q.unit; crops[k] = crops[k] || { crop:h.crop, unit:q.unit, qty:0, waste:0 }; crops[k].qty += q.qty; });
+  lotMoves.forEach(function(m){ if (!inW(m.date, mon) || (m.type !== 'waste' && m.type !== 'dumped')) return; var l = trLot(m.lotId), crop = l ? l.crop : 'Unknown', k = crop + '|' + m.unit; crops[k] = crops[k] || { crop:crop, unit:m.unit, qty:0, waste:0 }; crops[k].waste += Math.abs(Number(m.qty) || 0); });
+  var nextFrom = fwAddDays(mon, 7) < today ? today : fwAddDays(mon, 7), next = [], ready = soReady(); if (fwAddDays(mon, 13) >= today) for (var d = nextFrom; d <= fwAddDays(mon, 13); d = fwAddDays(d, 1)) { var k = soPick(d); if (k.orders.length) next.push({ date:d, orders:k.orders.length, crates:k.rows.reduce(function(n, r){ return n + r.crates; }, 0), short:k.rows.filter(function(r){ return r.short > 0; }).map(function(r){ return r.name + ' ' + soInCrates(r.short, r.p); }) }); }
+  return { mon:mon, sun:sun, sales:sum(now, tot), before:sum(was, tot), count:now.length, delivered:invoices.filter(function(i){ return i.deliveryStatus === 'delivered' && inW(i.deliveredAt || i.date, mon); }).length, got:moSeesPay() ? sum(payments.filter(function(p){ return !p.voided && inW(p.date, mon); }), function(p){ return p.amount; }) : null, owed:sum(open, fwOwing), late:sum(open.filter(function(i){ return i.dueDate && i.dueDate < today; }), fwOwing),
+    buyers:Object.keys(by).map(function(id){ return { name:getBuyerName(id) || 'Unknown', now:mo2(by[id].now), was:mo2(by[id].was) }; }).sort(function(a, b){ return b.now - a.now || b.was - a.was; }), crops:Object.keys(crops).map(function(k){ return crops[k]; }).sort(function(a, b){ return a.crop.localeCompare(b.crop); }), quiet:soQuiet(), next:next, ready:ready.filter(function(r){ return r.date <= fwAddDays(today, 7); }) };
+}
+function wrLast() { return fwAddDays(soMonday(fwLocalToday()), -7); }
+function wrGo(d) { _wrWeek = soMonday(d || fwLocalToday()); wrRender(); }
+function wrChange(now, was) { return !was ? '' : now === was ? 'Same as the week before' : (now > was ? 'Up ' : 'Down ') + Math.abs(Math.round((now - was) / was * 100)) + '% on the week before'; }
+function wrKpi(l, v, s) { return '<div class="fw-kpi"><span class="fw-kpi-label">' + fwEsc(l) + '</span><span class="fw-kpi-value">' + fwEsc(v) + '</span><span class="fw-kpi-sub">' + fwEsc(s) + '</span></div>'; }
+function wrPart(p) { return '<h2 class="so-h">' + fwEsc(p.h) + '</h2>' + trHead(p.head) + (p.body.map(function(x){ return '<tr>' + x.map(function(c, i){ return i ? '<td>' + fwEsc(c) + '</td>' : '<td><strong>' + fwEsc(c) + '</strong></td>'; }).join('') + '</tr>'; }).join('') || ceEmpty(p.head.length, p.none)) + TR_END; }
+function wrRender() {
+  var body = document.getElementById('wr-body'); if (!body) return; if (!soOn()) { document.getElementById('wr-actions').innerHTML = ''; body.innerHTML = soLocked(); return; }
+  if (!_wrWeek) _wrWeek = wrLast(); try { if (_wrWeek === wrLast()) localStorage.setItem('farmwise_week_seen', _wrWeek); } catch (e) {}
+  var r = wrData(_wrWeek);
+  document.getElementById('wr-actions').innerHTML = ceBtn('CSV', 'wrCsv()') + ceBtn('Print', 'wrPdf()', 1);
+  body.innerHTML = '<div class="tr-find"><button type="button" class="btn btn-ghost btn-sm" onclick="wrGo(fwAddDays(_wrWeek,-7))">Week before</button><strong>' + fwEsc(formatDate(r.mon) + ' to ' + formatDate(r.sun)) + '</strong><button type="button" class="btn btn-ghost btn-sm" onclick="wrGo(fwAddDays(_wrWeek,7))"' + (fwAddDays(_wrWeek, 7) > fwLocalToday() ? ' disabled' : '') + '>Week after</button></div>'
+    + '<div class="fw-kpis">' + wrKpi('Sold', fwMoney(r.sales), wrChange(r.sales, r.before) || soCount(r.count, 'invoice')) + wrKpi('Deliveries', String(r.delivered), 'handed over') + (r.got == null ? '' : wrKpi('Money received', fwMoney(r.got), 'from buyers')) + wrKpi('Owed to you now', fwMoney(r.owed), r.late ? fwMoney(r.late) + ' is overdue' : 'Nothing is overdue') + '</div>'
+    + wrParts(r).map(wrPart).join('');
+}
+// The same tables on the page, in the printed report and in the file.
+function wrParts(r) {
+  return [{ h:'Sales by buyer', head:['Buyer', 'This week', 'Week before', 'Change'], none:'Nothing was sold this week.', body:r.buyers.map(function(b){ return [b.name, fwMoney(b.now), fwMoney(b.was), !b.was ? 'New this week' : !b.now ? 'Nothing this week' : wrChange(b.now, b.was).replace(' on the week before', '').replace('Same as the week before', 'Same')]; }) },
+    { h:'Harvested and wasted', head:['Crop', 'Harvested', 'Wasted'], none:'No harvest was recorded this week.', body:r.crops.map(function(c){ return [c.crop, c.qty ? trAmount(trRound(c.qty), c.unit) : '', c.waste ? trAmount(trRound(c.waste), c.unit) : '']; }) },
+    { h:'Coming up', head:['Day', 'Orders', 'Crates', 'Short'], none:'No orders for the week after.', body:r.next.map(function(n){ return [SO_DAYS[soWeekday(n.date)] + ' ' + formatDate(n.date), String(n.orders), fwFmtNum(n.crates, 1), n.short.join(', ') || 'Nothing']; }) },
+    { h:'Ready to harvest in the next 7 days', head:['Crop', 'Batch', 'Ready', 'Expected'], none:'Nothing is due. Set the days from transplant to harvest on each product to see it here.', body:r.ready.map(function(x){ return [x.p.name, x.batch.batchNumber, x.date <= fwLocalToday() ? 'Now' : fwShortDate(x.date), x.qty == null ? '' : soQty(x.qty, x.p)]; }) },
+    { h:'Buyers who have gone quiet', head:['Buyer', 'Last delivery', 'Usually'], none:'Nobody. Every buyer is ordering as usual.', body:r.quiet.map(function(q){ return [q.b.name, formatDate(q.last), q.usual ? 'Every ' + soCount(q.usual, 'day') : '']; }) }];
+}
+function wrTop(r) { return [['Sold', fwMoney(r.sales)], ['Week before', fwMoney(r.before)], ['Deliveries', String(r.delivered)]].concat(r.got == null ? [] : [['Money received', fwMoney(r.got)]], [['Owed now', fwMoney(r.owed)], ['Overdue now', fwMoney(r.late)]]); }
+function wrPdf() { var r = wrData(_wrWeek); soPdf('Weekly-report-' + r.mon + '.pdf', 'Weekly report', formatDate(r.mon) + ' to ' + formatDate(r.sun), [{ body:wrTop(r) }].concat(wrParts(r))); }
+function wrCsv() { var r = wrData(_wrWeek), rows = [['Weekly report', r.mon, r.sun]].concat(wrTop(r)); wrParts(r).forEach(function(p){ if (p.body.length) rows = rows.concat([[], [p.h], p.head], p.body); }); trSave('weekly-report-' + r.mon, rows); }
+
+// ---------- Home, the menu counts and phone alerts
+function soAttention(today) {
+  if (!soOn()) return []; var a = [], names = function(l){ return l.slice(0, 2).join(', ') + (l.length > 2 ? ' and ' + (l.length - 2) + ' more' : ''); }, go = function(t){ return "_soTab='" + t + "';showPage('orders')"; }, page = canSeePage('orders');
+  if (page) {
+    var wait = soWaiting(); if (wait.length) a.push({ ic:'msg', cls:'fw-info', t:soCount(wait.length, 'order from a buyer', 'orders from buyers') + (wait.length === 1 ? ' is' : ' are') + ' waiting for you', s:names(wait.map(function(o){ return getBuyerName(o.buyerId) + ' for ' + fwShortDate(o.date); })), a:'Answer', go:go('inbox') });
+    var tm = fwAddDays(today, 1), k = soPick(tm), short = k.rows.filter(function(r){ return r.short > 0; });
+    if (short.length) a.push({ ic:'flag', cls:'fw-bad', t:'Short for tomorrow', s:names(short.map(function(r){ return r.name + ' ' + soInCrates(r.short, r.p); })), a:'Pick list', go:"_soPickDay='" + tm + "';" + go('pick') });
+    if (k.orders.length) a.push({ ic:'list', cls:'fw-info', t:soCount(k.orders.length, 'order') + ' to pack for tomorrow', s:names(k.rows.map(function(r){ return fwFmtNum(r.crates, 1) + ' ' + r.name; })), a:'Pick list', go:"_soPickDay='" + tm + "';" + go('pick') });
+    var late = invoices.filter(function(i){ return fwIsOrder(i) && i.date < today; }); if (late.length) a.push({ ic:'truck', cls:'fw-warn', t:soCount(late.length, 'order') + (late.length === 1 ? ' has' : ' have') + ' passed the delivery day', s:names(late.map(function(i){ return getBuyerName(i.buyerId) + ', ' + fwShortDate(i.date); })), a:'Open', go:go('week') });
+  }
+  if (canSeePage('harvestlog')) {
+    var r = soReady().filter(function(x){ return x.date <= fwAddDays(today, 2); }), sell = soSellFirst(today); if (r.length) a.push({ ic:'basket', cls:'fw-ok', t:soCount(r.length, 'planting') + (r.length === 1 ? ' is' : ' are') + ' ready to harvest', s:names(r.map(function(x){ return x.p.name + (x.qty == null ? '' : ', ' + soQty(x.qty, x.p)); })), a:'Open', go:"showPage('harvestlog')" });
+    if (sell.length) a.push({ ic:'clock', cls:'fw-warn', t:'Sell first: ' + sell[0].l.crop, s:names(sell.map(function(x){ return trAmount(x.l.left, x.l.unit) + ' of ' + x.l.lot + (x.until < today ? ', past its date' : ', good until ' + fwShortDate(x.until)); })), a:'Open', go:"showPage('harvestlog')" });
+  }
+  if (hasPermission('inv_view') && canSeePage('buyers')) { var q = soQuiet(); if (q.length) a.push({ ic:'users', cls:'fw-warn', t:soCount(q.length, 'buyer has', 'buyers have') + ' gone quiet', s:names(q.map(function(x){ return x.b.name + ', ' + soCount(x.away, 'day'); })), a:'See who', go:'soQuietView()' }); }
+  if (canSeePage('weekly') && soWeekday(today) < 3) { var seen = ''; try { seen = localStorage.getItem('farmwise_week_seen') || ''; } catch (e) {} if (seen !== wrLast()) a.push({ ic:'chart', cls:'fw-info', t:'Last week\u2019s report is ready', s:'Sales, harvest, money received and what is coming.', a:'Read it', go:"_wrWeek='" + wrLast() + "';showPage('weekly')" }); }
+  return a;
+}
+var _fw11Attention = moAttention; moAttention = function(today) { return soAttention(today).concat(_fw11Attention(today)); };
+var _fw11Counts = fwCounts; fwCounts = function() { var c = _fw11Counts(), today = fwLocalToday(); invoices.forEach(function(i){ if (fwIsOrder(i) && i.date && i.date <= today) c.slips.push(i); }); c.orders = soOn() ? soWaiting() : []; return c; };
+var _fw11Notify = checkAndSendNotifications; checkAndSendNotifications = async function() { await _fw11Notify(); if (Notification.permission !== 'granted' || (settings.notifications || {}).sales === false) return; soAttention(fwLocalToday()).forEach(function(x){ if (/ready to harvest|Short for|waiting for you|Sell first/.test(x.t)) showLocalNotification(x.t, x.s, 'icon-192.png'); }); };
 </script>
 </body>
 </html>

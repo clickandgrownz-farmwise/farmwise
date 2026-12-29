@@ -4,5 +4,5 @@ useDefault = true
 [[allowlists]]
 description = "Public Firebase web key"
 condition = "AND"
-paths = ['''^index\.html$''']
+paths = ['''^index\.html$''', '''^order/portal\.js$''']
 regexes = ['''AIzaSyCDEPnv[0-9A-Za-z_-]+''']

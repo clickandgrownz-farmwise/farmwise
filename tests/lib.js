@@ -5,18 +5,20 @@ const ROOT = path.join(__dirname, '..'), PROJECT = 'demo-farmwise', PORT = Numbe
 const DB_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080', AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
 const FS = 'http://' + DB_HOST + '/v1/projects/' + PROJECT + '/databases/(default)/documents', AUTH = 'http://' + AUTH_HOST;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
-function appHtml() {
-  let h = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+function appHtml(file) {
+  let h = fs.readFileSync(path.join(ROOT, file), 'utf8');
   const swap = (a, b) => { if (h.split(a).length !== 2) throw new Error('Test set-up: expected exactly one ' + a); h = h.replace(a, () => b); };
-  swap('firebase.initializeApp(firebaseConfig);', `firebaseConfig.projectId='${PROJECT}'; firebaseConfig.apiKey='demo'; (function(){ var init=firebase.initializeApp.bind(firebase); firebase.initializeApp=function(c,n){ var a=n?init(c,n):init(c); a.auth().useEmulator('${AUTH}',{disableWarnings:true}); a.firestore().useEmulator('127.0.0.1',${DB_HOST.split(':')[1]},{merge:true}); return a; }; })(); firebase.initializeApp(firebaseConfig);`);
-  swap("connect-src 'self'", "connect-src 'self' http://" + AUTH_HOST + " http://" + DB_HOST);
+  if (!file.startsWith('order/index')) swap('firebase.initializeApp(firebaseConfig);', `firebaseConfig.projectId='${PROJECT}'; firebaseConfig.apiKey='demo'; (function(){ var init=firebase.initializeApp.bind(firebase); firebase.initializeApp=function(c,n){ var a=n?init(c,n):init(c); a.auth().useEmulator('${AUTH}',{disableWarnings:true}); a.firestore().useEmulator('127.0.0.1',${DB_HOST.split(':')[1]},{merge:true}); return a; }; })(); firebase.initializeApp(firebaseConfig);`);
+  if (file.endsWith('.html')) swap("connect-src 'self'", "connect-src 'self' http://" + AUTH_HOST + " http://" + DB_HOST);
   return h;
 }
 function serve() {
-  const html = appHtml();
+  const html = appHtml('index.html'), order = appHtml('order/index.html'), orderJs = appHtml('order/portal.js');
   const s = http.createServer((q, r) => {
     const p = decodeURIComponent(q.url.split('?')[0]);
     if (p === '/' || p === '/index.html') { r.setHeader('content-type', 'text/html'); return r.end(html); }
+    if (p === '/order/') { r.setHeader('content-type', 'text/html'); return r.end(order); }
+    if (p === '/order/portal.js') { r.setHeader('content-type', 'text/javascript'); return r.end(orderJs); }
     const f = path.join(ROOT, path.normalize(p)); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.statusCode = 404; return r.end(); }
     r.setHeader('content-type', TYPES[path.extname(f)] || 'application/octet-stream'); fs.createReadStream(f).pipe(r);
   });

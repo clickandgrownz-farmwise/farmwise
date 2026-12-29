@@ -73,6 +73,9 @@ service cloud.firestore {
       allow create: if isPlatformAdmin() && safeId(farmId)
         && incoming().createdBy == request.auth.uid
         && incoming().name is string && incoming().name.size() <= 200;
+      function hasSales() { return get(/databases/$(database)/documents/farms/$(farmId)).data.get('addons', {}).get('sales', false) == true; }
+      // Which paid add-ons this farm has. Only the people who run FarmWise can switch them.
+      allow update: if isPlatformAdmin() && onlyChanges(['addons', 'updatedAt']) && incoming().addons is map && incoming().addons.keys().hasOnly(['sales']);
       // "migrating" can be switched off but never back on.
       allow update: if isAdmin(farmId)
         && onlyChanges(['name', 'migrating', 'updatedAt'])
@@ -163,7 +166,12 @@ service cloud.firestore {
         }
         // Together with other changes only one thing is possible: a draft becomes an open invoice.
         function statusStays() {
-          return !('status' in changed()) || (resource.data.status == 'draft' && incoming().status == 'unpaid' && can(farmId, ['inv_edit']));
+          return !('status' in changed()) || (resource.data.status == 'draft' && incoming().status == 'unpaid' && (can(farmId, ['inv_edit']) || handedOver()));
+        }
+        // An order with its prices on it becomes an open invoice at the moment it is delivered.
+        function handedOver() {
+          return resource.data.get('ordered', false) == true && resource.data.get('isDraftPS', false) == false && resource.data.get('deliveryStatus', '') != 'delivered'
+            && incoming().ordered == false && incoming().get('deliveryStatus', '') == 'delivered';
         }
         // A new invoice starts unpaid, unless its payment is saved with it (used when importing).
         function startsClean(id) {
@@ -218,6 +226,7 @@ service cloud.firestore {
         allow update: if !changed().hasAny(moneyKeys()) && (validInvoice() && signedStaysLocked() && paidStaysLocked() && !('demo' in changed()) && statusStays() && deliveryTimeIsReal() && lotsAreFine() && (
           can(farmId, ['inv_edit'])
           || (can(farmId, ['ps_deliver']) && onlyChanges(deliveryKeys().concat(['updatedAt'])))
+          || (can(farmId, ['ps_deliver']) && handedOver() && incoming().status == 'unpaid' && onlyChanges(deliveryKeys().concat(['updatedAt', 'status', 'ordered'])))
           || (can(farmId, ['ps_view']) && onlyChanges(['packingSlipCreated']))
         ));
         // Deleting needs a reason and leaves a copy. An invoice with money on it cannot be deleted.
@@ -304,6 +313,88 @@ service cloud.firestore {
         allow create: if safeId(id) && can(farmId, ['comms_send', 'inv_send', 'ps_send', 'stmt_send']);
         allow update: if moving(farmId);
         allow delete: if isAdmin(farmId) && isDemo();
+      }
+
+      // ---------- sales add-on: standing orders and the buyer portal ----------
+      // What a buyer gets every week. A lasting change adds a step from a date; the orders made from it are invoices.
+      match /standingOrders/{id} {
+        function goodStanding() {
+          return safeId(incoming().buyerId) && incoming().days is list && incoming().days.size() >= 1 && incoming().days.size() <= 7
+            && incoming().steps is list && incoming().steps.size() >= 1 && incoming().steps.size() <= 100
+            && hasText('from', 10) && incoming().paused is bool;
+        }
+        allow read: if can(farmId, ['inv_view', 'ps_view', 'sales_view']);
+        allow create: if safeId(id) && ((hasSales() && can(farmId, ['inv_create']) && !markedDemo()) || (isAdmin(farmId) && markedDemo())) && goodStanding();
+        allow update: if hasSales() && can(farmId, ['inv_create', 'inv_edit']) && goodStanding() && !changed().hasAny(['demo', 'buyerId']);
+        allow delete: if isAdmin(farmId) && isDemo();
+      }
+      // A buyer's login. It is not a member of the farm: it reaches only the portal records below, and only its own.
+      match /portalUsers/{uid} {
+        allow get: if (signedIn() && request.auth.uid == uid) || isAdmin(farmId);
+        allow list: if isAdmin(farmId);
+        allow create, update: if isAdmin(farmId) && hasSales() && safeId(uid) && safeId(incoming().buyerId) && incoming().active is bool
+          && !exists(/databases/$(database)/documents/farms/$(farmId)/members/$(uid));
+        allow update: if isAdmin(farmId) && onlyChanges(['active', 'updatedAt']) && incoming().active == false;
+      }
+      function portalUser() { return get(/databases/$(database)/documents/farms/$(farmId)/portalUsers/$(request.auth.uid)).data; }
+      function isPortal() {
+        return signedIn() && exists(/databases/$(database)/documents/farms/$(farmId)/portalUsers/$(request.auth.uid))
+          && portalUser().active == true && hasSales();
+      }
+      function portalInfo() { return get(/databases/$(database)/documents/farms/$(farmId)/portal/info).data; }
+      function portalStaff() { return can(farmId, ['inv_edit']) && hasSales(); }
+      // info: what every buyer sees. items: what is for sale. stock: crates left, changed by the farm and by each order.
+      match /portal/{docId} {
+        function theOrder() { return getAfter(/databases/$(database)/documents/farms/$(farmId)/portalOrders/$(incoming().lastOrder)).data; }
+        // Each product on the order comes off the stock by exactly the crates ordered, and never below zero.
+        function off(n, had, left) { return n is int && n > 0 && left == had - n && left >= 0; }
+        function takenOff() {
+          let take = theOrder().take; let k = take.keys(); let had = resource.data.left; let left = incoming().left; let n = k.size();
+          return n >= 1 && n <= 12 && left.diff(had).affectedKeys().hasOnly(k) && off(take[k[0]], had[k[0]], left[k[0]])
+            && (n < 2 || off(take[k[1]], had[k[1]], left[k[1]]))
+            && (n < 3 || off(take[k[2]], had[k[2]], left[k[2]]))
+            && (n < 4 || off(take[k[3]], had[k[3]], left[k[3]]))
+            && (n < 5 || off(take[k[4]], had[k[4]], left[k[4]]))
+            && (n < 6 || off(take[k[5]], had[k[5]], left[k[5]]))
+            && (n < 7 || off(take[k[6]], had[k[6]], left[k[6]]))
+            && (n < 8 || off(take[k[7]], had[k[7]], left[k[7]]))
+            && (n < 9 || off(take[k[8]], had[k[8]], left[k[8]]))
+            && (n < 10 || off(take[k[9]], had[k[9]], left[k[9]]))
+            && (n < 11 || off(take[k[10]], had[k[10]], left[k[10]]))
+            && (n < 12 || off(take[k[11]], had[k[11]], left[k[11]]));
+        }
+        allow get: if docId in ['info', 'items'] && (isPortal() || can(farmId, ['inv_view']));
+        allow get: if docId == 'stock' && (can(farmId, ['inv_view']) || (isPortal() && portalInfo().show == 'exact'));
+        allow create, update: if docId in ['info', 'items', 'stock'] && portalStaff();
+        allow update: if docId == 'stock' && isPortal() && onlyChanges(['left', 'lastOrder']) && safeId(incoming().lastOrder)
+          && !exists(/databases/$(database)/documents/farms/$(farmId)/portalOrders/$(incoming().lastOrder))
+          && theOrder().byUid == request.auth.uid && takenOff();
+      }
+      // For farms that show Low, Medium or High: the buyer may open only the document that matches the stock at that moment,
+      // so the level is always live and the number is never sent.
+      match /portalLevel/{productId}/is/{level} {
+        function stock() { return get(/databases/$(database)/documents/farms/$(farmId)/portal/stock).data; }
+        function levelNow(n) { return n < 1 ? 'none' : n <= stock().low ? 'low' : n < stock().high ? 'medium' : 'high'; }
+        allow get: if isPortal() && portalInfo().show == 'level' && productId in stock().left && level == levelNow(stock().left[productId]);
+      }
+      // One buyer's own prices, usual order and what is coming. Never another buyer's.
+      match /portalBuyers/{buyerId} {
+        allow get: if (isPortal() && portalUser().buyerId == buyerId) || can(farmId, ['inv_view']);
+        allow list: if can(farmId, ['inv_view']);
+        allow create, update: if safeId(buyerId) && portalStaff();
+        allow delete: if portalStaff();
+      }
+      // An order placed by a buyer. The buyer can never change or cancel it: only the farm can, after a call or an email.
+      match /portalOrders/{id} {
+        function answerKeys() { return ['status', 'number', 'now', 'nowDate', 'reason', 'answeredBy', 'answeredByUid', 'answeredAt', 'updatedAt']; }
+        allow get: if (isPortal() && resource.data.buyerId == portalUser().buyerId) || can(farmId, ['inv_view', 'ps_view']);
+        allow list: if (isPortal() && resource.data.buyerId == portalUser().buyerId) || can(farmId, ['inv_view', 'ps_view']);
+        allow create: if safeId(id) && isPortal() && incoming().keys().hasOnly(['buyerId', 'date', 'take', 'note', 'status', 'byUid', 'byEmail', 'atServer'])
+          && incoming().buyerId == portalUser().buyerId && incoming().status == 'placed' && stamped() && incoming().byEmail == portalUser().email
+          && incoming().note is string && incoming().note.size() <= 500 && incoming().take is map
+          && portalInfo().open == true && request.time < portalInfo().closes[incoming().date]
+          && getAfter(/databases/$(database)/documents/farms/$(farmId)/portal/stock).data.lastOrder == id;
+        allow update: if portalStaff() && onlyChanges(answerKeys()) && incoming().status in ['accepted', 'declined', 'cancelled', 'delivered'];
       }
 
       // ---------- growing records ----------

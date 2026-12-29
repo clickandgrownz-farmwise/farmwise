@@ -2,7 +2,7 @@
 const { test, before, after, beforeEach } = require('node:test');
 const fs = require('fs'), path = require('path');
 const { initializeTestEnvironment, assertFails: no, assertSucceeds: yes } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, addDoc, collection, query, where, orderBy, limit, writeBatch, serverTimestamp, arrayUnion, setLogLevel } = require('firebase/firestore');
+const { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, addDoc, collection, query, where, orderBy, limit, writeBatch, increment, FieldPath, getDocFromServer, serverTimestamp, arrayUnion, setLogLevel } = require('firebase/firestore');
 setLogLevel('silent');
 let env;
 const now = serverTimestamp;
@@ -44,7 +44,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'users', 'stranger'), { role: 'admin', email: 'bad@example.com' }); // the old way in
   });
 });
-const COLS = ['members', 'settings', 'invoices', 'buyers', 'products', 'rebates', 'expenses', 'documents', 'commLogs', 'crops', 'germBatches', 'transplantLogs', 'sprayLogs', 'nutrientLogs', 'ipmLogs', 'harvest', 'sprayRegister', 'sops', 'sopSignoffs', 'tasks', 'visitors', 'history', 'chemicals', 'stockMoves', 'storeChecks', 'chemDisposals', 'equipment', 'equipmentLogs', 'farmFiles', 'staff', 'staffPrivate', 'contractors', 'certificates', 'incidents', 'hazards', 'firstAidChecks', 'lotStatus', 'holds', 'lotMoves', 'boughtIn', 'recalls', 'complaints', 'concerns', 'waterSources', 'waterUse', 'testLimits', 'labTests', 'soilRecords', 'washRecords', 'auditLists', 'audits', 'auditAnswers', 'auditActions', 'farmPlans', 'monthFigures', 'timeSheets', 'payRates', 'payments'];
+const COLS = ['standingOrders', 'portal', 'portalUsers', 'portalBuyers', 'portalOrders', 'members', 'settings', 'invoices', 'buyers', 'products', 'rebates', 'expenses', 'documents', 'commLogs', 'crops', 'germBatches', 'transplantLogs', 'sprayLogs', 'nutrientLogs', 'ipmLogs', 'harvest', 'sprayRegister', 'sops', 'sopSignoffs', 'tasks', 'visitors', 'history', 'chemicals', 'stockMoves', 'storeChecks', 'chemDisposals', 'equipment', 'equipmentLogs', 'farmFiles', 'staff', 'staffPrivate', 'contractors', 'certificates', 'incidents', 'hazards', 'firstAidChecks', 'lotStatus', 'holds', 'lotMoves', 'boughtIn', 'recalls', 'complaints', 'concerns', 'waterSources', 'waterUse', 'testLimits', 'labTests', 'soilRecords', 'washRecords', 'auditLists', 'audits', 'auditAnswers', 'auditActions', 'farmPlans', 'monthFigures', 'timeSheets', 'payRates', 'payments'];
 test('not signed in: nothing', async () => {
   const db = env.unauthenticatedContext().firestore();
   for (const c of COLS) { await no(getDocs(AC(db, c))); await no(setDoc(A(db, c, 'x'), { a: 1 })); }
@@ -354,4 +354,85 @@ test('large batches by an admin work (demo data, imports)', async () => {
   const db = as('adminA'), b = writeBatch(db);
   for (let i = 0; i < 400; i++) b.set(A(db, ['buyers', 'products', 'sprayLogs', 'harvest', 'invoices'][i % 5], 'd' + i), i % 5 === 4 ? inv(Object.assign(sign(now()), { demo: true })) : { demo: true, qty: 1 });
   await yes(b.commit());
+});
+
+// ---------- sales add-on ----------
+const seed = f => env.withSecurityRulesDisabled(c => f(c.firestore()));
+const SOON = () => new Date(Date.now() + 36e5), standing = x => Object.assign({ buyerId: 'b1', days: [1], every: 1, from: '2026-01-01', until: '', paused: false, skips: [], made: [], steps: [{ from: '2026-01-01', lines: [{ productId: 'pA', crates: 2 }] }] }, x);
+async function shop(info) { // farm A with the add-on on, two buyers with a login, and a removed one
+  await seed(async db => {
+    await updateDoc(doc(db, 'farms', 'farmA'), { addons: { sales: true } }); await setDoc(A(db, 'portal', 'info'), Object.assign({ open: true, show: 'level', low: 5, high: 20, closes: { '2030-01-02': SOON(), '2030-01-01': new Date(0) } }, info));
+    await setDoc(A(db, 'portal', 'items'), { list: [] }); await setDoc(A(db, 'portal', 'stock'), { left: { pA: 25, pB: 5, pC: 0 }, low: 5, high: 20, lastOrder: '' });
+    for (const [u, b, active] of [['ann', 'b1', true], ['bob', 'b2', true], ['old', 'b1', false]]) await setDoc(A(db, 'portalUsers', u), { buyerId: b, name: u, email: u + '@example.com', active });
+    await setDoc(A(db, 'portalBuyers', 'b1'), { prices: { pA: 1 } }); await setDoc(A(db, 'portalBuyers', 'b2'), { prices: { pA: 2 } });
+  });
+}
+let nth = 0;
+function place(who, take, over = {}, stockOver) {
+  const db = as(who), id = over.id || 'po' + (++nth), b = writeBatch(db), o = Object.assign({ buyerId: who === 'bob' ? 'b2' : 'b1', date: '2030-01-02', take, note: '', status: 'placed', byUid: who, byEmail: who + '@example.com', atServer: now() }, over); delete o.id;
+  b.set(A(db, 'portalOrders', id), o); if (stockOver !== null) b.update(A(db, 'portal', 'stock'), ...Object.entries(stockOver || take).flatMap(([k, n]) => [new FieldPath('left', k), increment(-n)]), 'lastOrder', id); return b.commit();
+}
+const stockNow = async () => { let s; await seed(async db => { s = (await getDoc(A(db, 'portal', 'stock'))).data(); }); return s; };
+test('the Sales add-on is switched only by the people who run FarmWise', async () => {
+  const set = (u, d) => updateDoc(doc(as(u), 'farms', 'farmA'), d);
+  await no(set('adminA', { addons: { sales: true } })); await no(set('mgr', { addons: { sales: true } })); await no(set('adminB', { addons: { sales: true } })); await no(set('adminA', { name: 'A', addons: { sales: true } }));
+  await no(set('boss', { name: 'x' })); await no(set('boss', { addons: { sales: true, more: 1 } })); await yes(set('boss', { addons: { sales: true } })); await yes(set('adminA', { name: 'New name' }));
+});
+test('standing orders: need the add-on and permission, and the buyer cannot be swapped', async () => {
+  const add = (u, d, id = 's1') => setDoc(A(as(u), 'standingOrders', id), standing(d)), up = (u, d) => updateDoc(A(as(u), 'standingOrders', 's1'), d);
+  await no(add('mgr')); await shop(); await yes(add('mgr')); await no(add('acc', {}, 's2')); await no(add('drv', {}, 's2')); await no(add('adminB', {}, 's2')); await no(add('ann', {}, 's2')); await no(add('mgr', { days: [] }, 's2')); await no(add('mgr', { steps: [] }, 's2')); await no(add('mgr', { demo: true }, 's2'));
+  await yes(up('mgr', { paused: true })); await no(up('mgr', { buyerId: 'b2' })); await no(up('acc', { paused: false })); await yes(getDocs(AC(as('drv'), 'standingOrders'))); await no(getDocs(AC(as('none'), 'standingOrders'))); await no(deleteDoc(A(as('adminA'), 'standingOrders', 's1')));
+  await seed(db => updateDoc(doc(db, 'farms', 'farmA'), { addons: { sales: false } })); await no(up('mgr', { paused: false }));
+});
+test('an order becomes an invoice when it is delivered, and only then for a driver', async () => {
+  await seed(async db => { for (const [id, d] of [['o1', {}], ['o2', {}], ['o3', { isDraftPS: true }], ['o4', { ordered: false }]]) await setDoc(A(db, 'invoices', id), inv({ number: id, status: 'draft', ordered: true, isDraftPS: false, ...d })); });
+  const go = (u, id, d) => updateDoc(A(as(u), 'invoices', id), d), signed = { deliveryStatus: 'delivered', deliveredAt: 't', deliveredAtServer: now(), receiverName: 'Pat', signatureData: 'x' };
+  await no(go('drv', 'o1', { status: 'unpaid', ordered: false })); await no(go('drv', 'o1', { ...signed, status: 'unpaid' })); await no(go('drv', 'o1', { ...signed, status: 'paid', ordered: false })); await no(go('drv', 'o1', { ...signed, status: 'unpaid', ordered: false, total: 1 }));
+  await no(go('drv', 'o1', { ...signed, deliveredAtServer: new Date(0), status: 'unpaid', ordered: false })); await yes(go('drv', 'o1', { ...signed, status: 'unpaid', ordered: false })); await no(go('drv', 'o3', { ...signed, status: 'unpaid', ordered: false })); await yes(go('drv', 'o3', signed)); await no(go('drv', 'o4', { ...signed, status: 'unpaid', ordered: false }));
+  await yes(go('mgr', 'o2', { status: 'unpaid', ordered: false })); await no(go('mgr', 'o2', { status: 'draft' })); await yes(setDoc(A(as('mgr'), 'invoices', 'new'), inv({ number: 'N', status: 'draft', ordered: true })));
+});
+test('a buyer login reaches only the portal, and only its own part', async () => {
+  await shop(); const db = as('ann');
+  for (const c of COLS.filter(c => !c.startsWith('portal'))) { await no(getDocs(AC(db, c))); await no(setDoc(A(db, c, 'x'), { a: 1 })); }
+  for (const [c, id] of [['invoices', 'open'], ['buyers', 'b1'], ['settings', 'company'], ['settings', 'finance'], ['members', 'adminA'], ['portalBuyers', 'b2'], ['portalUsers', 'bob'], ['portal', 'stock'], ['harvest', 'hv1']]) await no(getDoc(A(db, c, id)));
+  await no(getDoc(doc(db, 'farms', 'farmA'))); for (const c of ['portal', 'portalUsers', 'portalBuyers', 'portalOrders']) await no(getDocs(AC(db, c)));
+  await yes(getDoc(A(db, 'portal', 'info'))); await yes(getDoc(A(db, 'portal', 'items'))); await yes(getDoc(A(db, 'portalBuyers', 'b1'))); await yes(getDoc(A(db, 'portalUsers', 'ann')));
+  await no(updateDoc(A(db, 'portalBuyers', 'b1'), { prices: { pA: 0 } })); await no(updateDoc(A(db, 'portalUsers', 'ann'), { buyerId: 'b2' })); await no(updateDoc(A(db, 'portal', 'info'), { open: true })); await no(setDoc(A(db, 'members', 'ann'), { role: 'admin', permissions: [], active: true }));
+  for (const u of ['old', 'stranger', 'adminB']) { await no(getDoc(A(as(u), 'portal', 'info'))); await no(getDoc(A(as(u), 'portalBuyers', 'b1'))); }
+  await no(place('old', { pA: 1 })); await no(place('stranger', { pA: 1 }));
+  await seed(db => updateDoc(doc(db, 'farms', 'farmA'), { addons: { sales: false } })); await no(getDoc(A(db, 'portal', 'info'))); await no(place('ann', { pA: 1 }));
+});
+test('an order takes exactly its crates off the stock, never below zero', async () => {
+  await shop(); await yes(place('ann', { pA: 10, pB: 5 })); assertLeft(await stockNow(), { pA: 15, pB: 0, pC: 0 });
+  await no(place('bob', { pB: 1 })); await no(place('bob', { pA: 16 })); await yes(place('bob', { pA: 15 })); assertLeft(await stockNow(), { pA: 0, pB: 0, pC: 0 });
+  await shop(); await no(place('ann', { pA: 5 }, {}, { pA: 1 })); await no(place('ann', { pA: 5 }, {}, { pA: 5, pB: 1 })); await no(place('ann', { pA: 5 }, {}, { pA: -5 })); await no(place('ann', { pA: 5 }, {}, null)); await no(place('ann', { pA: -5 })); await no(place('ann', { pA: 0 })); await no(place('ann', { pA: 1.5 })); await no(place('ann', { pZ: 1 })); await no(place('ann', {}));
+  const db = as('ann'); await no(updateDoc(A(db, 'portal', 'stock'), new FieldPath('left', 'pA'), increment(-1))); await no(updateDoc(A(db, 'portal', 'stock'), new FieldPath('left', 'pA'), increment(-1), 'lastOrder', 'ghost'));
+  await yes(place('ann', { pA: 1 }, { id: 'once' })); await no(place('ann', { pA: 1 }, { id: 'once' })); assertLeft(await stockNow(), { pA: 24, pB: 5, pC: 0 });
+});
+function assertLeft(s, want) { require('assert').deepEqual(s.left, want); }
+test('an order with twelve products fits, thirteen does not', async () => {
+  await shop(); const many = n => Object.fromEntries(Array.from({ length: n }, (x, i) => ['m' + i, 1])); await seed(db => updateDoc(A(db, 'portal', 'stock'), { left: Object.fromEntries(Array.from({ length: 40 }, (x, i) => ['m' + i, 3])) }));
+  await yes(place('ann', many(12))); await no(place('ann', many(13)));
+});
+test('an order is for the buyer\'s own account, on an open day, before it closes', async () => {
+  await shop(); await no(place('ann', { pA: 1 }, { buyerId: 'b2' })); await no(place('ann', { pA: 1 }, { byUid: 'bob' })); await no(place('ann', { pA: 1 }, { byEmail: 'x@example.com' })); await no(place('ann', { pA: 1 }, { status: 'accepted' })); await no(place('ann', { pA: 1 }, { atServer: new Date(0) })); await no(place('ann', { pA: 1 }, { number: 'INV-9' })); await no(place('ann', { pA: 1 }, { note: 'x'.repeat(501) }));
+  await no(place('ann', { pA: 1 }, { date: '2030-01-01' })); await no(place('ann', { pA: 1 }, { date: '2030-01-03' })); await seed(db => updateDoc(A(db, 'portal', 'info'), { open: false })); await no(place('ann', { pA: 1 }));
+});
+test('a buyer cannot change or cancel a placed order; the farm can only answer it', async () => {
+  await shop(); await yes(place('ann', { pA: 3 }, { id: 'a1' })); const at = u => A(as(u), 'portalOrders', 'a1');
+  for (const d of [{ take: { pA: 1 } }, { status: 'cancelled' }, { note: 'less' }, { date: '2030-01-03' }]) await no(updateDoc(at('ann'), d)); await no(deleteDoc(at('ann')));
+  await yes(getDoc(at('ann'))); await no(getDoc(at('bob'))); await yes(getDocs(query(AC(as('ann'), 'portalOrders'), where('buyerId', '==', 'b1')))); await no(getDocs(query(AC(as('bob'), 'portalOrders'), where('buyerId', '==', 'b1')))); await yes(getDocs(AC(as('mgr'), 'portalOrders')));
+  await no(updateDoc(at('mgr'), { take: { pA: 1 } })); await no(updateDoc(at('acc'), { status: 'accepted' })); await no(updateDoc(at('mgr'), { status: 'placed', buyerId: 'b2' })); await yes(updateDoc(at('mgr'), { status: 'accepted', number: 'INV-9', now: [], nowDate: '2030-01-02' })); await no(deleteDoc(at('adminA')));
+});
+test('Low, Medium or High: only the true level opens, and the number stays hidden', async () => {
+  await shop(); const lv = (p, l, u = 'ann') => getDocFromServer(A(as(u), 'portalLevel', p, 'is', l));
+  await yes(lv('pA', 'high')); for (const l of ['medium', 'low', 'none', 'x']) await no(lv('pA', l)); await yes(lv('pB', 'low')); await no(lv('pB', 'medium')); await yes(lv('pC', 'none')); await no(lv('pZ', 'none')); await no(lv('pA', 'high', 'old')); await no(lv('pA', 'high', 'stranger'));
+  await yes(place('bob', { pA: 10 })); await yes(lv('pA', 'medium')); await no(lv('pA', 'high')); await no(setDoc(A(as('ann'), 'portalLevel', 'pA', 'is', 'high'), { a: 1 }));
+  await shop({ show: 'exact' }); await yes(getDoc(A(as('ann'), 'portal', 'stock'))); await no(getDoc(A(as('old'), 'portal', 'stock'))); await no(lv('pA', 'high'));
+});
+test('portal set-up: logins by admins only, stock and prices by staff who may edit invoices', async () => {
+  const u = (who, id, d) => setDoc(A(as(who), 'portalUsers', id), { buyerId: 'b1', name: 'N', email: 'n@example.com', active: true, ...d });
+  await no(u('adminA', 'new1')); await shop(); await yes(u('adminA', 'new1')); await no(u('mgr', 'new2')); await no(u('adminB', 'new2')); await no(u('new2', 'new2')); await no(u('adminA', 'drv')); await no(getDocs(AC(as('mgr'), 'portalUsers')));
+  await yes(updateDoc(A(as('mgr'), 'portal', 'stock'), { left: { pA: 1 } })); await no(updateDoc(A(as('drv'), 'portal', 'stock'), { left: { pA: 1 } })); await no(updateDoc(A(as('acc'), 'portalBuyers', 'b1'), { prices: {} })); await yes(updateDoc(A(as('mgr'), 'portalBuyers', 'b1'), { prices: {} }));
+  await seed(db => updateDoc(doc(db, 'farms', 'farmA'), { addons: { sales: false } })); await no(updateDoc(A(as('mgr'), 'portal', 'stock'), { left: { pA: 1 } })); await yes(updateDoc(A(as('adminA'), 'portalUsers', 'ann'), { active: false }));
 });
